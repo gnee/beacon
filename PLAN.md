@@ -199,6 +199,9 @@ record evidence in PROGRESS.md, then proceed to the next independent increment.
    passes **76/76**, exit 0. Listing never opens profiles, keyrings or network.
    Physical-desktop acceptance remains unperformed; C1b concurrent sessions,
    expandable trees and independent sending identities stay open under C1.
+   Startup controls, profile constraints and recovery override are documented in
+   [saved accounts](docs/accounts.md). The attachment slice implemented alongside
+   this work is recorded under B4; rich composition and signatures remain open.
 4. [ ] **Complete composition (B4/B5/B6b).** Attachments, basic rich text/links,
    durable MIME drafts, professional HTML signature and CID assets, then verify
    the complete payload through the established send path. Actual signature
@@ -375,8 +378,12 @@ claiming the daily-use delivery ready; they are not search dependencies.
   and Gmail Send, and explicit editor guards. Unit, wire and native tests cover
   binary/UTF-8/empty files, malformed payloads, add/remove/save/restore/send and
   busy rejection. Full regression passes **78/78**, exit 0; targeted ASan/UBSan
-  checks pass with the documented EFL leak exclusion. Rich text, links, HTML
-  composition and plain-text alternatives remain open in B4.
+  checks pass with the documented EFL leak exclusion. Rich composition model
+  implemented: restricted markup normalization (`src/rich_text.c`), version-4
+  drafts storing canonical `body_markup` beside the exact plain body with
+  v1-v3 derivation and separate markup bounds, and editor capture/restore
+  round-trip. Formatting buttons, link insertion UI, HTML/plain-text
+  alternatives and CID/signature work remain open in B4/B5/B6b.
 - [ ] **B5 Add per-account signatures.** Import the supplied professional HTML
   signature, preserve tables/links/image sizes, explicitly acquire its two image
   assets once and embed them through Content-ID. Acceptance: synthetic asset

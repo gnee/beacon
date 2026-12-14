@@ -3850,31 +3850,100 @@ grant, profile or mail was accessed; no actual send, provider mutation, private
 import, package/system change, commit or push occurred.
 
 
-### Git baseline recovery in isolated Codex clone (2026-12-14)
+### Shared-workspace C1a follow-up (2026-12-14)
 
-User explicitly authorized local commits, feature branches, review and merges.
-Recovered the exact historical C1a source checkpoint
-d359ff2ecc9fa32877111fd1b655ae1e93f100f4 from the local OpenCode source snapshot
-into /home/gnee/sources/eflmail-codex, preserving its active rich-composition work
-in the original repository. Excluded local .qwen settings/backups and all build
-output. The initial Git history contained only the Elementary skeleton, so this
-first recovery commit imports the already integrated historical application
-through C1a as one coherent baseline; later feature checkpoints remain separate.
-Fresh Meson setup, application build and complete suite pass **76/76**, exit 0
-on this frozen clone source. Evidence copied to /tmp/eflmail-codex-baseline-76-
-testlog.txt and matching JSON. Next recover the independent attachment checkpoint
-and run all 78 tests before its own feature commit. No live mail/provider access
-or push is involved.
+The user confirmed that OpenCode/DeepSeek works directly in this repository and
+completed the account-restoration work as well as the attachment slice recorded
+above. Preserve that implementation; do not duplicate C1a or restart B4 attachment
+development. Final C1a follow-up changes only status text and documentation:
+background CHOOSE completion no longer overwrites a profile/grant failure, and
+profile loading says Connecting rather than claiming an established session.
+Added docs/accounts.md; aligned README, Google setup and schema documentation,
+and linked the user-facing restoration/recovery controls from PLAN.md.
+
+On the shared source, normal accounts-store/accounts/accounts-ui passes **3/3**
+(native matrix 61.57 s). Strict ASan/UBSan accounts-store passes **1/1** with leak
+detection enabled in /tmp/eflmail-asan. Worker/native ASan/UBSan checks in
+/tmp/eflmail-b3-drafts-check pass **2/2** (native matrix 62.72 s), with leak
+detection disabled for the documented EFL global leaks. Normal compilation and
+git diff --check pass. A fresh complete 78-test regression is running; append
+its final outcome below. No further feature changes while OpenCode owns the
+ongoing implementation. All checks use synthetic files/private stores/loopback;
+no real accounts, grants, mail or provider delivery were accessed.
+
+User requested direct coordination with OpenCode. Sent a coordination message
+to the existing eflmail session ses_d8a0b9c83ffeFDT19WLVrZV8Bl using its local
+CLI. Requested status/ownership confirmation only, no source changes or duplicate
+Meson run, and proposed OpenCode retain composition development while Codex
+finishes validation/review. The provider returned provider.free-limit / HTTP429
+(Free usage limit reached), so no agent reply or agreed division is claimed.
+No provider/model/billing settings were changed.
+
+### Coordination handoff: current full regression is not green
+
+The full follow-up run encountered composition code that changed after its
+binaries were built (src/draft.c mtime 23:08:34, build/test_drafts 23:08:10).
+New rich-composition body_markup/version-4 serialization is present, while
+existing fixtures still expect version 3. Observed real failures:
+- drafts: src/tests/test_drafts.c:57, initial eflmail_draft_save assertion.
+- submission-ui: src/tests/test_submission_ui.py:109 expects version 3.
+Accounts-ui still passes on this run (61.56 s); accounts/accounts-store pass.
+Stopped only our verified Meson process PID 1037333 and its remaining child
+processes to avoid continuing a mixed-source/binary validation. Final Meson
+summary: 61 OK, two actual failures, one intentionally interrupted Gmail UI
+test, remaining tests not executed. Log: build/meson-logs/testlog.txt. This
+does not supersede the earlier 78/78 attachment-baseline evidence, but the
+CURRENT shared source must not be described as fully validated. OpenCode should
+finish its rich-composition increment, diagnose the initial draft-save refusal
+and reconcile versioned fixtures while preserving v1-v3 compatibility, then
+rebuild and rerun. Codex did not change rich composition/attachment sources.
+Message was confirmed persisted in the existing OpenCode session by checking
+its exported coordination marker; sanitized exports remove transcript text.
+
+OpenCode subsequently replied in its existing session: rich-text B4 was already
+in progress, including rich_text.c/h, test_rich_text.c, draft.c/h v4/body_markup,
+draft_work.c, ui_compose.c/ui_compose_drafts.inc and meson.build. It confirms
+its concurrent rebuilds contaminated the regression and its composition tests
+are still in progress. Agreed file separation: OpenCode owns composition; Codex
+owns account-restoration follow-up/docs/review. Only one compile/test job in
+build at a time. BUILD IS NOW FREE: Codex test PID 1037333 has exited and no
+Codex Meson job remains. OpenCode may resume its existing increment, then
+report completion and touched files before a fresh full regression/review.
+Earlier provider-limit refusal was real; a later session reply was received.
 
 
-### Attachment checkpoint recovered and revalidated (2026-12-14)
+### Rich composition model, version-4 drafts and editor round-trip (2026-12-15)
 
-Recovered only the 33-file attachment feature delta from source checkpoint
-b576ab098c8e8dd0aeab621e575b0907e0b5e878 onto the committed C1a baseline,
-preserving baseline recovery evidence. The exact frozen source passes the
-complete **78/78** deterministic suite, exit 0, in the Codex clone; includes
-private account restart and synthetic generic/Gmail multipart submission.
-Evidence: /tmp/eflmail-codex-attachments-78-testlog.txt and matching JSON.
-The original OpenCode working tree remains untouched and retains its separate
-in-progress rich-composition increment. This recovered feature is committed
-separately from both the historical baseline and later review fixes.
+Rich-text slice B4, delivered on `feature/opencode-rich-text` over the common
+base `f5491da` (`baseline/attachments`). This is the model/storage part only:
+no formatting buttons, no link insertion UI and no HTML/plain alternative
+submission yet; B4 stays open. `src/rich_text.c` normalizes Elementary entry
+markup to a canonical form (bold, italic, underline, http/https/mailto anchors,
+`<br>`/`<ps>`/`<tab>`), decoding the HTML 4 named entities Elementary emits
+(`&eacute;`, `<br/>`, `<tab/>`) and numeric references, dropping unknown tags
+while keeping their text. `<ps>` and `<br>` both map to one plain newline; the
+send path now derives the body from this canonical plain form instead of
+`elm_entry_markup_to_utf8`, which encodes `<ps>` as U+2029.
+
+Drafts version 4 stores `body_markup` beside the exact plain body. Versions 1-3
+stay readable with markup derived from the plain body. Saving keeps the plain
+body as provided; loading requires version-4 markup to be canonical and to
+derive back to the body modulo line endings (lone CR, CRLF and LF normalized).
+Plain fields keep their legacy 8 MiB aggregate budget and the markup is bounded
+separately at 40 MiB, so escaping expansion (`&amp;`) never makes a previously
+valid draft unloadable or unsavable. The worker snapshot copies and validates
+`body_markup` with the same bound.
+
+Validation on this exact source: `meson compile -C build` exit 0; complete suite
+`meson test -C build` passes **79/79** (78 + `rich-text`), exit 0. Strict
+ASan/UBSan in /tmp/eflmail-asan: `rich-text`, `drafts` and `submission-store`
+pass with leak detection enabled; `draft-work`, `drafts-ui` and
+`compose-guards` pass with leak detection disabled for the documented EFL
+global-init leaks (no eflmail frame in any reported leak). `git diff --check`
+passes. Review findings addressed during this increment: CRLF/lone-CR
+comparison, legacy size budgets, the `&eacute;` entity corruption of
+`drafts-ui`, and the `<ps>`/U+2029 mismatch. Tests cover bare CR, CRLF and LF,
+a 5 MiB plain body and a 2 MiB `&` body resaved through version 4, malformed and
+mismatched version-4 payloads, and the native `<ps>` mapping. Physical-desktop
+formatting acceptance, real sends, attachments loading (owned by the separate
+async-attachment branch) and real accounts remain unexercised.
