@@ -3878,3 +3878,101 @@ Evidence: /tmp/eflmail-codex-attachments-78-testlog.txt and matching JSON.
 The original OpenCode working tree remains untouched and retains its separate
 in-progress rich-composition increment. This recovered feature is committed
 separately from both the historical baseline and later review fixes.
+
+
+### Shared-workspace C1a follow-up (2026-12-14)
+
+The user confirmed that OpenCode/DeepSeek works directly in this repository and
+completed the account-restoration work as well as the attachment slice recorded
+above. Preserve that implementation; do not duplicate C1a or restart B4 attachment
+development. Final C1a follow-up changes only status text and documentation:
+background CHOOSE completion no longer overwrites a profile/grant failure, and
+profile loading says Connecting rather than claiming an established session.
+Added docs/accounts.md; aligned README, Google setup and schema documentation,
+and linked the user-facing restoration/recovery controls from PLAN.md.
+
+On the shared source, normal accounts-store/accounts/accounts-ui passes **3/3**
+(native matrix 61.57 s). Strict ASan/UBSan accounts-store passes **1/1** with leak
+detection enabled in /tmp/eflmail-asan. Worker/native ASan/UBSan checks in
+/tmp/eflmail-b3-drafts-check pass **2/2** (native matrix 62.72 s), with leak
+detection disabled for the documented EFL global leaks. Normal compilation and
+git diff --check pass. A fresh complete 78-test regression is running; append
+its final outcome below. No further feature changes while OpenCode owns the
+ongoing implementation. All checks use synthetic files/private stores/loopback;
+no real accounts, grants, mail or provider delivery were accessed.
+
+User requested direct coordination with OpenCode. Sent a coordination message
+to the existing eflmail session ses_d8a0b9c83ffeFDT19WLVrZV8Bl using its local
+CLI. Requested status/ownership confirmation only, no source changes or duplicate
+Meson run, and proposed OpenCode retain composition development while Codex
+finishes validation/review. The provider returned provider.free-limit / HTTP429
+(Free usage limit reached), so no agent reply or agreed division is claimed.
+No provider/model/billing settings were changed.
+
+### Coordination handoff: current full regression is not green
+
+The full follow-up run encountered composition code that changed after its
+binaries were built (src/draft.c mtime 23:08:34, build/test_drafts 23:08:10).
+New rich-composition body_markup/version-4 serialization is present, while
+existing fixtures still expect version 3. Observed real failures:
+- drafts: src/tests/test_drafts.c:57, initial eflmail_draft_save assertion.
+- submission-ui: src/tests/test_submission_ui.py:109 expects version 3.
+Accounts-ui still passes on this run (61.56 s); accounts/accounts-store pass.
+Stopped only our verified Meson process PID 1037333 and its remaining child
+processes to avoid continuing a mixed-source/binary validation. Final Meson
+summary: 61 OK, two actual failures, one intentionally interrupted Gmail UI
+test, remaining tests not executed. Log: build/meson-logs/testlog.txt. This
+does not supersede the earlier 78/78 attachment-baseline evidence, but the
+CURRENT shared source must not be described as fully validated. OpenCode should
+finish its rich-composition increment, diagnose the initial draft-save refusal
+and reconcile versioned fixtures while preserving v1-v3 compatibility, then
+rebuild and rerun. Codex did not change rich composition/attachment sources.
+Message was confirmed persisted in the existing OpenCode session by checking
+its exported coordination marker; sanitized exports remove transcript text.
+
+OpenCode subsequently replied in its existing session: rich-text B4 was already
+in progress, including rich_text.c/h, test_rich_text.c, draft.c/h v4/body_markup,
+draft_work.c, ui_compose.c/ui_compose_drafts.inc and meson.build. It confirms
+its concurrent rebuilds contaminated the regression and its composition tests
+are still in progress. Agreed file separation: OpenCode owns composition; Codex
+owns account-restoration follow-up/docs/review. Only one compile/test job in
+build at a time. BUILD IS NOW FREE: Codex test PID 1037333 has exited and no
+Codex Meson job remains. OpenCode may resume its existing increment, then
+report completion and touched files before a fresh full regression/review.
+Earlier provider-limit refusal was real; a later session reply was received.
+
+
+### Parallel development and local Git agreement (2026-12-14)
+
+User requested isolated clones, local feature commits after green tests, review
+and a coordinated merge point. Codex clone: /home/gnee/sources/eflmail-codex;
+OpenCode retains /home/gnee/sources/eflmail. Initial verified commits: ef4f571
+(historical application/C1a, fresh 76/76) and f5491da (attachments, fresh 78/78),
+with pinned baseline/attachments for safe local fetch. No source or index in
+OpenCode's tree was changed by Codex. Sent index-only adoption instructions to
+OpenCode, requiring an empty existing staged diff and preserving its entire
+working tree and old master reference. No force checkout/reset or push.
+
+OpenCode confirmed it owns rich-text B4; Codex owns async attachment intake.
+First joint rendezvous: stop after rich-text + async intake, before B5; exchange
+feature commits, review overlapping composer/Meson changes and test the combined
+tree before a merge commit. Protocol is in docs/development.md; QWEN.md links it.
+Restored the account documentation follow-up captured before this task; local
+agent settings and all build directories are ignored. Documentation changes do
+not change the validated 78-test application source.
+
+Independent review reproduced three rich-text compatibility failures in a frozen
+copy: bare CR body save returns -1; valid legacy v3 5 MiB plain draft loads but
+resave returns -1; valid legacy v3 2 MiB ampersand body fails to load (-2).
+Probe: /tmp/eflmail-rich-compat-review/probe.c; synthetic store only. OpenCode
+acknowledged the CR/markup/ownership issue and the need to preserve legacy size
+limits. These are review blockers for that feature, not grounds to weaken tests.
+
+Async intake passed focused native/loopback suites and 4/4 targeted ASan/UBSan
+checks (known EFL globals require detect_leaks=0). Its initial complete run was
+79 OK / 1 failure in the test WM before the client started: xvfb-run -a allocation
+raced another clone. No product assertion was removed. Prepared an atomic Xvfb
+launcher using the backend's --auto-display/-displayfd, with a locked fallback
+for old backends. Two real concurrent private WMs acquired distinct displays.
+A complete frozen 80-test run with that launcher is in progress separately;
+no async/launcher completion or merge is claimed yet.

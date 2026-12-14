@@ -1,0 +1,62 @@
+# Local development, review and integration
+
+The user authorized local feature commits and merges on 2026-12-14. No push or
+publication was requested. Keep actual account credentials, mail, grants, private
+configuration, agent settings, build output and local test logs out of commits.
+
+## Working copies and ownership
+
+- `/home/gnee/sources/eflmail`: OpenCode's existing working copy and its own build.
+- `/home/gnee/sources/eflmail-codex`: Codex clone; integration and independent review.
+- OpenCode owns its existing rich-composition B4 increment. Finish it and report
+  before starting signatures/B5 or B6b. Preserve draft v1-v3 compatibility.
+- Codex owns the asynchronous attachment-file intake correction and regression
+  coverage, plus the initial Git baseline and independent review. Coordinate the
+  shared composer files explicitly; changes live on separate branches.
+
+Each working copy has its own build directory. Never run two Meson/Ninja writers
+in one build directory. Do not copy binaries, build trees or `.git` directories
+between working copies. Do not edit the other developer's working tree.
+
+## Recovering the existing uncommitted application
+
+The repository initially contained only the Elementary skeleton commit. Most
+of the already implemented application was outside Git. Recover the exact stable
+C1a checkpoint (`d359ff2ecc9fa32877111fd1b655ae1e93f100f4`, OpenCode source
+snapshot), rebuild and run all 76 registered tests, then import that historical
+application as a coherent baseline. It is an import of existing work, not a
+claim that those older functions were developed in one task. Recover the
+attachment checkpoint (`b576ab098c8e8dd0aeab621e575b0907e0b5e878`) as its own
+feature commit after all 78 tests pass. Exclude local `.qwen` settings/backups
+from both imports. Preserve the active rich-composition work separately.
+
+## Finishing a task
+
+1. Start a feature branch from the agreed common baseline. Use one branch per
+   coherent task and keep unrelated changes out of its commits.
+2. Implement and review the diff. Compile, run relevant regression/sanitizer
+   checks, then run the complete registered deterministic suite on the exact
+   final source before committing the completed feature.
+3. Record commands, test counts, failures/limits and the next step in PROGRESS.md.
+   Update PLAN.md acceptance only with evidence. Commit source, tests and docs
+   together using a concrete feature title and validation in the commit body.
+4. Send the other developer the base hash, feature hash, file list, test result
+   and remaining limits. Raise concrete review findings with file/line and a
+   reproducible case; do not silently weaken failing tests.
+
+## Integration rendezvous
+
+The first integration point is the completed rich-composition increment and the
+attachment-intake correction. Both developers stop further edits to those
+features, exchange commits and review them. Codex fetches local feature branches
+into `integration/daily-use`, checks the merge for overlapping composer/draft/
+Meson changes, resolves those explicitly, and runs all tests plus targeted memory
+checks on the merged source. Create the merge commit only after the combined
+suite is green; use `--no-ff --no-commit` to make that check possible before the
+commit. On a failure, keep the merge uncommitted, report it and fix/retest.
+
+After integration, publish the local integration hash to the other developer.
+Bring a working copy forward only after verifying it has no unpreserved edits;
+never force checkout, reset or overwrite an active working tree. A blocked or
+unfinished feature remains on its branch; do not claim a merge or green suite
+until it has actually happened.

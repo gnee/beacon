@@ -84,3 +84,13 @@ Use only the relevant section; do not reload broad documentation inventories.
 
 When a Goal is active, continue through the remaining milestones while its
 runtime budget allows. Summarize progress and blockers when the runtime stops.
+
+
+## Parallel development and Git
+
+The user authorized local feature commits and merges on 2026-12-14. Work in
+separate clones/branches, keep one writer per build directory, and follow
+`docs/development.md` for ownership, test gates and the integration rendezvous.
+Commit a completed coherent task with its tests/docs after the full deterministic
+suite is green. Review the other developer's changes before integration and run
+the complete merged suite before committing a merge. No push is authorized.
