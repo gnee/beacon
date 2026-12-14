@@ -77,7 +77,8 @@ test('tls', python, args: [files('src/tests/test_tls.py'), test_connection], tim
 test_ui = executable('test_ui',
   'src/tests/test_ui.c', 'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources, compose_sources, 'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c', 'src/google.c', 'src/oauth.c', 'src/secrets.c', 'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
   dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_xml,dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
-xvfb = find_program('xvfb-run')
+find_program('xvfb-run')
+xvfb = find_program('src/tests/run_xvfb.py')
 test('ui', xvfb, args: ['-a', test_ui, '--demo'], timeout: 10, is_parallel: false)
 test('ui-loopback', python,
   args: [files('src/tests/test_ui_loopback.py'), test_ui, xvfb.full_path()], timeout: 20, is_parallel: false)

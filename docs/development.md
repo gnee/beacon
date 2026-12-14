@@ -18,6 +18,12 @@ Each working copy has its own build directory. Never run two Meson/Ninja writers
 in one build directory. Do not copy binaries, build trees or `.git` directories
 between working copies. Do not edit the other developer's working tree.
 
+Native tests use `src/tests/run_xvfb.py`. It asks supported xvfb-run backends for
+atomic `--auto-display` allocation, avoiding the `.X*-lock` selection race in
+`-a` across checkouts. Older backends share a private per-user lock for their
+whole UI fixture. Keep the fixture WM's isolation checks; do not retry arbitrary
+client failures or attach a test WM to the user's desktop.
+
 ## Recovering the existing uncommitted application
 
 The repository initially contained only the Elementary skeleton commit. Most

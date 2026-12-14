@@ -3976,3 +3976,20 @@ launcher using the backend's --auto-display/-displayfd, with a locked fallback
 for old backends. Two real concurrent private WMs acquired distinct displays.
 A complete frozen 80-test run with that launcher is in progress separately;
 no async/launcher completion or merge is claimed yet.
+
+
+### Concurrent native-test display allocation fixed (2026-12-14)
+
+Added src/tests/run_xvfb.py and routed the Meson Xvfb handle through it. Uses
+backend --auto-display/-displayfd when supported; older backends hold a private
+per-user file lock through the complete fixture. This removes the xvfb-run -a
+check-then-start display race between independent clones without weakening WM
+isolation, swallowing failures or modifying the desktop/system installation.
+Two real concurrent private WMs acquired distinct displays (:1 and :2).
+The full combined async working tree passes **80/80** both in the frozen review
+copy and the actual Codex clone; the latter also passes **4/4** strict targeted
+ASan/UBSan checks with known EFL global leaks excluded. Source hashes matched
+the final test launch manifest and the application rebuilt, exit 0. Evidence:
+/tmp/eflmail-codex-async-full-80-testlog.txt and asan-4-testlog.txt (plus JSON).
+The harness change is committed separately from the attachment feature; its
+index contains no attachment worker or API changes.
