@@ -26,7 +26,7 @@ dep_json = dependency('json-c', version: '>=0.15')
 dep_gio = dependency('gio-2.0')
 dep_xml = dependency('libxml-2.0', version: '>=2.10')
 
-compose_sources=files('src/ui_compose.c','src/draft.c','src/draft_work.c','src/reply.c','src/reply_work.c','src/accounts.c')
+compose_sources=files('src/ui_compose.c','src/draft.c','src/draft_work.c','src/reply.c','src/reply_work.c','src/accounts.c','src/rich_text.c')
 submission_sources=files('src/smtp.c','src/recipients.c','src/threading.c','src/encoding.c','src/attachment.c')
 
 executable('eflmail',
@@ -311,10 +311,13 @@ test('trash-ui', python, args: [files('src/tests/test_trash.py'), test_labels_ui
 test_attachment = executable('test_attachment', 'src/tests/test_attachment.c', 'src/attachment.c', 'src/encoding.c',
   dependencies: dep_gio)
 test('attachment', test_attachment)
-test_drafts = executable('test_drafts', 'src/tests/test_drafts.c', 'src/draft.c','src/threading.c', 'src/store.c', 'src/encoding.c', 'src/attachment.c',
+test_rich_text = executable('test_rich_text', 'src/tests/test_rich_text.c', 'src/rich_text.c',
+  dependencies: dep_gio)
+test('rich-text', test_rich_text)
+test_drafts = executable('test_drafts', 'src/tests/test_drafts.c', 'src/draft.c','src/threading.c', 'src/store.c', 'src/encoding.c', 'src/attachment.c', 'src/rich_text.c',
   dependencies: [dep_sqlite, dep_threads, dep_xml,dep_gio, dep_json])
 test('drafts', test_drafts)
-test_submission_store = executable('test_submission_store', 'src/tests/test_submission_store.c', 'src/draft.c', 'src/threading.c', 'src/encoding.c', 'src/attachment.c',
+test_submission_store = executable('test_submission_store', 'src/tests/test_submission_store.c', 'src/draft.c', 'src/threading.c', 'src/encoding.c', 'src/attachment.c', 'src/rich_text.c',
   dependencies: [dep_sqlite, dep_threads, dep_xml, dep_gio, dep_json])
 test('submission-store', test_submission_store)
 test_accounts_store = executable('test_accounts_store', 'src/tests/test_accounts_store.c',
@@ -330,7 +333,7 @@ test_accounts_ui = executable('test_accounts_ui', 'src/tests/test_accounts_ui.c'
   dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_xml, dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
 test('accounts-ui', python, args: [files('src/tests/test_accounts_ui.py'), test_accounts_ui, xvfb.full_path(), headless_wm], timeout: 110, is_parallel: false)
 test_submission_ui = executable('test_submission_ui', 'src/tests/test_submission_ui.c',
-  'src/ui_compose.c', 'src/config.c', 'src/draft.c', 'src/draft_work.c', 'src/store.c', submission_sources,
+  'src/ui_compose.c', 'src/config.c', 'src/draft.c', 'src/draft_work.c', 'src/store.c', 'src/rich_text.c', submission_sources,
   'src/google.c', 'src/oauth.c', 'src/secrets.c',
   dependencies: [dep_imap_tls, dep_sqlite, dep_threads, dep_xml, dep_gio, dep_json, dep_elementary, dep_curl, dep_secret])
 test('submission-ui', python, args: [files('src/tests/test_submission_ui.py'), test_submission_ui, xvfb.full_path(), headless_wm], timeout: 100, is_parallel: false)
@@ -340,7 +343,7 @@ test_google_submission_ui = executable('test_google_submission_ui', 'src/tests/t
   'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
   dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_xml, dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
 test('google-submission-ui', python, args: [files('src/tests/test_google_submission_ui.py'), test_google_submission_ui, xvfb.full_path(), headless_wm], timeout: 150, is_parallel: false)
-test_draft_work = executable('test_draft_work', 'src/tests/test_draft_work.c', 'src/draft.c','src/threading.c', 'src/draft_work.c', 'src/store.c', 'src/encoding.c', 'src/attachment.c',
+test_draft_work = executable('test_draft_work', 'src/tests/test_draft_work.c', 'src/draft.c','src/threading.c', 'src/draft_work.c', 'src/store.c', 'src/encoding.c', 'src/attachment.c', 'src/rich_text.c',
   dependencies: [dep_sqlite, dep_threads, dep_xml,dep_gio, dep_json, dep_elementary])
 test('draft-work', test_draft_work)
 
@@ -366,7 +369,7 @@ test_threading = executable('test_threading', 'src/tests/test_threading.c', 'src
 test('threading', test_threading)
 test_reply_headers = executable('test_reply_headers', 'src/tests/test_reply_headers.c', 'src/message.c', dependencies: dep_elementary)
 test('reply-headers', test_reply_headers)
-reply_model_sources=files('src/reply.c','src/recipients.c','src/message.c','src/draft.c','src/threading.c','src/store.c','src/encoding.c','src/attachment.c')
+reply_model_sources=files('src/reply.c','src/recipients.c','src/message.c','src/draft.c','src/threading.c','src/store.c','src/encoding.c','src/attachment.c','src/rich_text.c')
 test_reply = executable('test_reply', 'src/tests/test_reply.c', reply_model_sources,
   dependencies: [dep_xml,dep_gio,dep_json,dep_sqlite,dep_threads])
 test('reply', test_reply)

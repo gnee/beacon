@@ -106,6 +106,7 @@ static int snapshot_request(Eflmail_Drafts *d,const Eflmail_Draft *draft,Eflmail
 {
    if (!draft || !identity_valid(draft->id) || !eflmail_attachment_list_valid(draft->attachments,draft->attachment_count)) return -1;
    const char *fields[]={draft->from,draft->to,draft->cc,draft->bcc,draft->subject,draft->body,draft->in_reply_to,draft->references};size_t total=0;
+   if (draft->body_markup && strnlen(draft->body_markup,EFLMAIL_RICH_TEXT_MAX+1u)>EFLMAIL_RICH_TEXT_MAX) return -1;
    for (unsigned i=0;i<G_N_ELEMENTS(fields);i++) {
       size_t n=fields[i] ? strnlen(fields[i],EFLMAIL_DRAFT_TEXT_MAX+1u) : 0;
       if (n>EFLMAIL_DRAFT_TEXT_MAX-total) return -1;
@@ -115,7 +116,8 @@ static int snapshot_request(Eflmail_Drafts *d,const Eflmail_Draft *draft,Eflmail
    if (attempt) memcpy(j->result.delivery.attempt,attempt,33);
    Eflmail_Draft *out=&j->result.draft;memcpy(out->id,draft->id,33);
    out->from=g_strdup(draft->from);out->to=g_strdup(draft->to);out->cc=g_strdup(draft->cc);out->bcc=g_strdup(draft->bcc);
-   out->subject=g_strdup(draft->subject);out->body=g_strdup(draft->body);out->in_reply_to=g_strdup(draft->in_reply_to);out->references=g_strdup(draft->references);
+   out->subject=g_strdup(draft->subject);out->body=g_strdup(draft->body);out->body_markup=g_strdup(draft->body_markup);
+   out->in_reply_to=g_strdup(draft->in_reply_to);out->references=g_strdup(draft->references);
    if (eflmail_attachment_list_copy(&out->attachments,&out->attachment_count,draft->attachments,draft->attachment_count)) {
       eflmail_draft_clear(out);eflmail_stored_account_clear(&j->metadata);g_free(j->directory);free(j);return -1;
    }

@@ -106,7 +106,7 @@ for mode in ('success', 'reject-retry', 'uncertain', 'begin-failure', 'finish-fa
             if mode == 'success':
                 saved = db.execute('SELECT raw FROM local_payloads WHERE kind=0').fetchone()[0]
                 if isinstance(saved, bytes): saved = saved.decode()
-                assert '"version":3' in saved and 'submission notes.txt' in saved and '"attachments"' in saved
+                assert '"version":4' in saved and 'submission notes.txt' in saved and '"attachments"' in saved
         if mode == 'crash':
             result = run('restore-pending')
             assert result.returncode == 0, (mode, result.stdout, result.stderr)

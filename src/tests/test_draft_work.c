@@ -19,7 +19,7 @@ static void done(void *data,const Eflmail_Draft_Result *r)
    (void)data;assert(pthread_equal(pthread_self(),main_thread));calls++;status=r->status;op=r->op;
    if (!status && op==EFLMAIL_DRAFT_LOAD) {
       loaded=r->draft;loaded.from=strdup(r->draft.from);loaded.to=strdup(r->draft.to);loaded.cc=strdup(r->draft.cc);
-      loaded.bcc=strdup(r->draft.bcc);loaded.subject=strdup(r->draft.subject);loaded.body=strdup(r->draft.body);loaded.in_reply_to=strdup(r->draft.in_reply_to);loaded.references=strdup(r->draft.references);
+      loaded.bcc=strdup(r->draft.bcc);loaded.subject=strdup(r->draft.subject);loaded.body=strdup(r->draft.body);loaded.body_markup=strdup(r->draft.body_markup);loaded.in_reply_to=strdup(r->draft.in_reply_to);loaded.references=strdup(r->draft.references);
       loaded.attachments=NULL;loaded.attachment_count=0;
       assert(!eflmail_attachment_list_copy(&loaded.attachments,&loaded.attachment_count,
          r->draft.attachments,r->draft.attachment_count));
