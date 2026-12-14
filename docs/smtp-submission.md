@@ -52,6 +52,33 @@ has reached the cancellation point, rather than relying on a delay. Constructor
 checks cover invalid tokens, cleartext settings and account identity mismatch.
 The existing generic SMTP suite also covers malformed/unexpected final results.
 
+## Attachments and multipart payloads
+
+`Eflmail_Submission` carries the validated attachment list, so the generic and
+XOAUTH2 constructors use the same serializer. Without attachments the wire format
+remains the existing `text/plain; charset=UTF-8` base64 message. With attachments
+the message becomes `multipart/mixed` with a per-message boundary; the text part
+is unchanged and each attachment follows as a base64 part with its validated
+media type, an RFC 2231 `name*` parameter and `Content-Disposition: attachment`
+with `filename*`. Empty files produce an empty part body. Display names are
+percent-encoded, never interpolated as unquoted header text; local paths are not
+transmitted.
+
+The SMTP constructor rejects invalid names/types, more than 10 files, more than
+8 MiB per file or more than 10 MiB total before building the message. The editor
+uses the same validator on capture, save and send, and copies the attachment
+bytes at each snapshot boundary so later caller edits cannot change a prepared or
+committed payload. Gmail Send serializes the saved baseline snapshot, matching
+the generic path.
+
+`smtp-attachment` drives a non-relaying loopback sink and reconstructs the DATA
+payload with Python's `email` parser. It checks the multipart structure, hidden
+Bcc, threading headers, UTF-8 filenames, exact binary bytes, an empty attachment,
+base64 line bounds and the final terminator. Native `drafts-ui`, `compose-guards`,
+`submission-ui` and `google-submission-ui` cover editor add/remove, dirty state,
+save/restore, busy rejection and real outbound multipart payloads through the
+existing send routes.
+
 ## Durable attempts and restart
 
 Generic Send requires working local draft storage. Every explicit click validates
@@ -142,10 +169,15 @@ Local B6a integration and fixture acceptance are complete.
 Real delivery remains a separately authorized controlled acceptance step. The
 earlier reading-only live acceptance does not authorize an actual send here.
 
-The full suite passed **73/73** at the B6a/TLS step and **76/76** after C1a, exit 0. Both the actual application and
+The full suite passed **73/73** at the B6a/TLS step, **76/76** after C1a and
+**78/78** after the attachment slice, exit 0. Both the actual application and
 strict `-Werror` ASan/UBSan builds compile successfully. The SMTP TLS follow-up's
 targeted TLS/SMTP/native sanitizer checks pass **7/7**, including all 14 native
 Gmail workflows and the six-scenario TLS/22-scenario XOAUTH2 matrices, with the
 documented `detect_leaks=0` exclusion for previously reproduced EFL global leaks.
-The preceding durable-attempt increment also passed leak-enabled pure storage
-checks **4/4**. No EFL leak-cleanliness or live-provider acceptance is implied.
+The attachment slice adds leak-enabled sanitizer passes for `attachment` and
+`drafts`, plus `draft-work`, `smtp`, `smtp-attachment`, `smtp-multi`,
+`drafts-ui`, `compose-guards`, `submission-ui` and `google-submission-ui` with
+`detect_leaks=0`. The preceding durable-attempt increment also passed
+leak-enabled pure storage checks **4/4**. No EFL leak-cleanliness or
+live-provider acceptance is implied.

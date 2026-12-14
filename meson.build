@@ -27,7 +27,7 @@ dep_gio = dependency('gio-2.0')
 dep_xml = dependency('libxml-2.0', version: '>=2.10')
 
 compose_sources=files('src/ui_compose.c','src/draft.c','src/draft_work.c','src/reply.c','src/reply_work.c','src/accounts.c')
-submission_sources=files('src/smtp.c','src/recipients.c','src/threading.c')
+submission_sources=files('src/smtp.c','src/recipients.c','src/threading.c','src/encoding.c','src/attachment.c')
 
 executable('eflmail',
   'src/main.c',
@@ -308,10 +308,13 @@ test('labels-ui', python, args: [files('src/tests/test_labels.py'), test_labels_
 test('trash-ui', python, args: [files('src/tests/test_trash.py'), test_labels_ui, xvfb.full_path(), headless_wm, '--ui'], timeout: 110, is_parallel: false)
 
 # B3 durable drafts only: no transport, real account or UI dependency.
-test_drafts = executable('test_drafts', 'src/tests/test_drafts.c', 'src/draft.c','src/threading.c', 'src/store.c',
+test_attachment = executable('test_attachment', 'src/tests/test_attachment.c', 'src/attachment.c', 'src/encoding.c',
+  dependencies: dep_gio)
+test('attachment', test_attachment)
+test_drafts = executable('test_drafts', 'src/tests/test_drafts.c', 'src/draft.c','src/threading.c', 'src/store.c', 'src/encoding.c', 'src/attachment.c',
   dependencies: [dep_sqlite, dep_threads, dep_xml,dep_gio, dep_json])
 test('drafts', test_drafts)
-test_submission_store = executable('test_submission_store', 'src/tests/test_submission_store.c', 'src/draft.c', 'src/threading.c',
+test_submission_store = executable('test_submission_store', 'src/tests/test_submission_store.c', 'src/draft.c', 'src/threading.c', 'src/encoding.c', 'src/attachment.c',
   dependencies: [dep_sqlite, dep_threads, dep_xml, dep_gio, dep_json])
 test('submission-store', test_submission_store)
 test_accounts_store = executable('test_accounts_store', 'src/tests/test_accounts_store.c',
@@ -337,7 +340,7 @@ test_google_submission_ui = executable('test_google_submission_ui', 'src/tests/t
   'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
   dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_xml, dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
 test('google-submission-ui', python, args: [files('src/tests/test_google_submission_ui.py'), test_google_submission_ui, xvfb.full_path(), headless_wm], timeout: 150, is_parallel: false)
-test_draft_work = executable('test_draft_work', 'src/tests/test_draft_work.c', 'src/draft.c','src/threading.c', 'src/draft_work.c', 'src/store.c',
+test_draft_work = executable('test_draft_work', 'src/tests/test_draft_work.c', 'src/draft.c','src/threading.c', 'src/draft_work.c', 'src/store.c', 'src/encoding.c', 'src/attachment.c',
   dependencies: [dep_sqlite, dep_threads, dep_xml,dep_gio, dep_json, dep_elementary])
 test('draft-work', test_draft_work)
 
@@ -355,13 +358,15 @@ test_recipients = executable('test_recipients', 'src/tests/test_recipients.c', '
 test('recipients', test_recipients)
 test_smtp_multi = executable('test_smtp_multi', 'src/tests/test_smtp_multi.c', submission_sources, dependencies: [dep_imap_tls,dep_elementary,dep_xml,dep_gio])
 test('smtp-multi', python, args: [files('src/tests/test_smtp_multi.py'), test_smtp_multi], timeout: 40)
+test_smtp_attachment = executable('test_smtp_attachment', 'src/tests/test_smtp_attachment.c', submission_sources, dependencies: [dep_imap_tls,dep_elementary,dep_xml,dep_gio])
+test('smtp-attachment', python, args: [files('src/tests/test_smtp_attachment.py'), test_smtp_attachment], timeout: 40)
 test_smtp_oauth = executable('test_smtp_oauth', 'src/tests/test_smtp_oauth.c', submission_sources, dependencies: [dep_imap_tls,dep_elementary,dep_xml,dep_gio])
 test('smtp-oauth', python, args: [files('src/tests/test_smtp_oauth.py'), test_smtp_oauth], timeout: 40)
 test_threading = executable('test_threading', 'src/tests/test_threading.c', 'src/threading.c', dependencies: [dep_xml,dep_gio])
 test('threading', test_threading)
 test_reply_headers = executable('test_reply_headers', 'src/tests/test_reply_headers.c', 'src/message.c', dependencies: dep_elementary)
 test('reply-headers', test_reply_headers)
-reply_model_sources=files('src/reply.c','src/recipients.c','src/message.c','src/draft.c','src/threading.c','src/store.c')
+reply_model_sources=files('src/reply.c','src/recipients.c','src/message.c','src/draft.c','src/threading.c','src/store.c','src/encoding.c','src/attachment.c')
 test_reply = executable('test_reply', 'src/tests/test_reply.c', reply_model_sources,
   dependencies: [dep_xml,dep_gio,dep_json,dep_sqlite,dep_threads])
 test('reply', test_reply)

@@ -50,7 +50,8 @@ static void google_refreshed(void *data,const Eflmail_Google_Result *result,cons
       draft_controls(c);return;
    }
    Eflmail_Submission message={.from=c->baseline.from,.to=c->baseline.to,.cc=c->baseline.cc,.bcc=c->baseline.bcc,
-      .subject=c->baseline.subject,.body=c->baseline.body,.in_reply_to=c->baseline.in_reply_to,.references=c->baseline.references};
+      .subject=c->baseline.subject,.body=c->baseline.body,.in_reply_to=c->baseline.in_reply_to,.references=c->baseline.references,
+      .attachments=c->baseline.attachments,.attachment_count=c->baseline.attachment_count};
    char id[64];snprintf(id,sizeof id,"<%s@eflmail.local>",c->attempt);message.message_id=id;
    Eflmail_Smtp_Cbs cb={.data=c,.status=show_status,.done=done};char *failure=NULL;
    eflmail_smtp_free(c->smtp);

@@ -155,7 +155,18 @@ with tempfile.TemporaryDirectory(prefix='eflmail-google-submit-ca-') as cert_dir
                         assert str(message['In-Reply-To']).strip() == '<parent@fixture.invalid>'
                         assert str(message['References']).split() == ['<root@fixture.invalid>','<parent@fixture.invalid>']
                         assert not message['Bcc'] and b'hidden@example.invalid' not in payload
-                        assert message.get_content().rstrip() == 'Synthetic Gmail reply\r\n.dot'
+                        if mode == 'success':
+                            assert message.get_content_type() == 'multipart/mixed'
+                            body = message.get_body(preferencelist=('plain',))
+                            assert body and body.get_content_type() == 'text/plain'
+                            assert body.get_content().rstrip() == 'Synthetic Gmail reply\r\n.dot'
+                            attachments = list(message.iter_attachments())
+                            assert len(attachments) == 1
+                            assert attachments[0].get_filename() == 'google attachment.txt'
+                            assert attachments[0].get_content_type() == 'text/plain'
+                            assert attachments[0].get_payload(decode=True) == b'gmail \x00\xff\n.dot'
+                        else:
+                            assert message.get_content().rstrip() == 'Synthetic Gmail reply\r\n.dot'
                         messages.append(payload)  # Simulate the provider's one automatic Sent copy.
                         if mode == 'uncertain': return
                         conn.sendall(b'250 Accepted by synthetic sink\r\n'); assert not stream.read(1)

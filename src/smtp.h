@@ -1,6 +1,7 @@
 #ifndef EFLMAIL_SMTP_H
 #define EFLMAIL_SMTP_H
 #include "config.h"
+#include "message.h"
 typedef struct Eflmail_Smtp Eflmail_Smtp;
 typedef enum {
    EFLMAIL_SMTP_NOT_STARTED,
@@ -17,6 +18,10 @@ typedef struct {
 typedef struct {
    const char *from,*to,*cc,*bcc,*subject,*body,*in_reply_to,*references;
    const char *message_id; /* Optional stable single RFC Message-ID for a durable attempt. */
+   /* Bounded outgoing attachments; copied while the message is built. The
+    * plain-text body remains the first part of a multipart/mixed message. */
+   const Eflmail_Attachment *attachments;
+   size_t attachment_count;
 } Eflmail_Submission;
 /* Structured recipients are deduplicated To, then Cc, then Bcc. Every intended
  * recipient must be accepted before DATA. Bcc enters only the SMTP envelope,

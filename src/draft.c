@@ -1,4 +1,6 @@
 #include "draft.h"
+#include "attachment.h"
+#include "encoding.h"
 #include "threading.h"
 #include <glib.h>
 #include <json-c/json.h>
@@ -21,12 +23,14 @@ void eflmail_draft_clear(Eflmail_Draft *d)
 {
    if (!d) return;
    free(d->from); free(d->to); free(d->cc); free(d->bcc); free(d->subject); free(d->body);free(d->in_reply_to);free(d->references);
+   eflmail_attachment_list_clear(d->attachments,d->attachment_count);
    memset(d,0,sizeof *d);
 }
 static int draft_write(Eflmail_Store *store,const char *account,const Eflmail_Draft *d,
    const char *attempt,Eflmail_Delivery *delivery,const atomic_bool *cancel)
 {
-   if (!valid_id(account) || !d || !valid_id(d->id)) return EFLMAIL_STORE_INVALID;
+   if (!valid_id(account) || !d || !valid_id(d->id) ||
+       !eflmail_attachment_list_valid(d->attachments,d->attachment_count)) return EFLMAIL_STORE_INVALID;
    const char *fields[]={d->from,d->to,d->cc,d->bcc,d->subject,d->body,d->in_reply_to,d->references};
    size_t total=0;
    for (unsigned i=0;i<G_N_ELEMENTS(fields);i++) {
@@ -37,10 +41,25 @@ static int draft_write(Eflmail_Store *store,const char *account,const Eflmail_Dr
    if (!eflmail_thread_ids_valid(d->in_reply_to,1) || !eflmail_thread_ids_valid(d->references,EFLMAIL_THREAD_IDS)) return EFLMAIL_STORE_INVALID;
    struct json_object *root=json_object_new_object();
    if (!root) return EFLMAIL_STORE_ERROR;
-   json_object_object_add(root,"version",json_object_new_int(2));
+   json_object_object_add(root,"version",json_object_new_int(3));
    for (unsigned i=0;i<G_N_ELEMENTS(fields);i++) json_object_object_add(root,names[i],json_object_new_string(fields[i] ? fields[i] : ""));
+   struct json_object *attachments=json_object_new_array();
+   if (!attachments) { json_object_put(root); return EFLMAIL_STORE_ERROR; }
+   for (size_t i=0;i<d->attachment_count;i++) {
+      const Eflmail_Attachment *a=&d->attachments[i];
+      char *encoded=eflmail_base64_encode(a->data,a->length);
+      struct json_object *entry=encoded ? json_object_new_object() : NULL;
+      if (!entry) { free(encoded); json_object_put(attachments); json_object_put(root); return EFLMAIL_STORE_ERROR; }
+      json_object_object_add(entry,"name",json_object_new_string(a->name));
+      json_object_object_add(entry,"type",json_object_new_string(a->type));
+      json_object_object_add(entry,"size",json_object_new_int64((int64_t)a->length));
+      json_object_object_add(entry,"data",json_object_new_string(encoded));
+      free(encoded);
+      if (json_object_array_add(attachments,entry)) { json_object_put(entry); json_object_put(attachments); json_object_put(root); return EFLMAIL_STORE_ERROR; }
+   }
+   json_object_object_add(root,"attachments",attachments);
    size_t n=0; const char *raw=json_object_to_json_string_length(root,JSON_C_TO_STRING_PLAIN,&n);
-   int result=raw ? (attempt ? eflmail_store_submission_begin(store,account,d->id,attempt,raw,n,delivery,cancel) :
+   int result=raw && n<=EFLMAIL_LOCAL_PAYLOAD_MAX ? (attempt ? eflmail_store_submission_begin(store,account,d->id,attempt,raw,n,delivery,cancel) :
       eflmail_store_local_put(store,account,d->id,EFLMAIL_LOCAL_DRAFT,raw,n,cancel)) : EFLMAIL_STORE_ERROR;
    json_object_put(root); return result;
 }
@@ -67,7 +86,8 @@ int eflmail_draft_load(Eflmail_Store *store,const char *account,const char *id,E
    struct json_object *version=NULL;
    valid=valid && json_object_object_get_ex(root,"version",&version) && json_object_is_type(version,json_type_int);
    int64_t format=valid ? json_object_get_int64(version) : 0;
-   valid=valid && (format==1 || format==2) && json_object_object_length(root)==(format==1 ? 7 : 9);
+   valid=valid && (format==1 || format==2 || format==3) &&
+      json_object_object_length(root)==(format==1 ? 7 : format==2 ? 9 : 10);
    Eflmail_Draft d={0}; char **fields[]={&d.from,&d.to,&d.cc,&d.bcc,&d.subject,&d.body,&d.in_reply_to,&d.references}; size_t total=0;
    for (unsigned i=0;valid && i<G_N_ELEMENTS(fields);i++) {
       if (format==1 && i>=6) { *fields[i]=strdup("");if (!*fields[i]) { result=EFLMAIL_STORE_ERROR;valid=0; }continue; }
@@ -79,6 +99,44 @@ int eflmail_draft_load(Eflmail_Store *store,const char *account,const char *id,E
       if (!valid) break;
       total+=n; *fields[i]=strdup(text);
       if (!*fields[i]) { result=EFLMAIL_STORE_ERROR; valid=0; }
+   }
+   if (valid && format==3) {
+      struct json_object *attachments=NULL;
+      valid=json_object_object_get_ex(root,"attachments",&attachments) &&
+         json_object_is_type(attachments,json_type_array);
+      size_t count=valid ? json_object_array_length(attachments) : 0;
+      valid=valid && count<=EFLMAIL_ATTACHMENT_MAX;
+      if (valid && count) {
+         d.attachments=calloc(count,sizeof *d.attachments);
+         if (!d.attachments) { result=EFLMAIL_STORE_ERROR; valid=0; }
+      }
+      for (size_t i=0;valid && i<count;i++) {
+         struct json_object *entry=json_object_array_get_idx(attachments,i),*name=NULL,*type=NULL,*size=NULL,*data=NULL;
+         valid=json_object_is_type(entry,json_type_object) && json_object_object_length(entry)==4 &&
+            json_object_object_get_ex(entry,"name",&name) && json_object_is_type(name,json_type_string) &&
+            json_object_object_get_ex(entry,"type",&type) && json_object_is_type(type,json_type_string) &&
+            json_object_object_get_ex(entry,"size",&size) && json_object_is_type(size,json_type_int) &&
+            json_object_object_get_ex(entry,"data",&data) && json_object_is_type(data,json_type_string);
+         if (!valid) break;
+         const char *name_text=json_object_get_string(name),*type_text=json_object_get_string(type),*encoded=json_object_get_string(data);
+         size_t name_n=(size_t)json_object_get_string_len(name),type_n=(size_t)json_object_get_string_len(type),encoded_n=(size_t)json_object_get_string_len(data);
+         int64_t length=json_object_get_int64(size);
+         valid=length>=0 && (uint64_t)length<=EFLMAIL_ATTACHMENT_FILE_MAX &&
+            name_n<=EFLMAIL_ATTACHMENT_NAME_MAX && strlen(name_text)==name_n &&
+            type_n<=EFLMAIL_ATTACHMENT_TYPE_MAX && strlen(type_text)==type_n &&
+            encoded_n<=4u*((EFLMAIL_ATTACHMENT_FILE_MAX+2u)/3u)+4u && strlen(encoded)==encoded_n &&
+            eflmail_attachment_name_valid(name_text) && eflmail_attachment_type_valid(type_text);
+         if (!valid) break;
+         unsigned char *decoded=NULL; size_t decoded_n=0;
+         if (eflmail_base64_decode(encoded,encoded_n,&decoded,&decoded_n) || decoded_n!=(size_t)length) {
+            free(decoded); valid=0; break;
+         }
+         Eflmail_Attachment *a=&d.attachments[i];
+         a->name=strdup(name_text); a->type=strdup(type_text); a->data=decoded; a->length=decoded_n;
+         d.attachment_count=i+1;
+         if (!a->name || !a->type) { result=EFLMAIL_STORE_ERROR; valid=0; break; }
+      }
+      if (valid && !eflmail_attachment_list_valid(d.attachments,d.attachment_count)) valid=0;
    }
    json_object_put(root);
    if (valid && (!eflmail_thread_ids_valid(d.in_reply_to,1) || !eflmail_thread_ids_valid(d.references,EFLMAIL_THREAD_IDS))) valid=0;

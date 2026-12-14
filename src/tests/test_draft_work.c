@@ -1,4 +1,5 @@
 #include "../draft_work.h"
+#include "../attachment.h"
 #include <Ecore.h>
 #include <assert.h>
 #include <pthread.h>
@@ -19,6 +20,9 @@ static void done(void *data,const Eflmail_Draft_Result *r)
    if (!status && op==EFLMAIL_DRAFT_LOAD) {
       loaded=r->draft;loaded.from=strdup(r->draft.from);loaded.to=strdup(r->draft.to);loaded.cc=strdup(r->draft.cc);
       loaded.bcc=strdup(r->draft.bcc);loaded.subject=strdup(r->draft.subject);loaded.body=strdup(r->draft.body);loaded.in_reply_to=strdup(r->draft.in_reply_to);loaded.references=strdup(r->draft.references);
+      loaded.attachments=NULL;loaded.attachment_count=0;
+      assert(!eflmail_attachment_list_copy(&loaded.attachments,&loaded.attachment_count,
+         r->draft.attachments,r->draft.attachment_count));
    }
    memcpy(resolved_account,r->account_id,33);page=r->page;delivery=r->delivery;
    if (chain==1) { chain=2; assert(!eflmail_drafts_list(reentrant,NULL)); }
@@ -36,11 +40,21 @@ int main(void)
    char dir[]="/tmp/eflmail-draft-worker-XXXXXX",path[512],id[33];assert(mkdtemp(dir));snprintf(path,sizeof path,"%s/accounts.sqlite",dir);
    Eflmail_Store *s=NULL;assert(!eflmail_store_open(path,&s));assert(!eflmail_store_google_account(s,"worker@example.invalid","Synthetic",id));assert(!eflmail_store_close(s));
    Eflmail_Drafts *d=eflmail_drafts_new(dir,id,done,NULL);assert(d);assert(!eflmail_drafts_new(dir,"bad",done,NULL));
-   char text[]="Snapshot before caller modification";Eflmail_Draft draft={.body=text,.subject="Draft worker"};assert(!eflmail_draft_id_new(draft.id));
+   char text[]="Snapshot before caller modification";
+   static unsigned char attachment_bytes[]={0x10,0x00,0xff,0x7f};
+   Eflmail_Attachment attachments[]={
+      {.name="worker café.bin",.type="application/octet-stream",.data=attachment_bytes,.length=sizeof attachment_bytes},
+   };
+   Eflmail_Draft draft={.body=text,.subject="Draft worker",.attachments=attachments,.attachment_count=1};assert(!eflmail_draft_id_new(draft.id));
    assert(!eflmail_drafts_save(d,&draft));assert(eflmail_drafts_busy(d));assert(eflmail_drafts_load(d,draft.id)<0);
-   text[0]='X';drain();assert(calls==1 && !status && op==EFLMAIL_DRAFT_SAVE && !eflmail_drafts_busy(d));
+   text[0]='X';attachment_bytes[0]=0x99;drain();assert(calls==1 && !status && op==EFLMAIL_DRAFT_SAVE && !eflmail_drafts_busy(d));
    eflmail_drafts_free(d);d=eflmail_drafts_new(dir,id,done,NULL);assert(!eflmail_drafts_load(d,draft.id));drain();
-   assert(calls==2 && !status && !strcmp(loaded.body,"Snapshot before caller modification"));eflmail_draft_clear(&loaded);
+   assert(calls==2 && !status && !strcmp(loaded.body,"Snapshot before caller modification"));
+   assert(loaded.attachment_count==1 && !strcmp(loaded.attachments[0].name,"worker café.bin") &&
+      loaded.attachments[0].length==sizeof attachment_bytes &&
+      !memcmp(loaded.attachments[0].data,"\x10\x00\xff\x7f",sizeof attachment_bytes));
+   eflmail_draft_clear(&loaded);
+   attachment_bytes[0]=0x10;
    assert(!eflmail_drafts_list(d,NULL));drain();assert(calls==3 && !status && page.count==1 && !strcmp(page.ids[0],draft.id));
    /* Missing ids / unavailable storage report errors on the main loop. */
    assert(!eflmail_drafts_load(d,"ffffffffffffffffffffffffffffffff"));drain();assert(calls==4 && status==EFLMAIL_STORE_NOT_FOUND);
@@ -75,5 +89,6 @@ int main(void)
    assert(!eflmail_drafts_load(d,draft.id));drain();assert(!status && delivery.state==EFLMAIL_DELIVERY_UNCERTAIN);eflmail_draft_clear(&loaded);
    assert(!eflmail_drafts_send_begin(d,&draft,attempt));drain();assert(status==EFLMAIL_STORE_BUSY);eflmail_drafts_free(d);
    assert(!eflmail_store_open(path,&s));assert(!eflmail_draft_load(s,id,draft.id,&loaded));assert(!strcmp(loaded.body,"Snapshot before caller modification"));
+   assert(loaded.attachment_count==1 && !memcmp(loaded.attachments[0].data,"\x10\x00\xff\x7f",sizeof attachment_bytes));
    eflmail_draft_clear(&loaded);assert(!eflmail_store_close(s));unlink(path);rmdir(dir);ecore_shutdown();return 0;
 }

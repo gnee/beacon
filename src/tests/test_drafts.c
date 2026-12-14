@@ -1,4 +1,5 @@
 #include "../draft.h"
+#include "../attachment.h"
 #include "../cache.h"
 #include <assert.h>
 #include <pthread.h>
@@ -14,6 +15,8 @@ static void same(const Eflmail_Draft *a,const Eflmail_Draft *b)
    const char *x[]={a->from,a->to,a->cc,a->bcc,a->subject,a->body,a->in_reply_to,a->references};
    const char *y[]={b->from,b->to,b->cc,b->bcc,b->subject,b->body,b->in_reply_to,b->references};
    for (unsigned i=0;i<8;i++) assert(y[i] && !strcmp(x[i] ? x[i] : "",y[i]));
+   assert(a->attachment_count==b->attachment_count);
+   assert(eflmail_attachment_list_equal(a->attachments,a->attachment_count,b->attachments,b->attachment_count));
 }
 static void rejected_payload(Eflmail_Store *s,const char *account,const char *id,const char *raw,size_t length)
 {
@@ -41,12 +44,26 @@ int main(void)
    Eflmail_Store *s=NULL; assert(!eflmail_store_open(path,&s));
    assert(!eflmail_store_google_account(s,"draft-one@example.invalid","Synthetic one",a));
    assert(!eflmail_store_google_account(s,"draft-two@example.invalid","Synthetic two",b));
+   static unsigned char attachment_bytes[]={0x00,0x01,0x02,0x7f,0xff,'c','a','f',0xc3,0xa9};
+   Eflmail_Attachment attachments[]={
+      {.name="café notes.txt",.type="text/plain",.data=attachment_bytes,.length=sizeof attachment_bytes},
+      {.name="empty.bin",.type="application/octet-stream",.data=NULL,.length=0},
+   };
    Eflmail_Draft d={.from="Auteur <draft-one@example.invalid>",.to="unfinished address,",.cc="cc@example.invalid",
-      .bcc="private@example.invalid",.in_reply_to="<parent@fixture.invalid>",.references="<root@fixture.invalid> <parent@fixture.invalid>",.subject="Brouillon café — \"quoted\" & <escaped>",.body="Première ligne\n.dot\r\nLast line\\path\t✓"};
+      .bcc="private@example.invalid",.in_reply_to="<parent@fixture.invalid>",.references="<root@fixture.invalid> <parent@fixture.invalid>",.subject="Brouillon café — \"quoted\" & <escaped>",.body="Première ligne\n.dot\r\nLast line\\path\t✓",
+      .attachments=attachments,.attachment_count=2};
    assert(!eflmail_draft_id_new(d.id)); assert(strlen(d.id)==32);
    char second[33]; assert(!eflmail_draft_id_new(second)); assert(strcmp(d.id,second));
    assert(!eflmail_draft_save(s,a,&d,NULL));
-   Eflmail_Draft read={0}; assert(!eflmail_draft_load(s,a,d.id,&read)); same(&d,&read); eflmail_draft_clear(&read);
+   void *stored=NULL; size_t stored_length=0;
+   assert(!eflmail_store_local_get(s,a,d.id,EFLMAIL_LOCAL_DRAFT,&stored,&stored_length));
+   assert(stored && strstr(stored,"\"version\":3") && strstr(stored,"\"attachments\"") &&
+      strstr(stored,"café notes.txt") && stored_length>sizeof attachment_bytes);
+   free(stored);
+   Eflmail_Draft read={0}; assert(!eflmail_draft_load(s,a,d.id,&read)); same(&d,&read);
+   assert(read.attachment_count==2 && read.attachments[0].length==sizeof attachment_bytes &&
+      !memcmp(read.attachments[0].data,attachment_bytes,sizeof attachment_bytes));
+   eflmail_draft_clear(&read);
    Eflmail_Draft other=d; other.body="Other account, same identity";
    assert(!eflmail_draft_save(s,b,&other,NULL));
    assert(!eflmail_draft_load(s,a,d.id,&read)); same(&d,&read); eflmail_draft_clear(&read);
@@ -90,15 +107,56 @@ int main(void)
    char *oversized=calloc(EFLMAIL_DRAFT_TEXT_MAX+2u,1);assert(oversized);memset(oversized,'x',EFLMAIL_DRAFT_TEXT_MAX+1u);invalid.body=oversized;
    assert(eflmail_draft_save(s,a,&invalid,NULL)==EFLMAIL_STORE_INVALID);free(oversized);
    rejected_payload(s,a,second,"",0);
+   const char *v3head="{\"version\":3,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"\",\"in_reply_to\":\"\",\"references\":\"\",";
    const char *bad[]={"not json","{}","null","[]",
-      "{\"version\":3,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"future\"}",
+      "{\"version\":4,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"future\",\"in_reply_to\":\"\",\"references\":\"\",\"attachments\":[]}",
       "{\"version\":1,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":17}",
       "{\"version\":1,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"bad\\u0000tail\"}",
-      "{\"version\":1,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"\",\"attachments\":[]}"};
+      "{\"version\":1,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"\",\"attachments\":[]}",
+      "{\"version\":3,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"missing\"}",
+      "{\"version\":3,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"\",\"in_reply_to\":\"\",\"references\":\"\",\"attachments\":{}}",
+      "{\"version\":3,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"\",\"in_reply_to\":\"\",\"references\":\"\",\"attachments\":[{\"name\":\"..\\\\evil\",\"type\":\"text/plain\",\"size\":0,\"data\":\"\"}]}",
+      "{\"version\":3,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"\",\"in_reply_to\":\"\",\"references\":\"\",\"attachments\":[{\"name\":\"a\",\"type\":\"text/plain; charset=UTF-8\",\"size\":0,\"data\":\"\"}]}",
+      "{\"version\":3,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"\",\"in_reply_to\":\"\",\"references\":\"\",\"attachments\":[{\"name\":\"a\",\"type\":\"text/plain\",\"size\":5,\"data\":\"Zm9v\"}]}",
+      "{\"version\":3,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"\",\"in_reply_to\":\"\",\"references\":\"\",\"attachments\":[{\"name\":\"a\",\"type\":\"text/plain\",\"size\":1,\"data\":\"Zh==\"}]}",
+      "{\"version\":3,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"\",\"in_reply_to\":\"\",\"references\":\"\",\"attachments\":[],\"extra\":true}",
+      "{\"version\":3,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"\",\"in_reply_to\":\"\",\"references\":\"\",\"attachments\":[{\"name\":\"a\",\"type\":\"text/plain\",\"size\":0,\"data\":\"\",\"extra\":true}]}"};
    for(unsigned i=0;i<sizeof bad/sizeof bad[0];i++) rejected_payload(s,a,second,bad[i],strlen(bad[i]));
+   char many_json[8192];
+   size_t used=snprintf(many_json,sizeof many_json,"%s\"attachments\":[",v3head);
+   assert(used<sizeof many_json);
+   for (unsigned i=0;i<11;i++) {
+      int n=snprintf(many_json+used,sizeof many_json-used,
+         "%s{\"name\":\"a\",\"type\":\"text/plain\",\"size\":0,\"data\":\"\"}",i?",":"");
+      assert(n>0 && used+(size_t)n<sizeof many_json);
+      used+=(size_t)n;
+   }
+   assert(used+3<sizeof many_json);
+   memcpy(many_json+used,"]}",3);used+=2;
+   rejected_payload(s,a,second,many_json,used);
+   const char empty_v3[]="{\"version\":3,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"Empty v3\",\"body\":\"\",\"in_reply_to\":\"\",\"references\":\"\",\"attachments\":[]}";
+   assert(!eflmail_store_local_put(s,a,second,EFLMAIL_LOCAL_DRAFT,empty_v3,sizeof empty_v3-1,NULL));
+   assert(!eflmail_draft_load(s,a,second,&read));assert(!strcmp(read.body,"") && !read.attachment_count && !read.attachments);
+   eflmail_draft_clear(&read);
    const char legacy[]="{\"version\":1,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"Old draft\",\"body\":\"Legacy text\"}";
    assert(!eflmail_store_local_put(s,a,second,EFLMAIL_LOCAL_DRAFT,legacy,sizeof legacy-1,NULL));
    assert(!eflmail_draft_load(s,a,second,&read));assert(!strcmp(read.body,"Legacy text") && !*read.in_reply_to && !*read.references);eflmail_draft_clear(&read);
+   Eflmail_Draft too_many={0};memcpy(too_many.id,second,33);
+   Eflmail_Attachment eleven[11];memset(eleven,0,sizeof eleven);
+   for (unsigned i=0;i<11;i++) { eleven[i].name="a";eleven[i].type="text/plain"; }
+   too_many.attachments=eleven;too_many.attachment_count=11;
+   assert(eflmail_draft_save(s,a,&too_many,NULL)==EFLMAIL_STORE_INVALID);
+   unsigned char one_byte=0;
+   Eflmail_Attachment too_large={.name="large",.type="application/octet-stream",.data=&one_byte,
+      .length=EFLMAIL_ATTACHMENT_FILE_MAX+1};
+   too_many.attachments=&too_large;too_many.attachment_count=1;
+   assert(eflmail_draft_save(s,a,&too_many,NULL)==EFLMAIL_STORE_INVALID);
+   Eflmail_Attachment too_big_total[2]={
+      {.name="six",.type="application/octet-stream",.data=&one_byte,.length=6u*1024u*1024u},
+      {.name="five",.type="application/octet-stream",.data=&one_byte,.length=5u*1024u*1024u},
+   };
+   too_many.attachments=too_big_total;too_many.attachment_count=2;
+   assert(eflmail_draft_save(s,a,&too_many,NULL)==EFLMAIL_STORE_INVALID);
    invalid=d;invalid.references="<ok@host>\r\nBcc: other@example.invalid";assert(eflmail_draft_save(s,a,&invalid,NULL)==EFLMAIL_STORE_INVALID);
    assert(!eflmail_draft_save(s,a,&empty,NULL));
    assert(eflmail_draft_list(s,a,"bad-id",&page)==EFLMAIL_STORE_INVALID);

@@ -1,14 +1,18 @@
 #ifndef EFLMAIL_DRAFT_H
 #define EFLMAIL_DRAFT_H
 #include "store.h"
+#include "message.h"
 /* Worker-only local drafts. No SMTP, IMAP, credential or body-cache access.
- * Recipient fields preserve unfinished input; sending validation is separate. */
+ * Recipient fields preserve unfinished input; sending validation is separate.
+ * Attachments are bounded binary data persisted in the same atomic draft row. */
 #define EFLMAIL_DRAFT_TEXT_MAX (8u * 1024u * 1024u)
 #define EFLMAIL_DRAFT_PAGE_SIZE 32u
 typedef struct {
    char id[EFLMAIL_STORE_ID_SIZE];
    char *from,*to,*cc,*bcc,*subject,*body;
    char *in_reply_to,*references;
+   Eflmail_Attachment *attachments;
+   size_t attachment_count;
 } Eflmail_Draft;
 typedef struct {
    char ids[EFLMAIL_DRAFT_PAGE_SIZE][EFLMAIL_STORE_ID_SIZE];

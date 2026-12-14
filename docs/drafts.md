@@ -21,8 +21,13 @@ It returns owned strings. Failure leaves the output unchanged and does not alter
 the stored bytes. Unknown versions, unsupported fields, invalid UTF-8, embedded
 NUL and invalid field types are rejected; they are never silently migrated or
 rewritten. Text across fields is bounded to 8 MiB. Version 2 adds validated
-threading fields; version 1 remains readable with empty threading fields. HTML,
-attachments and signatures need later format versions.
+threading fields; version 1 remains readable with empty threading fields.
+Version 3 adds an `attachments` array of `name`, `type`, `size` and base64
+`data`. Decoding is strict, every entry is revalidated, encoded size and decoded
+length must agree, and the list obeys the 10-file/8-MiB-per-file/10-MiB-total
+limits. Unknown entry fields, invalid names/types, non-canonical base64 and
+future versions are rejected while the stored payload is left untouched. HTML
+bodies, signatures and Content-ID assets still need later format versions.
 
 `eflmail_draft_list` returns at most 32 draft ids per page, ordered by id within
 one account, with an explicit continuation flag. It does not load payloads,
@@ -44,9 +49,10 @@ save barrier.
 Draft records are durable user data. Cache eviction, budget reduction and cache
 clearing leave them intact. Committed content survives cancelled/locked updates.
 Tests use disposable stores and `.invalid` fixture addresses only. They check
-field round trips, update/restart recovery, account isolation, bounded listing,
-import separation, malformed/future data retention, cancelled/busy updates,
-thread ownership, UTF-8/size limits and survival after cache clearing.
+field and attachment round trips, update/restart recovery, account isolation,
+bounded listing, import separation, malformed/future data retention,
+cancelled/busy updates, thread ownership, UTF-8/size limits and survival after
+cache clearing.
 
 
 The `draft_work` controller exposes one asynchronous Save/Load/List request at a

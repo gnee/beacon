@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "draft_work.h"
+#include "attachment.h"
 #include <Ecore.h>
 #include <glib.h>
 #include <glib/gstdio.h>
@@ -103,7 +104,7 @@ Eflmail_Drafts *eflmail_drafts_new_profile(const char *directory,const char *key
 }
 static int snapshot_request(Eflmail_Drafts *d,const Eflmail_Draft *draft,Eflmail_Draft_Operation op,const char *attempt)
 {
-   if (!draft || !identity_valid(draft->id)) return -1;
+   if (!draft || !identity_valid(draft->id) || !eflmail_attachment_list_valid(draft->attachments,draft->attachment_count)) return -1;
    const char *fields[]={draft->from,draft->to,draft->cc,draft->bcc,draft->subject,draft->body,draft->in_reply_to,draft->references};size_t total=0;
    for (unsigned i=0;i<G_N_ELEMENTS(fields);i++) {
       size_t n=fields[i] ? strnlen(fields[i],EFLMAIL_DRAFT_TEXT_MAX+1u) : 0;
@@ -114,7 +115,11 @@ static int snapshot_request(Eflmail_Drafts *d,const Eflmail_Draft *draft,Eflmail
    if (attempt) memcpy(j->result.delivery.attempt,attempt,33);
    Eflmail_Draft *out=&j->result.draft;memcpy(out->id,draft->id,33);
    out->from=g_strdup(draft->from);out->to=g_strdup(draft->to);out->cc=g_strdup(draft->cc);out->bcc=g_strdup(draft->bcc);
-   out->subject=g_strdup(draft->subject);out->body=g_strdup(draft->body);out->in_reply_to=g_strdup(draft->in_reply_to);out->references=g_strdup(draft->references);return launch(d,j);
+   out->subject=g_strdup(draft->subject);out->body=g_strdup(draft->body);out->in_reply_to=g_strdup(draft->in_reply_to);out->references=g_strdup(draft->references);
+   if (eflmail_attachment_list_copy(&out->attachments,&out->attachment_count,draft->attachments,draft->attachment_count)) {
+      eflmail_draft_clear(out);eflmail_stored_account_clear(&j->metadata);g_free(j->directory);free(j);return -1;
+   }
+   return launch(d,j);
 }
 int eflmail_drafts_save(Eflmail_Drafts *d,const Eflmail_Draft *draft)
 { return snapshot_request(d,draft,EFLMAIL_DRAFT_SAVE,NULL); }

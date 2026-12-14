@@ -1,5 +1,7 @@
 #define _GNU_SOURCE
 #include "smtp.h"
+#include "attachment.h"
+#include "encoding.h"
 #include "recipients.h"
 #include "threading.h"
 #include <Ecore.h>
@@ -41,24 +43,6 @@ static void secret_free(char *value)
    size_t n = strlen(value);
    while (n--) *p++ = 0;
    free(value);
-}
-
-static char *base64(const unsigned char *data, size_t length)
-{
-   const char *abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-   char *out = malloc((length + 2) / 3 * 4 + 1);
-   if (!out) return NULL;
-   size_t n = 0;
-   for (size_t i = 0; i < length; i += 3) {
-      unsigned int v = (unsigned int)data[i] << 16;
-      if (i + 1 < length) v |= (unsigned int)data[i+1] << 8;
-      if (i + 2 < length) v |= data[i+2];
-      out[n++] = abc[v >> 18]; out[n++] = abc[(v >> 12) & 63];
-      out[n++] = i + 1 < length ? abc[(v >> 6) & 63] : '=';
-      out[n++] = i + 2 < length ? abc[v & 63] : '=';
-   }
-   out[n] = 0;
-   return out;
 }
 
 static int valid_utf8(const char *text)
@@ -149,7 +133,7 @@ static void response(Eflmail_Smtp *s, int code)
             if (!s->auth_xoauth2) { finish(s, 0, "Server does not advertise AUTH XOAUTH2"); break; }
             char *raw = NULL, *command = NULL;
             if (asprintf(&raw, "user=%s\001auth=Bearer %s\001\001", s->user, s->token) < 0) raw = NULL;
-            char *encoded = raw ? base64((const unsigned char *)raw, strlen(raw)) : NULL;
+            char *encoded = raw ? eflmail_base64_encode((const unsigned char *)raw, strlen(raw)) : NULL;
             secret_free(raw);
             if (encoded && asprintf(&command, "AUTH XOAUTH2 %s\r\n", encoded) < 0) command = NULL;
             secret_free(encoded);
@@ -161,7 +145,7 @@ static void response(Eflmail_Smtp *s, int code)
             unsigned char *raw = calloc(u + p + 2, 1);
             if (!raw) { finish(s, 0, "Out of memory"); break; }
             memcpy(raw + 1, s->user, u); memcpy(raw + u + 2, s->password, p);
-            char *encoded = base64(raw, u + p + 2), *command = NULL;
+            char *encoded = eflmail_base64_encode(raw, u + p + 2), *command = NULL;
             volatile unsigned char *clear = raw;
             for (size_t i = 0; i < u + p + 2; i++) clear[i] = 0;
             free(raw);
@@ -292,6 +276,34 @@ Eflmail_Smtp *eflmail_smtp_new(const Eflmail_Account *a,const char *from,const c
    Eflmail_Submission message={.from=from,.to=to,.subject=subject,.body=body};
    return eflmail_smtp_new_message(a,&message,cbs,error);
 }
+static int append_base64_lines(Eina_Strbuf *msg,const unsigned char *data,size_t length)
+{
+   char *encoded = eflmail_base64_encode(data,length);
+   if (!encoded) return -1;
+   size_t n = strlen(encoded);
+   for (size_t i = 0; i < n; i += 76) {
+      eina_strbuf_append_length(msg, encoded + i, n-i > 76 ? 76 : n-i);
+      eina_strbuf_append(msg, "\r\n");
+   }
+   free(encoded);
+   return 0;
+}
+
+static int append_body_part(Eina_Strbuf *msg,const char *body)
+{
+   Eina_Strbuf *canonical = eina_strbuf_new();
+   if (!canonical) return -1;
+   for (const char *b = body; *b; b++) {
+      if (*b == '\r') { if (b[1] == '\n') b++; eina_strbuf_append(canonical, "\r\n"); }
+      else if (*b == '\n') eina_strbuf_append(canonical, "\r\n");
+      else eina_strbuf_append_char(canonical, *b);
+   }
+   int rc = append_base64_lines(msg,(const unsigned char *)eina_strbuf_string_get(canonical),
+      eina_strbuf_length_get(canonical));
+   eina_strbuf_free(canonical);
+   return rc;
+}
+
 static Eflmail_Smtp *new_message(const Eflmail_Account *a,const char *token,const Eflmail_Submission *message,const Eflmail_Smtp_Cbs *cbs,char **error)
 {
    if (!error) return NULL;
@@ -302,6 +314,9 @@ static Eflmail_Smtp *new_message(const Eflmail_Account *a,const char *token,cons
        strlen(subject) > 512 || strlen(body) > 256*1024 ||
        (!token && a->password && strlen(a->password) > 4096) || strlen(a->username) > 4096) {
       *error = strdup("Invalid account, address or message size"); return NULL;
+   }
+   if (!eflmail_attachment_list_valid(message->attachments,message->attachment_count)) {
+      *error = strdup("Invalid attachment data or size"); return NULL;
    }
    if (!valid_utf8(subject) || !valid_utf8(body)) { *error = strdup("Message must be valid UTF-8"); return NULL; }
    for (const unsigned char *p = (const unsigned char *)subject; *p; p++)
@@ -344,29 +359,34 @@ static Eflmail_Smtp *new_message(const Eflmail_Account *a,const char *token,cons
       size_t n = strlen((const char *)p); if (n > 42) n = 42;
       while (n && (p[n] & 0xc0) == 0x80) n--;
       if (!n) goto failed;
-      char *word = base64(p, n); if (!word) goto failed;
+      char *word = eflmail_base64_encode(p, n); if (!word) goto failed;
       eina_strbuf_append_printf(msg, "\r\n =?UTF-8?B?%s?=", word); free(word); p += n;
    }
    eina_strbuf_append(msg,"\r\n");
    if (thread_header(msg,"In-Reply-To",message->in_reply_to,1) || thread_header(msg,"References",message->references,EFLMAIL_THREAD_IDS)) goto failed;
-   eina_strbuf_append(msg, "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n");
-   if (eina_strbuf_length_get(msg)>65536) goto failed;
-   Eina_Strbuf *canonical = eina_strbuf_new();
-   if (!canonical) goto failed;
-   for (const char *b = body; *b; b++) {
-      if (*b == '\r') { if (b[1] == '\n') b++; eina_strbuf_append(canonical, "\r\n"); }
-      else if (*b == '\n') eina_strbuf_append(canonical, "\r\n");
-      else eina_strbuf_append_char(canonical, *b);
+   eina_strbuf_append(msg, "MIME-Version: 1.0\r\n");
+   if (!message->attachment_count) {
+      eina_strbuf_append(msg, "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n");
+      if (eina_strbuf_length_get(msg)>65536 || append_body_part(msg,body)) goto failed;
+   } else {
+      char boundary[96];
+      snprintf(boundary,sizeof boundary,"=_eflmail_%lx_%lx_%lx",(unsigned long)ts.tv_sec,
+         (unsigned long)getpid(),(unsigned long)ts.tv_nsec);
+      eina_strbuf_append_printf(msg,"Content-Type: multipart/mixed; boundary=\"%s\"\r\n\r\n",boundary);
+      if (eina_strbuf_length_get(msg)>65536) goto failed;
+      eina_strbuf_append_printf(msg,"--%s\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n",boundary);
+      if (append_body_part(msg,body)) goto failed;
+      for (size_t i=0;i<message->attachment_count;i++) {
+         const Eflmail_Attachment *att=&message->attachments[i];
+         char *param=eflmail_attachment_mime_parameter(att->name);
+         if (!param) goto failed;
+         eina_strbuf_append_printf(msg,"--%s\r\nContent-Type: %s; name*=UTF-8''%s\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename*=UTF-8''%s\r\n\r\n",boundary,att->type,param,param);
+         free(param);
+         if (append_base64_lines(msg,att->data,att->length)) goto failed;
+      }
+      eina_strbuf_append_printf(msg,"--%s--\r\n",boundary);
    }
-   char *encoded = base64((const unsigned char *)eina_strbuf_string_get(canonical), eina_strbuf_length_get(canonical));
-   eina_strbuf_free(canonical);
-   if (!encoded) goto failed;
-   for (size_t i = 0, n = strlen(encoded); i < n; i += 76) {
-      eina_strbuf_append_length(msg, encoded + i, n-i > 76 ? 76 : n-i);
-      eina_strbuf_append(msg, "\r\n");
-   }
-   free(encoded);
-   eina_strbuf_append(msg, ".\r\n"); /* base64 never contains dot: no dot-stuffing needed */
+   eina_strbuf_append(msg, ".\r\n");
    s->message = strdup(eina_strbuf_string_get(msg));
    eina_strbuf_free(msg);
    if (!s->message) { eflmail_smtp_free(s); return NULL; }

@@ -4,6 +4,7 @@
 #include <Ecore_Con.h>
 #include <sqlite3.h>
 #include <assert.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -47,6 +48,15 @@ static Eina_Bool exercise(void *data)
       open_composer();c=composer;
       input(c->to,"to@example.invalid");input(c->cc,"cc@example.invalid");input(c->bcc,"hidden@example.invalid");
       input(c->subject,"Durable attempt");input(c->body,"Synthetic durable submission\n.dot");
+      if (!strcmp(mode,"success")) {
+         static const unsigned char bytes[]={'s','u','b','m','i','s','s','i','o','n',' ',0x00,0xff,'\n','.','d','o','t'};
+         char path[512];snprintf(path,sizeof path,"%s/submission notes.txt",directory);
+         int fd=open(path,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC,0600);CHECK(fd>=0);
+         if (fd>=0) { CHECK(write(fd,bytes,sizeof bytes)==(ssize_t)sizeof bytes);CHECK(!close(fd)); }
+         char *error=NULL;CHECK(!eflmail_compose_attachment_add(c,path,&error) && !error);
+         CHECK(c->attachment_count==1 && c->attachments[0].length==sizeof bytes &&
+            !memcmp(c->attachments[0].data,bytes,sizeof bytes));
+      }
       memcpy(draft_id,c->draft_id,33);evas_object_smart_callback_call(c->send,"clicked",NULL);
       CHECK(c->draft_busy && c->send_after_save);phase=1;
    } else if (phase==1 && !c) {

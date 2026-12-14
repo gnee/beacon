@@ -3,9 +3,11 @@
 #include "../ui.c"
 #include "../secrets.h"
 #include <assert.h>
+#include <fcntl.h>
 #include <pthread.h>
 #include <sys/socket.h>
 #include <sys/un.h>
+#include <unistd.h>
 static const char *directory,*mode,*endpoint,*ca;
 static char identity[33],other_id[33],attempt[33],token_url[512];
 static int phase,ticks,failed,finished,seed_ok;
@@ -68,6 +70,15 @@ static Eina_Bool exercise(void *data)
          CHECK(!eflmail_compose_prefill(c,&wrong));
       }
       input(c->bcc,"hidden@example.invalid");input(c->body,"Synthetic Gmail reply\n.dot");
+      if (!strcmp(mode,"success")) {
+         static const unsigned char bytes[]={'g','m','a','i','l',' ',0x00,0xff,'\n','.','d','o','t'};
+         char path[512];snprintf(path,sizeof path,"%s/google attachment.txt",directory);
+         int fd=open(path,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC,0600);CHECK(fd>=0);
+         if (fd>=0) { CHECK(write(fd,bytes,sizeof bytes)==(ssize_t)sizeof bytes);CHECK(!close(fd)); }
+         char *error=NULL;CHECK(!eflmail_compose_attachment_add(c,path,&error) && !error);
+         CHECK(c->attachment_count==1 && c->attachments[0].length==sizeof bytes &&
+            !memcmp(c->attachments[0].data,bytes,sizeof bytes));
+      }
       if (!strcmp(mode,"wrong-from")) input(c->from,"other@example.invalid");
       evas_object_smart_callback_call(c->send,"clicked",NULL);
       if (!strcmp(mode,"wrong-from")) { CHECK(!c->smtp && !c->google_pending && !c->draft_busy);phase=7; }

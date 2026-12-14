@@ -63,7 +63,18 @@ for mode in ('success', 'reject-retry', 'uncertain', 'begin-failure', 'finish-fa
                             raw = b''.join(lines); message = email.message_from_bytes(raw, policy=email.policy.default)
                             assert str(message['Message-ID']) == f'<{attempts[-1]}@eflmail.local>'
                             assert not message['Bcc'] and b'hidden@example.invalid' not in raw
-                            assert message.get_content().rstrip() == 'Synthetic durable submission\r\n.dot'
+                            if mode == 'success':
+                                assert message.get_content_type() == 'multipart/mixed'
+                                body = message.get_body(preferencelist=('plain',))
+                                assert body and body.get_content_type() == 'text/plain'
+                                assert body.get_content().rstrip() == 'Synthetic durable submission\r\n.dot'
+                                attachments = list(message.iter_attachments())
+                                assert len(attachments) == 1
+                                assert attachments[0].get_filename() == 'submission notes.txt'
+                                assert attachments[0].get_content_type() == 'text/plain'
+                                assert attachments[0].get_payload(decode=True) == b'submission \x00\xff\n.dot'
+                            else:
+                                assert message.get_content().rstrip() == 'Synthetic durable submission\r\n.dot'
                             messages.append(message)
                             if mode == 'uncertain': return
                             if mode in ('cancel-after-data', 'crash'):
@@ -92,6 +103,10 @@ for mode in ('success', 'reject-retry', 'uncertain', 'begin-failure', 'finish-fa
         with sqlite3.connect(path) as db:
             assert [r[0] for r in db.execute('SELECT state FROM submissions ORDER BY seq')] == expected
             assert db.execute('SELECT count(*) FROM local_payloads WHERE kind=0').fetchone()[0] == 1
+            if mode == 'success':
+                saved = db.execute('SELECT raw FROM local_payloads WHERE kind=0').fetchone()[0]
+                if isinstance(saved, bytes): saved = saved.decode()
+                assert '"version":3' in saved and 'submission notes.txt' in saved and '"attachments"' in saved
         if mode == 'crash':
             result = run('restore-pending')
             assert result.returncode == 0, (mode, result.stdout, result.stderr)

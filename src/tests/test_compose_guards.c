@@ -5,10 +5,19 @@
 #include <netinet/in.h>
 #include <fcntl.h>
 static int phase,ticks,failed,finished,listener;
-static char directory[]="/tmp/eflmail-compose-guard-XXXXXX",identity[33];
+static char directory[]="/tmp/eflmail-compose-guard-XXXXXX",identity[33],attachment_path[512];
+static const unsigned char attachment_bytes[]={'g','u','a','r','d',' ',0x00,0xff,'\n','.','d','o','t'};
 #define CHECK(x) do { if (!(x)) { failed=1;fprintf(stderr,"Compose guard %d: %s\n",__LINE__,#x); } } while (0)
 static void input(Evas_Object *e,const char *s)
 { char *m=elm_entry_utf8_to_markup(s);elm_entry_entry_set(e,m);free(m); }
+static void write_attachment(void)
+{
+ int fd=open(attachment_path,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC,0600);CHECK(fd>=0);if (fd<0) return;
+ size_t used=0;while (used<sizeof attachment_bytes) {
+   ssize_t n=write(fd,attachment_bytes+used,sizeof attachment_bytes-used);CHECK(n>0);if (n<=0) break;used+=(size_t)n;
+ }
+ CHECK(!close(fd));
+}
 static Eina_Bool exercise(void *data)
 {
  (void)data;if (++ticks>1000 || failed) { CHECK(ticks<=1000);app.close_after_compose=0;evas_object_del(app.win);return 0; }
@@ -19,7 +28,18 @@ static Eina_Bool exercise(void *data)
    app.account.username=strdup("sender@example.invalid");app.account.password=strdup("synthetic");app.account.smtp_host=strdup("127.0.0.1");app.account.smtp_port=ntohs(address.sin_port);app.account.smtp_tls=0;
    on_compose_clicked(&app,NULL,NULL);c=app.compose;CHECK(c && c->drafts && c->send_allowed);
    input(c->to,"recipient@example.invalid");input(c->subject,"Do not submit after offline transition");input(c->body,"Retain the prepared snapshot");
+   snprintf(attachment_path,sizeof attachment_path,"%s/guard notes.txt",directory);write_attachment();
+   evas_object_smart_callback_call(c->attach_button,"file,chosen",attachment_path);
+   CHECK(c->attachment_count==1 && c->attachments[0].length==sizeof attachment_bytes &&
+      !memcmp(c->attachments[0].data,attachment_bytes,sizeof attachment_bytes) && c->dirty);
+   char *error=NULL;
+   CHECK(eflmail_compose_attachment_add(c,directory,&error)<0 && error && strstr(error,"regular file"));
+   free(error);CHECK(c->attachment_count==1);
    evas_object_smart_callback_call(c->send,"clicked",NULL);CHECK(c->draft_busy && c->send_after_save && c->smtp && c->result==1);
+   error=NULL;
+   CHECK(eflmail_compose_attachment_add(c,attachment_path,&error)<0 && error &&
+      strstr(error,"cannot be changed"));free(error);
+   CHECK(eflmail_compose_attachment_remove(c,0)<0 && c->attachment_count==1);
    /* Production Work offline entry point, while the editor is already open. */
    cache_open();CHECK(app.offline_mode && !c->send_allowed && !c->send_after_save && !c->smtp && c->result==0);phase=1;
  } else if (phase==1 && !c->draft_busy && !eflmail_offline_busy(app.body_cache)) {
@@ -60,5 +80,8 @@ int main(int argc,char **argv)
  assert(!eflmail_store_account_add(s,&account,identity));assert(!eflmail_store_close(s));
  setenv("ELM_ENGINE","software_x11",1);elm_init(1,argv);ecore_timer_add(.01,exercise,NULL);char *args[]={argv[0],"--demo",NULL};int rc=eflmail_ui_run(2,args);elm_shutdown();
  CHECK(finished);assert(!eflmail_store_open(path,&s));Eflmail_Draft_Page page={0};Eflmail_Draft d={0};CHECK(!eflmail_draft_list(s,identity,NULL,&page) && page.count==1);
- CHECK(!eflmail_draft_load(s,identity,page.ids[0],&d));CHECK(d.body && !strcmp(d.body,"Edits made after explicit Send"));eflmail_draft_clear(&d);eflmail_store_close(s);close(listener);unlink(path);rmdir(directory);return rc || failed;
+ CHECK(!eflmail_draft_load(s,identity,page.ids[0],&d));CHECK(d.body && !strcmp(d.body,"Edits made after explicit Send"));
+ CHECK(d.attachment_count==1 && d.attachments[0].length==sizeof attachment_bytes &&
+    !memcmp(d.attachments[0].data,attachment_bytes,sizeof attachment_bytes));eflmail_draft_clear(&d);
+ eflmail_store_close(s);close(listener);unlink(path);unlink(attachment_path);rmdir(directory);return rc || failed;
 }

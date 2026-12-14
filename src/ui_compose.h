@@ -8,6 +8,9 @@ typedef struct {
    Evas_Object *win, *from, *to, *subject, *body, *status, *send;
    Evas_Object *cc,*bcc,*save_draft,*restore_draft,*new_draft,*close_button,*identity;
    Evas_Object *draft_popup,*draft_list,*draft_more;
+   Evas_Object *attach_button,*attachments_box;
+   Eflmail_Attachment *attachments;
+   size_t attachment_count;
    Eflmail_Drafts *drafts;
    Eflmail_Draft baseline;
    char *in_reply_to,*thread_references;
@@ -40,6 +43,11 @@ int eflmail_compose_google_set(Eflmail_Compose *,const Eflmail_Google_Options *)
 /* Prefill a new, unchanged editor. Never starts SMTP or overwrites an active,
  * uncertain or edited composition. The account/id binding remains unchanged. */
 int eflmail_compose_prefill(Eflmail_Compose *,const Eflmail_Draft *);
+/* Explicit attachment actions used by the native file selector and tests.
+ * Files are read once, bounded, and retained in the durable draft snapshot.
+ * Adding or removing marks the composition dirty; no message is sent. */
+int eflmail_compose_attachment_add(Eflmail_Compose *,const char *,char **);
+int eflmail_compose_attachment_remove(Eflmail_Compose *,size_t);
 void eflmail_compose_send_allowed(Eflmail_Compose *,int allowed);
 /* Normal user close saves modified text before deleting the window. */
 void eflmail_compose_request_close(Eflmail_Compose *);

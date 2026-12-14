@@ -103,7 +103,10 @@ configuration requires restarting the application.
   its pending connection and records the outcome; it cannot retract a message
   already accepted by the server. **Save draft**, **Restore…** and **New draft**
   use the displayed account's durable local storage, including offline/Google
-  drafting. Close saves modified text first; failed saves keep the editor open.
+  drafting. **Attach file…** adds up to 10 regular files within an 8 MiB per-file
+  and 10 MiB total limit; entries are listed and removable, round-trip in drafts
+  and are sent as multipart/mixed. Close saves modified text first; failed saves
+  keep the editor open.
   Main-account changes keep an existing editor bound to its original account.
   Restoring never sends. Reply uses Reply-To when present; Reply all excludes
   your explicit identity. Forward copies text into a new conversation, with a

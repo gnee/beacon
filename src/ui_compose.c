@@ -1,8 +1,10 @@
 #define _GNU_SOURCE
 #include "ui_compose.h"
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "attachment.h"
 #include "recipients.h"
 
 static void show_status(void *data, const char *text)
@@ -16,6 +18,8 @@ static void submission_committed(Eflmail_Compose *,const Eflmail_Draft_Result *)
 static void submission_finished(Eflmail_Compose *,const Eflmail_Draft_Result *);
 static void done(void *,int,const char *);
 static void google_cancel_refresh(Eflmail_Compose *);
+static void attachment_remove_clicked(void *,Evas_Object *,void *);
+static void attachment_refresh(Eflmail_Compose *);
 #include "ui_compose_drafts.inc"
 #include "ui_compose_google.inc"
 
@@ -55,7 +59,7 @@ static void send_clicked(void *data, Evas_Object *obj, void *event)
    char *error = NULL;
    Eflmail_Smtp_Cbs cbs = {.data = c, .status = show_status, .done = done};
    char message_id[64];snprintf(message_id,sizeof message_id,"<%s@eflmail.local>",c->attempt);
-   Eflmail_Submission message={.from=from,.to=to,.cc=cc,.bcc=bcc,.subject=subject,.body=body,.in_reply_to=c->in_reply_to,.references=c->thread_references,.message_id=message_id};
+   Eflmail_Submission message={.from=from,.to=to,.cc=cc,.bcc=bcc,.subject=subject,.body=body,.in_reply_to=c->in_reply_to,.references=c->thread_references,.message_id=message_id,.attachments=c->attachments,.attachment_count=c->attachment_count};
    int identity_ok=1;
    if (c->google_enabled) {
       Eflmail_Recipients recipients={0};
@@ -78,7 +82,8 @@ static void send_prepared(Eflmail_Compose *c)
       show_status(c,"Submission not started; local draft retained.");draft_controls(c);return;
    }
    if (c->google_enabled && !c->google_token_ready) { google_refresh(c);return; }
-   Eflmail_Draft snapshot={0};draft_capture(c,&snapshot);
+   Eflmail_Draft snapshot={0};
+   if (draft_capture(c,&snapshot)) { c->result=0;show_status(c,"Could not copy attachments; submission not started.");draft_controls(c);return; }
    int rc=eflmail_drafts_send_begin(c->drafts,&snapshot,c->attempt);eflmail_draft_clear(&snapshot);
    if (rc<0) { c->result=0;show_status(c,"Could not record submission attempt. Nothing sent.");draft_controls(c);return; }
    c->result=1;c->send_after_begin=1;c->draft_busy=1;c->draft_operation=EFLMAIL_DRAFT_SEND_BEGIN;
@@ -138,6 +143,7 @@ static void destroyed(void *data, Evas *evas, Evas_Object *obj, void *event)
    if (c->draft_popup) evas_object_del(c->draft_popup);
    if (c->google_cleanup) ecore_job_del(c->google_cleanup);
    eflmail_google_free(c->google);google_settings_clear(c);
+   eflmail_attachment_list_clear(c->attachments,c->attachment_count);
    eflmail_drafts_free(c->drafts);eflmail_draft_clear(&c->baseline);free(c->in_reply_to);free(c->thread_references);
    eflmail_smtp_free(c->smtp); eflmail_account_free(&c->account);
    if (c->closed) c->closed(c->data);
@@ -161,6 +167,115 @@ static Evas_Object *entry(Evas_Object *box, const char *label, int single)
    evas_object_size_hint_align_set(e, EVAS_HINT_FILL, EVAS_HINT_FILL);
    evas_object_show(e); elm_box_pack_end(box, e);
    return e;
+}
+static void format_size(char *out,size_t size,size_t capacity)
+{
+   if (size < 1024) snprintf(out,capacity,"%zu B",size);
+   else if (size < 1024u*1024u) snprintf(out,capacity,"%.1f KiB",(double)size/1024.0);
+   else snprintf(out,capacity,"%.1f MiB",(double)size/(1024.0*1024.0));
+}
+static void attachment_refresh(Eflmail_Compose *c)
+{
+   if (!c->attachments_box) return;
+   elm_box_clear(c->attachments_box);
+   for (size_t i=0;i<c->attachment_count;i++) {
+      const Eflmail_Attachment *a=&c->attachments[i];
+      char size[32],text[512];
+      format_size(size,a->length,sizeof size);
+      snprintf(text,sizeof text,"%s (%s)",a->name ? a->name : "Attachment",size);
+      char *markup=elm_entry_utf8_to_markup(text);
+      Evas_Object *row=elm_box_add(c->attachments_box);
+      elm_box_horizontal_set(row,EINA_TRUE);
+      evas_object_size_hint_weight_set(row,EVAS_HINT_EXPAND,0);evas_object_size_hint_align_set(row,EVAS_HINT_FILL,EVAS_HINT_FILL);
+      Evas_Object *label=elm_label_add(row);
+      elm_label_line_wrap_set(label,ELM_WRAP_WORD);
+      elm_object_text_set(label,markup ? markup : "Attachment");free(markup);
+      evas_object_size_hint_weight_set(label,EVAS_HINT_EXPAND,0);evas_object_size_hint_align_set(label,EVAS_HINT_FILL,.5);
+      evas_object_show(label);elm_box_pack_end(row,label);
+      Evas_Object *remove=elm_button_add(row);
+      elm_object_text_set(remove,"Remove");
+      evas_object_data_set(remove,"eflmail-attachment-index",(void *)(uintptr_t)(i+1));
+      evas_object_smart_callback_add(remove,"clicked",attachment_remove_clicked,c);
+      evas_object_show(remove);elm_box_pack_end(row,remove);
+      evas_object_show(row);elm_box_pack_end(c->attachments_box,row);
+   }
+   evas_object_show(c->attachments_box);
+}
+static void attach_chosen(void *data,Evas_Object *obj,void *event)
+{
+   Eflmail_Compose *c=data;(void)obj;
+   const char *path=event;
+   if (!path) return;
+   char *error=NULL;
+   if (eflmail_compose_attachment_add(c,path,&error))
+      show_status(c,error ? error : "Could not attach the file.");
+   free(error);
+}
+int eflmail_compose_attachment_add(Eflmail_Compose *c,const char *path,char **error)
+{
+   if (error) *error=NULL;
+   if (!c || !path) return -1;
+   if (c->draft_busy || c->loading || c->close_after_save || c->result==1 || c->result==2 || c->result==-2) {
+      if (error) *error=strdup("Attachments cannot be changed while saving, sending or restoring a draft");
+      show_status(c,"Attachments cannot be changed now.");
+      return -1;
+   }
+   if (c->attachment_count>=EFLMAIL_ATTACHMENT_MAX) {
+      if (error) *error=strdup("At most 10 attachments are allowed");
+      show_status(c,"At most 10 attachments are allowed.");
+      return -1;
+   }
+   Eflmail_Attachment a={0};char *read_error=NULL;
+   if (eflmail_attachment_file_read(path,&a,&read_error)) {
+      const char *message=read_error ? read_error : "Could not read attachment";
+      show_status(c,message);
+      if (error) *error=read_error ? read_error : strdup("Could not read attachment");
+      else free(read_error);
+      return -1;
+   }
+   size_t total=0;
+   for (size_t i=0;i<c->attachment_count;i++) total+=c->attachments[i].length;
+   if (a.length>EFLMAIL_ATTACHMENT_TOTAL_MAX-total) {
+      char text[96];snprintf(text,sizeof text,"Attachments exceed the %u MiB total limit",EFLMAIL_ATTACHMENT_TOTAL_MAX/(1024u*1024u));
+      eflmail_attachment_clear(&a);
+      if (error) *error=strdup(text);
+      show_status(c,text);return -1;
+   }
+   Eflmail_Attachment *next=realloc(c->attachments,(c->attachment_count+1)*sizeof *next);
+   if (!next) {
+      eflmail_attachment_clear(&a);
+      if (error) *error=strdup("Out of memory adding attachment");
+      show_status(c,"Out of memory adding attachment.");return -1;
+   }
+   c->attachments=next;
+   c->attachments[c->attachment_count++]=a;
+   attachment_refresh(c);
+   c->revision++;c->dirty=!draft_matches(c,&c->baseline);draft_controls(c);
+   char *text=NULL;char size[32];format_size(size,a.length,sizeof size);
+   asprintf(&text,"Attached %s (%s)",a.name,size);
+   show_status(c,text ? text : "Attachment added.");free(text);
+   return 0;
+}
+int eflmail_compose_attachment_remove(Eflmail_Compose *c,size_t index)
+{
+   if (!c || index>=c->attachment_count) return -1;
+   if (c->draft_busy || c->loading || c->close_after_save || c->result==1 || c->result==2 || c->result==-2) {
+      show_status(c,"Attachments cannot be changed now.");return -1;
+   }
+   eflmail_attachment_clear(&c->attachments[index]);
+   memmove(&c->attachments[index],&c->attachments[index+1],(c->attachment_count-index-1)*sizeof *c->attachments);
+   c->attachment_count--;
+   if (!c->attachment_count) { free(c->attachments);c->attachments=NULL; }
+   attachment_refresh(c);
+   c->revision++;c->dirty=!draft_matches(c,&c->baseline);draft_controls(c);
+   show_status(c,"Attachment removed.");
+   return 0;
+}
+static void attachment_remove_clicked(void *data,Evas_Object *obj,void *event)
+{
+   Eflmail_Compose *c=data;(void)event;
+   uintptr_t encoded=(uintptr_t)evas_object_data_get(obj,"eflmail-attachment-index");
+   if (encoded) eflmail_compose_attachment_remove(c,encoded-1);
 }
 Eflmail_Compose *eflmail_compose_open(Evas_Object *parent, const Eflmail_Account *a,
                                       void (*closed)(void *), void *data)
@@ -189,6 +304,21 @@ Eflmail_Compose *eflmail_compose_open(Evas_Object *parent, const Eflmail_Account
    c->cc=entry(box,"Cc",1);c->bcc=entry(box,"Bcc (hidden recipients)",1);
    c->subject = entry(box, "Subject", 1);
    c->body = entry(box, "Plain-text message", 0);
+   Evas_Object *attach_label=elm_label_add(box);
+   elm_object_text_set(attach_label,"Attachments (10 files maximum, 10 MiB total)");
+   evas_object_size_hint_align_set(attach_label,EVAS_HINT_FILL,.5);
+   evas_object_show(attach_label);elm_box_pack_end(box,attach_label);
+   Evas_Object *attach_row=elm_box_add(box);elm_box_horizontal_set(attach_row,EINA_TRUE);
+   evas_object_show(attach_row);elm_box_pack_end(box,attach_row);
+   c->attach_button=elm_fileselector_button_add(attach_row);
+   elm_object_text_set(c->attach_button,"Attach file…");
+   elm_fileselector_button_inwin_mode_set(c->attach_button,EINA_TRUE);
+   elm_fileselector_button_window_title_set(c->attach_button,"Choose an attachment");
+   evas_object_smart_callback_add(c->attach_button,"file,chosen",attach_chosen,c);
+   evas_object_show(c->attach_button);elm_box_pack_end(attach_row,c->attach_button);
+   c->attachments_box=elm_box_add(box);
+   evas_object_size_hint_align_set(c->attachments_box,EVAS_HINT_FILL,EVAS_HINT_FILL);
+   evas_object_show(c->attachments_box);elm_box_pack_end(box,c->attachments_box);
    if (a && a->username) { char *text = elm_entry_utf8_to_markup(a->username); elm_entry_entry_set(c->from, text); free(text); }
    c->status = elm_label_add(box);elm_label_line_wrap_set(c->status,ELM_WRAP_WORD);evas_object_size_hint_weight_set(c->status,EVAS_HINT_EXPAND,0);evas_object_size_hint_align_set(c->status,EVAS_HINT_FILL,.5); evas_object_show(c->status); elm_box_pack_end(box, c->status);
    show_status(c, a ? "Ready" : "Offline composition — configure an account to send");

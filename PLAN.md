@@ -231,12 +231,14 @@ live mail mutation/sending, private imports, commits/pushes or system changes.
 Current status (2026-12-14): B3 local acceptance is complete. Qwen's B7 matching/
 storage foundation is recovered and corrected. C1a saved-account listing, selected-
 account restart/offline restoration and opt-in reconnection are locally accepted.
-The latest full regression passes **76/76**, exit 0, including B6a's complete local
-Gmail receive/Reply/token-refresh/SMTP/Sent route and durable submission/restart
-guards, external Seen reconciliation and cached-count coverage, explicit Gmail
-Trash, the Archive transaction correction, post-idle attachment coverage and the
-three new C1a suites. Next is B4/B5/B6b rich composition and attachments through
-the established send path; C1b concurrent sessions and C2 remain later. B0/B2
+The latest full regression passes **78/78**, exit 0, including B6a's complete
+local Gmail receive/Reply/token-refresh/SMTP/Sent route and durable submission/
+restart guards, external Seen reconciliation and cached-count coverage, explicit
+Gmail Trash, the Archive transaction correction, post-idle attachment coverage,
+the three new C1a suites and the B4 attachment slice (drafts, multipart SMTP and
+native editor/UI checks). Next is the remaining B4 rich text/links, then B5/B6b
+rich signature payloads through the established send path; C1b concurrent
+sessions and C2 remain later. B0/B2
 desktop and provider/manual acceptance remains open under the execution order
 above. B3/C1a completion and contact storage recovery do not establish daily-use
 delivery acceptance.
@@ -368,6 +370,13 @@ claiming the daily-use delivery ready; they are not search dependencies.
   images may be attachments; general inline-image editing is unnecessary.
   Acceptance: synthetic MIME round-trips and inspected editor rendering; drafts
   reopen without losing formatting, links or attachments.
+  Attachments slice implemented: bounded native file selection/removal, shared
+  strict base64, version-3 drafts with exact bytes, multipart/mixed generic SMTP
+  and Gmail Send, and explicit editor guards. Unit, wire and native tests cover
+  binary/UTF-8/empty files, malformed payloads, add/remove/save/restore/send and
+  busy rejection. Full regression passes **78/78**, exit 0; targeted ASan/UBSan
+  checks pass with the documented EFL leak exclusion. Rich text, links, HTML
+  composition and plain-text alternatives remain open in B4.
 - [ ] **B5 Add per-account signatures.** Import the supplied professional HTML
   signature, preserve tables/links/image sizes, explicitly acquire its two image
   assets once and embed them through Content-ID. Acceptance: synthetic asset
@@ -409,9 +418,10 @@ claiming the daily-use delivery ready; they are not search dependencies.
   control update defect was corrected. Full regression passed **73/73** at that
   step (current suite **76/76** after C1a),
   exit 0; targeted ASan/UBSan Google/editor checks pass **5/5**, with the recorded
-  EFL global-leak exclusion. B6a local acceptance is complete; B6b rich payloads
-  remain open. Live-provider/desktop delivery acceptance stays separately gated.
-  Details: docs/smtp-submission.md.
+  EFL global-leak exclusion. B6a local acceptance is complete. B6b attachment
+  payloads are now integrated in both generic and Gmail sending; rich HTML/
+  signature payloads remain open. Live-provider/desktop delivery acceptance
+  stays separately gated. Details: docs/smtp-submission.md.
   SMTP TLS follow-up: the user-reported certificate failure exposed the legacy
   Ecore backend's missing DNS SNI/default trust. SMTP now follows IMAP's verified
   OpenSSL-over-Ecore policy, with exclusive custom trust and DNS/IP/expiry checks.

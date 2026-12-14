@@ -51,6 +51,28 @@ to B4. HTML-only source content is converted to text locally, with no resource
 retrieval or script execution. Quote preparation refuses content that cannot fit
 the aggregate 8-MiB draft text limit instead of silently truncating it.
 
+## Attachments
+
+Attach file… opens the native Elementary file selector. Selected regular files
+are read once into editor-owned memory and listed with name and size; Remove
+removes one entry before sending. Symbolic links, directories, FIFOs and other
+non-regular files are refused without blocking the interface. The editor accepts
+at most 10 files, 8 MiB per file and 10 MiB in total; names are validated UTF-8
+of at most 180 bytes and the media type is derived conservatively from the file
+extension. Unreadable, oversized or invalid files leave the existing list
+unchanged and show an explicit status message. Adding or removing an attachment
+marks the draft dirty and enables Save; attachments cannot change while a draft
+is saving/restoring or while sending is pending, accepted or uncertain.
+
+Drafts preserve attachment names, types and exact bytes in version 3 (see
+[draft storage](drafts.md)). Generic SMTP and Gmail Send serialize the same
+snapshot as `multipart/mixed`: the plain-text body remains a base64 text part and
+each attachment becomes a base64 part with a UTF-8 RFC 2231 filename and
+`Content-Disposition: attachment`. No local path, credential or external resource
+reference is placed in the message. An empty attachment is represented by an
+empty base64 body. Drag and drop and clipboard attachment creation remain B8
+conveniences; this increment only uses the native file selector.
+
 ## Saving and submission
 
 Save draft, Restore and New use account-isolated durable storage. Normal close
@@ -78,6 +100,8 @@ close cancels pending refresh. Real-provider acceptance remains separate.
 
 Acceptance uses synthetic messages, temporary account stores, loopback SMTP sinks
 and native EFL interaction tests under Xvfb. It covers restart recovery, recipient
-privacy, reply routing/threading, account races, close/save failures and bounded
-quote preparation. No live mail was sent. Physical Enlightenment interaction and
-live-provider sending have not been validated by these tests.
+privacy, reply routing/threading, account races, close/save failures, bounded
+quote preparation and attachment add/remove/save/restore/send. The wire checks
+reconstruct multipart messages and compare exact attachment bytes. No live mail
+was sent. Physical Enlightenment interaction and live-provider sending have not
+been validated by these tests.

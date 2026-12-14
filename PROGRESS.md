@@ -3796,6 +3796,59 @@ tree (EFL host plus renderer) and compare it with Thunderbird; visual consistenc
 or synthetic fixtures alone do not establish the resource target.
 
 
+### B4 attachment slice implemented (2026-12-14)
+
+Completed the first B4 increment: ordinary local files can be attached to a
+composition, retained in durable drafts and sent through both generic SMTP and
+the Gmail/XOAUTH2 editor route. Files are read only after an explicit native file
+selector action; drag/drop and clipboard creation remain B8.
+
+New shared modules `src/encoding.c/h` (strict canonical base64 encode/decode) and
+`src/attachment.c/h` (regular-file reading, UTF-8 name/type validation, MIME type
+by extension, RFC 2231 parameter encoding, bounded list copy/equality/clear).
+Limits are 10 files, 8 MiB per file and 10 MiB total; names are at most 180 UTF-8
+bytes, media types 120 bytes, symbolic links/directories/FIFOs and changing files
+are refused without blocking the main loop. Draft JSON is now version 3 with an
+attachments array (`name`, `type`, `size`, base64 `data`); versions 1/2 remain
+readable and malformed/future payloads stay untouched. The draft worker copies
+attachment bytes into every snapshot, so later caller mutations cannot alter a
+saved or committed payload. Generic and OAuth SMTP serialize nonempty lists as
+`multipart/mixed` with base64 text and attachment parts, RFC 2231 UTF-8 filenames,
+no local paths and the existing terminator; empty messages keep the text/plain
+format. The composer adds a native file selector, removable name/size rows,
+dirty/baseline handling, and the same busy/loading/result guards for add/remove.
+Gmail Send now uses the saved baseline attachment list.
+
+Tests added or extended: `attachment` (base64 edge cases, rejected payloads,
+file/limits/name/type/equality/copy), `drafts` (v3 binary/UTF-8/empty round trip,
+restart, malformed v3, future version 4, v1 compatibility, oversized lists),
+`draft-work` (defensive snapshot copy), `smtp-attachment` plus its Python sink
+(reconstructed multipart/mixed, exact bytes, empty and 256-byte binary files,
+UTF-8 names, Bcc/threading, invalid-attachment refusal), `drafts-ui` (add/remove,
+dirty state, save/restore), `compose-guards` (file,chosen callback, invalid path,
+busy rejection, final saved bytes), `submission-ui` and
+`google-submission-ui` (real outbound multipart payloads and stored draft JSON).
+A test-only stack over-read for maximum-length names/types and an editor error
+string ownership/double-free were found by ASan and corrected.
+
+Commands/evidence: `meson compile -C build` exit 0. Targeted
+`meson test -C build --print-errorlogs attachment drafts draft-work smtp
+smtp-attachment smtp-multi reply` passed **7/7**; UI/guard target passed after
+corrections. Full `meson test -C build --print-errorlogs` passed **78/78**, zero
+failures, exit 0 (`build/meson-logs/testlog.txt`); this includes the 61.66 s
+saved-account, 31.02 s generic submission and 82.70 s Gmail matrices. Strict
+`-Werror` ASan/UBSan in `/tmp/eflmail-asan` compiled all targets, exit 0.
+Leak-enabled sanitizer runs passed `attachment` and `drafts`; `draft-work`,
+`smtp`, `smtp-attachment`, `smtp-multi`, `drafts-ui`, `compose-guards`,
+`submission-ui` and `google-submission-ui` passed with `detect_leaks=0` for the
+documented EFL/Ecore global leaks. `git diff --check` passes.
+
+Limits: no drag/drop or clipboard attachment creation yet, no rich text/links or
+HTML+plain alternatives (remaining B4), no signatures/CID assets (B5), and no
+physical-desktop or live-provider attachment send was performed. No real account,
+grant, profile or mail was accessed; no actual send, provider mutation, private
+import, package/system change, commit or push occurred.
+
 
 ### Git baseline recovery in isolated Codex clone (2026-12-14)
 
@@ -3812,3 +3865,16 @@ on this frozen clone source. Evidence copied to /tmp/eflmail-codex-baseline-76-
 testlog.txt and matching JSON. Next recover the independent attachment checkpoint
 and run all 78 tests before its own feature commit. No live mail/provider access
 or push is involved.
+
+
+### Attachment checkpoint recovered and revalidated (2026-12-14)
+
+Recovered only the 33-file attachment feature delta from source checkpoint
+b576ab098c8e8dd0aeab621e575b0907e0b5e878 onto the committed C1a baseline,
+preserving baseline recovery evidence. The exact frozen source passes the
+complete **78/78** deterministic suite, exit 0, in the Codex clone; includes
+private account restart and synthetic generic/Gmail multipart submission.
+Evidence: /tmp/eflmail-codex-attachments-78-testlog.txt and matching JSON.
+The original OpenCode working tree remains untouched and retains its separate
+in-progress rich-composition increment. This recovered feature is committed
+separately from both the historical baseline and later review fixes.

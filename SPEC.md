@@ -80,9 +80,10 @@ acceptance (D2a). Advanced search, drag/drop/clipboard and Thunderbird migration
 follow; migration acceptance is D2b. This changes ordering, not feature scope.
 C4 owns background/Quit lifecycle and must preserve B3's draft-save barriers.
 C1a saved-account listing, selected-account offline restart and opt-in reconnect
-are locally accepted (76/76); B4/B5/B6b rich composition is next. C1b concurrent
-sessions/trees, C2, B7/C3/C4 and D2a remain. See PLAN.md for the executable
-checklist and separately authorized live steps.
+are locally accepted, and the B4 attachment slice now passes **78/78** tests.
+Rich text/links (B4), signatures (B5) and rich payload integration (B6b) are
+next. C1b concurrent sessions/trees, C2, B7/C3/C4 and D2a remain. See PLAN.md
+for the executable checklist and separately authorized live steps.
 
 This section defines the next product target; it does not claim implementation
 or acceptance. The MVP scope above is historical. The user agreed to consolidate
@@ -165,8 +166,10 @@ and verification evidence are tracked in PLAN.md and PROGRESS.md.
   Normal close retains modified text before deleting the editor; failed saves
   leave the text and window available. An open editor keeps its original account
   on main-account changes. Restore never clears pending/uncertain sending state.
-  Version 2 retains reply threading and reads version 1 drafts. Rich text,
-  attachments and final Quit/background integration remain subsequent increments.
+  Version 2 retains reply threading and reads version 1 drafts. Version 3 adds
+  bounded, validated ordinary-file attachments with exact-byte round trips.
+  Rich text, signatures and final Quit/background integration remain subsequent
+  increments.
 - Support Reply, Reply all and Forward, multiple recipients and To/Cc/Bcc fields.
   Reply behavior must respect Reply-To and message threading headers, avoid
   duplicate recipients and omit Bcc recipients from transmitted message headers.

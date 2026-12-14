@@ -1,14 +1,25 @@
 #define _GNU_SOURCE
 #include "../ui.c"
 #include <assert.h>
+#include <fcntl.h>
+#include <unistd.h>
 static int phase,ticks,failures,completed;
 static char directory[]="/tmp/eflmail-draft-ui-XXXXXX",account_a[33],account_b[33];
+static char attachment_path[512],second_attachment_path[512];
+static const unsigned char attachment_bytes[]={'D','r','a','f','t',' ',0x00,0xff,'\n','.','d','o','t'};
+static const unsigned char second_attachment_bytes[]={'s','e','c','o','n','d'};
 #define CHECK(x) do { if (!(x)) { failures++;fprintf(stderr,"Draft UI check %d: %s\n",__LINE__,#x); } } while (0)
 #include "ui_capture.h"
 static void input(Evas_Object *e,const char *s)
 { char *markup=elm_entry_utf8_to_markup(s);elm_entry_entry_set(e,"");elm_entry_entry_insert(e,markup);free(markup); }
 static int text_is(Evas_Object *e,const char *s)
 { char *text=elm_entry_markup_to_utf8(elm_entry_entry_get(e));int ok=text && !strcmp(text,s);free(text);return ok; }
+static void write_attachment(const char *path,const unsigned char *data,size_t length)
+{
+ int fd=open(path,O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0600);assert(fd>=0);
+ size_t used=0;while (used<length) { ssize_t n=write(fd,data+used,length-used);assert(n>0);used+=(size_t)n; }
+ assert(!close(fd));
+}
 static void account(const char *id,const char *email)
 {
  eflmail_account_init(&app.account);app.account.name=strdup(email);app.account.username=strdup(email);app.account_ready=1;
@@ -27,6 +38,11 @@ static Eina_Bool exercise(void *data)
    CHECK(elm_object_disabled_get(c->send));phase=9;ticks=0;
  } else if (phase==9 && ticks>35) {
    input(c->to,"unfinished recipient,");input(c->cc,"cc@example.invalid");input(c->bcc,"bcc@example.invalid");input(c->subject,"Café & <draft>");input(c->body,"First snapshot\n.dot");
+   snprintf(attachment_path,sizeof attachment_path,"%s/draft attachment.txt",directory);
+   write_attachment(attachment_path,attachment_bytes,sizeof attachment_bytes);
+   char *error=NULL;CHECK(!eflmail_compose_attachment_add(c,attachment_path,&error) && !error);
+   CHECK(c->attachment_count==1 && c->attachments[0].length==sizeof attachment_bytes &&
+      !memcmp(c->attachments[0].data,attachment_bytes,sizeof attachment_bytes));
    phase=10;ticks=0;
  } else if (phase==10 && ticks>20) {
    CHECK(c->dirty);evas_object_smart_callback_call(c->save_draft,"clicked",NULL);CHECK(c->draft_busy);input(c->body,"Newer edits\nFin é");phase=1;
@@ -65,7 +81,18 @@ static Eina_Bool exercise(void *data)
    Elm_Object_Item *item=elm_list_first_item_get(c->draft_list);CHECK(item);elm_list_item_selected_set(item,EINA_TRUE);phase=4;
  } else if (phase==4 && !c->draft_busy && !c->loading && !c->draft_popup) {
    CHECK(text_is(c->body,"Final A snapshot\nFin é") && text_is(c->to,"unfinished recipient,") && text_is(c->cc,"cc@example.invalid") && text_is(c->bcc,"bcc@example.invalid"));
-   CHECK(!c->dirty && !strcmp(c->draft_account,account_a));phase=5;ticks=0;
+   CHECK(c->attachment_count==1 && c->attachments[0].length==sizeof attachment_bytes &&
+      !memcmp(c->attachments[0].data,attachment_bytes,sizeof attachment_bytes));
+   CHECK(!c->dirty && !strcmp(c->draft_account,account_a));
+   snprintf(second_attachment_path,sizeof second_attachment_path,"%s/second.txt",directory);
+   write_attachment(second_attachment_path,second_attachment_bytes,sizeof second_attachment_bytes);
+   char *error=NULL;CHECK(!eflmail_compose_attachment_add(c,second_attachment_path,&error) && !error);
+   CHECK(c->attachment_count==2 && c->dirty);
+   CHECK(!eflmail_compose_attachment_remove(c,1));
+   CHECK(c->attachment_count==1 && !c->dirty);
+   CHECK(c->attachments[0].length==sizeof attachment_bytes &&
+      !memcmp(c->attachments[0].data,attachment_bytes,sizeof attachment_bytes));
+   phase=5;ticks=0;
  } else if (phase==5 && ticks>35) {
    Evas_Coord x,y,w,h,ww,wh;evas_object_geometry_get(c->close_button,&x,&y,&w,&h);evas_object_geometry_get(c->win,NULL,NULL,&ww,&wh);CHECK(w>0 && h>0 && x>=0 && y>=0 && x+w<=ww && y+h<=wh);
    if (getenv("EFLMAIL_CAPTURE_TRACE")) {
@@ -111,7 +138,9 @@ int main(int argc,char **argv)
  CHECK(completed && phase==8 && !app.compose);CHECK(!eflmail_store_open(path,&s));
  CHECK(!eflmail_store_cache_clear(s,account_a,NULL));CHECK(!eflmail_store_cache_clear(s,account_b,NULL));
  Eflmail_Draft_Page page={0};Eflmail_Draft d={0};CHECK(!eflmail_draft_list(s,account_a,NULL,&page) && page.count==1);
- CHECK(!eflmail_draft_load(s,account_a,page.ids[0],&d));CHECK(!strcmp(d.body,"Final A snapshot\nFin é") && !strcmp(d.bcc,"bcc@example.invalid"));eflmail_draft_clear(&d);
- CHECK(!eflmail_draft_list(s,account_b,NULL,&page) && page.count==1);CHECK(!eflmail_draft_load(s,account_b,page.ids[0],&d));CHECK(d.body && !strcmp(d.body,"Keep text on failure"));eflmail_draft_clear(&d);
- CHECK(!eflmail_store_close(s));unlink(path);rmdir(directory);return rc || failures;
+ CHECK(!eflmail_draft_load(s,account_a,page.ids[0],&d));CHECK(!strcmp(d.body,"Final A snapshot\nFin é") && !strcmp(d.bcc,"bcc@example.invalid"));
+ CHECK(d.attachment_count==1 && d.attachments[0].length==sizeof attachment_bytes &&
+    !memcmp(d.attachments[0].data,attachment_bytes,sizeof attachment_bytes));eflmail_draft_clear(&d);
+ CHECK(!eflmail_draft_list(s,account_b,NULL,&page) && page.count==1);CHECK(!eflmail_draft_load(s,account_b,page.ids[0],&d));CHECK(d.body && !strcmp(d.body,"Keep text on failure") && !d.attachment_count);eflmail_draft_clear(&d);
+ CHECK(!eflmail_store_close(s));unlink(path);unlink(attachment_path);unlink(second_attachment_path);rmdir(directory);return rc || failures;
 }
