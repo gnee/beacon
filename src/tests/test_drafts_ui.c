@@ -10,6 +10,7 @@ static const unsigned char attachment_bytes[]={'D','r','a','f','t',' ',0x00,0xff
 static const unsigned char second_attachment_bytes[]={'s','e','c','o','n','d'};
 #define CHECK(x) do { if (!(x)) { failures++;fprintf(stderr,"Draft UI check %d: %s\n",__LINE__,#x); } } while (0)
 #include "ui_capture.h"
+#include "compose_attachment_fixture.h"
 static void input(Evas_Object *e,const char *s)
 { char *markup=elm_entry_utf8_to_markup(s);elm_entry_entry_set(e,"");elm_entry_entry_insert(e,markup);free(markup); }
 static int text_is(Evas_Object *e,const char *s)
@@ -27,6 +28,7 @@ static void account(const char *id,const char *email)
 }
 static Eina_Bool exercise(void *data)
 {
+   if (test_attachment_waiting) return ECORE_CALLBACK_RENEW;
  (void)data;
  if (++ticks>1500 || failures) { fprintf(stderr,"Deadline phase %d\n",phase);CHECK(ticks<=1500);app.close_after_compose=0;evas_object_del(app.win);return 0; }
  Eflmail_Compose *c=app.compose;
@@ -40,7 +42,7 @@ static Eina_Bool exercise(void *data)
    input(c->to,"unfinished recipient,");input(c->cc,"cc@example.invalid");input(c->bcc,"bcc@example.invalid");input(c->subject,"Café & <draft>");input(c->body,"First snapshot\n.dot");
    snprintf(attachment_path,sizeof attachment_path,"%s/draft attachment.txt",directory);
    write_attachment(attachment_path,attachment_bytes,sizeof attachment_bytes);
-   char *error=NULL;CHECK(!eflmail_compose_attachment_add(c,attachment_path,&error) && !error);
+   char *error=NULL;CHECK(!test_attachment_add(c,attachment_path,&error) && !error);
    CHECK(c->attachment_count==1 && c->attachments[0].length==sizeof attachment_bytes &&
       !memcmp(c->attachments[0].data,attachment_bytes,sizeof attachment_bytes));
    phase=10;ticks=0;
@@ -86,7 +88,7 @@ static Eina_Bool exercise(void *data)
    CHECK(!c->dirty && !strcmp(c->draft_account,account_a));
    snprintf(second_attachment_path,sizeof second_attachment_path,"%s/second.txt",directory);
    write_attachment(second_attachment_path,second_attachment_bytes,sizeof second_attachment_bytes);
-   char *error=NULL;CHECK(!eflmail_compose_attachment_add(c,second_attachment_path,&error) && !error);
+   char *error=NULL;CHECK(!test_attachment_add(c,second_attachment_path,&error) && !error);
    CHECK(c->attachment_count==2 && c->dirty);
    CHECK(!eflmail_compose_attachment_remove(c,1));
    CHECK(c->attachment_count==1 && !c->dirty);

@@ -44,7 +44,7 @@ static void send_clicked(void *data, Evas_Object *obj, void *event)
 {
    Eflmail_Compose *c = data;
    (void)obj; (void)event;
-   if (c->result == 1 || c->result == 2 || c->result == -2 || c->draft_busy || !c->send_allowed) return;
+   if (c->result == 1 || c->result == 2 || c->result == -2 || c->draft_busy || c->attachment_load || !c->send_allowed) return;
    if (!c->account.smtp_host) { show_status(c, "Configure an account before sending"); return; }
    if (!c->drafts) { show_status(c,"Local draft storage is required before sending.");return; }
    if (eflmail_draft_id_new(c->attempt)) { show_status(c,"Could not prepare submission identity.");return; }
@@ -144,6 +144,7 @@ static void destroyed(void *data, Evas *evas, Evas_Object *obj, void *event)
    if (c->google_cleanup) ecore_job_del(c->google_cleanup);
    eflmail_google_free(c->google);google_settings_clear(c);
    eflmail_attachment_list_clear(c->attachments,c->attachment_count);
+   eflmail_attachment_load_cancel(c->attachment_load);c->attachment_load=NULL;
    eflmail_drafts_free(c->drafts);eflmail_draft_clear(&c->baseline);free(c->in_reply_to);free(c->thread_references);
    eflmail_smtp_free(c->smtp); eflmail_account_free(&c->account);
    if (c->closed) c->closed(c->data);
@@ -211,11 +212,33 @@ static void attach_chosen(void *data,Evas_Object *obj,void *event)
       show_status(c,error ? error : "Could not attach the file.");
    free(error);
 }
+static void attachment_loaded(void *data,Eflmail_Attachment *a,const char *error)
+{
+   Eflmail_Compose *c=data;c->attachment_load=NULL;c->attachment_status=-1;
+   int close_requested=c->attachment_close_pending;c->attachment_close_pending=0;
+   size_t total=0;
+   for (size_t i=0;i<c->attachment_count;i++) total+=c->attachments[i].length;
+   if (error) show_status(c,error);
+   else if (a->length>EFLMAIL_ATTACHMENT_TOTAL_MAX-total)
+      show_status(c,"Attachments exceed the 10 MiB total limit");
+   else {
+      Eflmail_Attachment *next=realloc(c->attachments,(c->attachment_count+1)*sizeof *next);
+      if (!next) show_status(c,"Out of memory adding attachment.");
+      else {
+         c->attachments=next;c->attachments[c->attachment_count++]=*a;
+         memset(a,0,sizeof *a);c->attachment_status=0;
+         attachment_refresh(c);c->revision++;c->dirty=!draft_matches(c,&c->baseline);
+         show_status(c,"Attachment added.");
+      }
+   }
+   draft_controls(c);
+   if (close_requested && !c->attachment_status) eflmail_compose_request_close(c);
+}
 int eflmail_compose_attachment_add(Eflmail_Compose *c,const char *path,char **error)
 {
    if (error) *error=NULL;
    if (!c || !path) return -1;
-   if (c->draft_busy || c->loading || c->close_after_save || c->result==1 || c->result==2 || c->result==-2) {
+   if (c->attachment_load || c->draft_busy || c->loading || c->close_after_save || c->result==1 || c->result==2 || c->result==-2) {
       if (error) *error=strdup("Attachments cannot be changed while saving, sending or restoring a draft");
       show_status(c,"Attachments cannot be changed now.");
       return -1;
@@ -225,41 +248,19 @@ int eflmail_compose_attachment_add(Eflmail_Compose *c,const char *path,char **er
       show_status(c,"At most 10 attachments are allowed.");
       return -1;
    }
-   Eflmail_Attachment a={0};char *read_error=NULL;
-   if (eflmail_attachment_file_read(path,&a,&read_error)) {
-      const char *message=read_error ? read_error : "Could not read attachment";
-      show_status(c,message);
-      if (error) *error=read_error ? read_error : strdup("Could not read attachment");
-      else free(read_error);
+   c->attachment_load=eflmail_attachment_load(path,attachment_loaded,c);
+   if (!c->attachment_load) {
+      if (error) *error=strdup("Could not start attachment loading");
+      show_status(c,"Could not start attachment loading.");
       return -1;
    }
-   size_t total=0;
-   for (size_t i=0;i<c->attachment_count;i++) total+=c->attachments[i].length;
-   if (a.length>EFLMAIL_ATTACHMENT_TOTAL_MAX-total) {
-      char text[96];snprintf(text,sizeof text,"Attachments exceed the %u MiB total limit",EFLMAIL_ATTACHMENT_TOTAL_MAX/(1024u*1024u));
-      eflmail_attachment_clear(&a);
-      if (error) *error=strdup(text);
-      show_status(c,text);return -1;
-   }
-   Eflmail_Attachment *next=realloc(c->attachments,(c->attachment_count+1)*sizeof *next);
-   if (!next) {
-      eflmail_attachment_clear(&a);
-      if (error) *error=strdup("Out of memory adding attachment");
-      show_status(c,"Out of memory adding attachment.");return -1;
-   }
-   c->attachments=next;
-   c->attachments[c->attachment_count++]=a;
-   attachment_refresh(c);
-   c->revision++;c->dirty=!draft_matches(c,&c->baseline);draft_controls(c);
-   char *text=NULL;char size[32];format_size(size,a.length,sizeof size);
-   asprintf(&text,"Attached %s (%s)",a.name,size);
-   show_status(c,text ? text : "Attachment added.");free(text);
+   c->attachment_status=1;draft_controls(c);show_status(c,"Loading attachment…");
    return 0;
 }
 int eflmail_compose_attachment_remove(Eflmail_Compose *c,size_t index)
 {
    if (!c || index>=c->attachment_count) return -1;
-   if (c->draft_busy || c->loading || c->close_after_save || c->result==1 || c->result==2 || c->result==-2) {
+   if (c->attachment_load || c->draft_busy || c->loading || c->close_after_save || c->result==1 || c->result==2 || c->result==-2) {
       show_status(c,"Attachments cannot be changed now.");return -1;
    }
    eflmail_attachment_clear(&c->attachments[index]);

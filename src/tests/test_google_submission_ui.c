@@ -8,6 +8,7 @@
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
+#include "compose_attachment_fixture.h"
 static const char *directory,*mode,*endpoint,*ca;
 static char identity[33],other_id[33],attempt[33],token_url[512];
 static int phase,ticks,failed,finished,seed_ok;
@@ -42,6 +43,7 @@ static Eina_Bool control(void *data,Ecore_Fd_Handler *handler)
 }
 static Eina_Bool exercise(void *data)
 {
+   if (test_attachment_waiting) return ECORE_CALLBACK_RENEW;
    (void)data;
    if (++ticks>1800 || failed) { CHECK(ticks<=1800);if (app.compose) evas_object_del(app.compose->win);evas_object_del(app.win);return ECORE_CALLBACK_CANCEL; }
    Eflmail_Compose *c=app.compose;
@@ -75,7 +77,7 @@ static Eina_Bool exercise(void *data)
          char path[512];snprintf(path,sizeof path,"%s/google attachment.txt",directory);
          int fd=open(path,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC,0600);CHECK(fd>=0);
          if (fd>=0) { CHECK(write(fd,bytes,sizeof bytes)==(ssize_t)sizeof bytes);CHECK(!close(fd)); }
-         char *error=NULL;CHECK(!eflmail_compose_attachment_add(c,path,&error) && !error);
+         char *error=NULL;CHECK(!test_attachment_add(c,path,&error) && !error);
          CHECK(c->attachment_count==1 && c->attachments[0].length==sizeof bytes &&
             !memcmp(c->attachments[0].data,bytes,sizeof bytes));
       }

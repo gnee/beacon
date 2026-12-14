@@ -1330,7 +1330,7 @@ eflmail_ui_run(int argc, char **argv)
 
    elm_run();
    /* Finish cancelled renderer workers while Ecore still owns child events. */
-   while (html_workers || eflmail_search_active() || eflmail_drafts_active() || eflmail_reply_work_active() || eflmail_google_active() || eflmail_accounts_active()) ecore_main_loop_iterate_may_block(EINA_TRUE);
+   while (html_workers || eflmail_search_active() || eflmail_drafts_active() || eflmail_reply_work_active() || eflmail_google_active() || eflmail_accounts_active() || eflmail_attachment_load_active()) ecore_main_loop_iterate_may_block(EINA_TRUE);
    eflmail_content_unref(app.content); app.content=NULL;
    eflmail_history_free(app.history); app.history=NULL;
    eflmail_connection_free(app.conn);

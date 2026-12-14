@@ -4,6 +4,7 @@
 #include "smtp.h"
 #include "draft_work.h"
 #include "google.h"
+#include "attachment_work.h"
 typedef struct {
    Evas_Object *win, *from, *to, *subject, *body, *status, *send;
    Evas_Object *cc,*bcc,*save_draft,*restore_draft,*new_draft,*close_button,*identity;
@@ -11,6 +12,8 @@ typedef struct {
    Evas_Object *attach_button,*attachments_box;
    Eflmail_Attachment *attachments;
    size_t attachment_count;
+   Eflmail_Attachment_Load *attachment_load;
+   int attachment_status,attachment_close_pending;
    Eflmail_Drafts *drafts;
    Eflmail_Draft baseline;
    char *in_reply_to,*thread_references;
@@ -44,8 +47,10 @@ int eflmail_compose_google_set(Eflmail_Compose *,const Eflmail_Google_Options *)
  * uncertain or edited composition. The account/id binding remains unchanged. */
 int eflmail_compose_prefill(Eflmail_Compose *,const Eflmail_Draft *);
 /* Explicit attachment actions used by the native file selector and tests.
- * Files are read once, bounded, and retained in the durable draft snapshot.
- * Adding or removing marks the composition dirty; no message is sent. */
+ * Add returns 0 when a bounded worker read is scheduled; completion updates
+ * attachment_status (1 pending, 0 success, -1 failure) and the visible status. Errors returned through
+ * char ** concern scheduling only. Save/send wait for completion. Successful
+ * add/remove marks the composition dirty; no message is sent. */
 int eflmail_compose_attachment_add(Eflmail_Compose *,const char *,char **);
 int eflmail_compose_attachment_remove(Eflmail_Compose *,size_t);
 void eflmail_compose_send_allowed(Eflmail_Compose *,int allowed);

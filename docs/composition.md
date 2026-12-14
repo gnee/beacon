@@ -64,6 +64,12 @@ unchanged and show an explicit status message. Adding or removing an attachment
 marks the draft dirty and enables Save; attachments cannot change while a draft
 is saving/restoring or while sending is pending, accepted or uncertain.
 
+File loading runs on a worker; the interface remains responsive while the file
+is read. Save, Send, Restore, New and attachment changes wait for completion.
+Closing during loading waits for the selected file, then saves the complete
+draft before closing. A read failure keeps the editor open with its existing
+text and attachments available. Closing never submits the message.
+
 Drafts preserve attachment names, types and exact bytes in version 3 (see
 [draft storage](drafts.md)). Generic SMTP and Gmail Send serialize the same
 snapshot as `multipart/mixed`: the plain-text body remains a base64 text part and

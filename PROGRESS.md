@@ -3993,3 +3993,40 @@ the final test launch manifest and the application rebuilt, exit 0. Evidence:
 /tmp/eflmail-codex-async-full-80-testlog.txt and asan-4-testlog.txt (plus JSON).
 The harness change is committed separately from the attachment feature; its
 index contains no attachment worker or API changes.
+
+
+### Async attachment intake completed and committed separately (2026-12-14)
+
+Review found that the previously green attachment feature read regular files
+directly inside the file-selector callback. Added attachment_work.c/h, moving
+all open/stat/read work to Ecore workers. Composer intake schedules one read,
+keeps its text responsive, and blocks competing attachment/save/send/restore/
+new-draft operations until completion. Successful results move bytes into the
+editor without another copy. Normal close waits for the selected file and saves
+the complete snapshot; a read failure leaves the editor/text available. Forced
+destruction detaches callbacks, cancels and drains workers before Ecore shutdown.
+
+Tests: attachment-work intercepts the real file read, asserts a worker thread,
+blocks it while the main-loop heartbeat progresses, and verifies owner cancel.
+attachment-load-ui exercises normal close with exact durable binary bytes,
+forced destruction during blocked read and failed-read close retention. Updated
+existing end-to-end fixtures to await actual intake before their original
+save/send assertions; no product assertion or failure path was removed.
+Files: worker module, composer/header/control guards, ui.c shutdown drain, four
+existing UI fixtures, shared fixture wait helper, two new suites and Meson links.
+
+Final exact source passes **80/80**, exit 0, in /home/gnee/sources/eflmail-codex
+and also in the frozen review copy using the atomic display launcher. App build
+passes. Strict -Werror ASan/UBSan targeted suites pass **4/4** in clone/build-asan
+(detect_leaks=0 for documented EFL global leaks). Hash manifest matched final
+tested source before commit; git diff --check passes. Evidence: preserved
+/tmp/eflmail-codex-async-full-80-testlog.txt / asan-4-testlog.txt and matching JSON.
+
+Review of OpenCode's corrected rich-text sources independently reran the three
+legacy probes successfully (bare CR save, v3 5 MiB resave, v3 2 MiB ampersand
+load/resave); frozen probe in /tmp/eflmail-rich-compat-recheck. OpenCode adopted
+baseline/attachments f5491da on feature/opencode-rich-text via index-only Git
+operations, preserving files and old master. Its full feature validation/commit
+and cross-review of this branch remain required before the joint merge. Neither
+feature is to proceed to B5 before that rendezvous. No live mail, provider send,
+user profile/secret access, system changes or push occurred.

@@ -4,6 +4,7 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <fcntl.h>
+#include "compose_attachment_fixture.h"
 static int phase,ticks,failed,finished,listener;
 static char directory[]="/tmp/eflmail-compose-guard-XXXXXX",identity[33],attachment_path[512];
 static const unsigned char attachment_bytes[]={'g','u','a','r','d',' ',0x00,0xff,'\n','.','d','o','t'};
@@ -20,6 +21,7 @@ static void write_attachment(void)
 }
 static Eina_Bool exercise(void *data)
 {
+   if (test_attachment_waiting) return ECORE_CALLBACK_RENEW;
  (void)data;if (++ticks>1000 || failed) { CHECK(ticks<=1000);app.close_after_compose=0;evas_object_del(app.win);return 0; }
  Eflmail_Compose *c=app.compose;
  if (!phase) {
@@ -30,14 +32,16 @@ static Eina_Bool exercise(void *data)
    input(c->to,"recipient@example.invalid");input(c->subject,"Do not submit after offline transition");input(c->body,"Retain the prepared snapshot");
    snprintf(attachment_path,sizeof attachment_path,"%s/guard notes.txt",directory);write_attachment();
    evas_object_smart_callback_call(c->attach_button,"file,chosen",attachment_path);
+   CHECK(c->attachment_load && elm_object_disabled_get(c->send));
+   CHECK(!test_attachment_wait(c,NULL));
    CHECK(c->attachment_count==1 && c->attachments[0].length==sizeof attachment_bytes &&
       !memcmp(c->attachments[0].data,attachment_bytes,sizeof attachment_bytes) && c->dirty);
    char *error=NULL;
-   CHECK(eflmail_compose_attachment_add(c,directory,&error)<0 && error && strstr(error,"regular file"));
+   CHECK(test_attachment_add(c,directory,&error)<0 && error && strstr(error,"regular file"));
    free(error);CHECK(c->attachment_count==1);
    evas_object_smart_callback_call(c->send,"clicked",NULL);CHECK(c->draft_busy && c->send_after_save && c->smtp && c->result==1);
    error=NULL;
-   CHECK(eflmail_compose_attachment_add(c,attachment_path,&error)<0 && error &&
+   CHECK(test_attachment_add(c,attachment_path,&error)<0 && error &&
       strstr(error,"cannot be changed"));free(error);
    CHECK(eflmail_compose_attachment_remove(c,0)<0 && c->attachment_count==1);
    /* Production Work offline entry point, while the editor is already open. */

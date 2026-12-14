@@ -377,6 +377,14 @@ claiming the daily-use delivery ready; they are not search dependencies.
   busy rejection. Full regression passes **78/78**, exit 0; targeted ASan/UBSan
   checks pass with the documented EFL leak exclusion. Rich text, links, HTML
   composition and plain-text alternatives remain open in B4.
+  Reviewed follow-up: attachment file I/O now runs on a worker; Save/Send and
+  draft replacement wait for intake, normal close includes the selected file,
+  failed reads keep the editor open, and forced destruction detaches callbacks.
+  New blocked-read/heartbeat and native close/cancel/error tests pass. Complete
+  isolated regression is **80/80**; targeted strict ASan/UBSan is **4/4** with
+  the documented EFL leak exclusion. Cross-clone Xvfb allocation is atomic.
+  OpenCode's separate rich-text increment must pass review and its own full
+  suite before the agreed integration rendezvous; B4 remains unchecked.
 - [ ] **B5 Add per-account signatures.** Import the supplied professional HTML
   signature, preserve tables/links/image sizes, explicitly acquire its two image
   assets once and embed them through Content-ID. Acceptance: synthetic asset

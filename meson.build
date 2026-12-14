@@ -26,7 +26,7 @@ dep_json = dependency('json-c', version: '>=0.15')
 dep_gio = dependency('gio-2.0')
 dep_xml = dependency('libxml-2.0', version: '>=2.10')
 
-compose_sources=files('src/ui_compose.c','src/draft.c','src/draft_work.c','src/reply.c','src/reply_work.c','src/accounts.c')
+compose_sources=files('src/attachment_work.c','src/ui_compose.c','src/draft.c','src/draft_work.c','src/reply.c','src/reply_work.c','src/accounts.c')
 submission_sources=files('src/smtp.c','src/recipients.c','src/threading.c','src/encoding.c','src/attachment.c')
 
 executable('eflmail',
@@ -331,7 +331,7 @@ test_accounts_ui = executable('test_accounts_ui', 'src/tests/test_accounts_ui.c'
   dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_xml, dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
 test('accounts-ui', python, args: [files('src/tests/test_accounts_ui.py'), test_accounts_ui, xvfb.full_path(), headless_wm], timeout: 110, is_parallel: false)
 test_submission_ui = executable('test_submission_ui', 'src/tests/test_submission_ui.c',
-  'src/ui_compose.c', 'src/config.c', 'src/draft.c', 'src/draft_work.c', 'src/store.c', submission_sources,
+  'src/ui_compose.c', 'src/attachment_work.c', 'src/config.c', 'src/draft.c', 'src/draft_work.c', 'src/store.c', submission_sources,
   'src/google.c', 'src/oauth.c', 'src/secrets.c',
   dependencies: [dep_imap_tls, dep_sqlite, dep_threads, dep_xml, dep_gio, dep_json, dep_elementary, dep_curl, dep_secret])
 test('submission-ui', python, args: [files('src/tests/test_submission_ui.py'), test_submission_ui, xvfb.full_path(), headless_wm], timeout: 100, is_parallel: false)
@@ -389,3 +389,16 @@ test_contact_book = executable('test_contact_book', 'src/tests/test_contact_book
   'src/contact_book.c', 'src/contacts.c', c_args: ['-Werror', '-Wextra', '-Wpedantic'],
   dependencies: [dep_gio, dep_sqlite, dep_threads])
 test('contact-book', test_contact_book)
+
+attachment_work_test=executable('test_attachment_work',
+  'src/tests/test_attachment_work.c','src/attachment_work.c','src/attachment.c',
+  dependencies: [dep_elementary,dep_threads,dep_gio],link_args: ['-Wl,--wrap=read'])
+test('attachment-work',attachment_work_test,timeout: 10)
+
+attachment_load_ui=executable('test_attachment_load_ui',
+  'src/tests/test_attachment_load_ui.c','src/ui_compose.c','src/attachment_work.c',
+  'src/config.c','src/draft.c','src/draft_work.c','src/store.c',submission_sources,
+  'src/google.c','src/oauth.c','src/secrets.c',
+  dependencies: [dep_imap_tls,dep_sqlite,dep_threads,dep_xml,dep_gio,dep_json,dep_elementary,dep_curl,dep_secret],
+  link_args: ['-Wl,--wrap=read'])
+test('attachment-load-ui',xvfb,args: ['-a',attachment_load_ui],timeout: 15,is_parallel: false)
