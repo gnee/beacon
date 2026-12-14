@@ -1,0 +1,112 @@
+#include "../draft.h"
+#include "../cache.h"
+#include <assert.h>
+#include <pthread.h>
+#include <sqlite3.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+static void same(const Eflmail_Draft *a,const Eflmail_Draft *b)
+{
+   assert(!strcmp(a->id,b->id));
+   const char *x[]={a->from,a->to,a->cc,a->bcc,a->subject,a->body,a->in_reply_to,a->references};
+   const char *y[]={b->from,b->to,b->cc,b->bcc,b->subject,b->body,b->in_reply_to,b->references};
+   for (unsigned i=0;i<8;i++) assert(y[i] && !strcmp(x[i] ? x[i] : "",y[i]));
+}
+static void rejected_payload(Eflmail_Store *s,const char *account,const char *id,const char *raw,size_t length)
+{
+   assert(!eflmail_store_local_put(s,account,id,EFLMAIL_LOCAL_DRAFT,raw,length,NULL));
+   Eflmail_Draft out={.id="unchanged"};
+   assert(eflmail_draft_load(s,account,id,&out)==EFLMAIL_STORE_INVALID);
+   assert(!strcmp(out.id,"unchanged") && !out.body);
+   void *saved=NULL; size_t n=0;
+   assert(!eflmail_store_local_get(s,account,id,EFLMAIL_LOCAL_DRAFT,&saved,&n));
+   assert(n==length && !memcmp(saved,raw,n)); free(saved);
+}
+typedef struct { Eflmail_Store *store; const char *account; Eflmail_Draft *draft; } Other_Thread;
+static void *wrong_thread(void *data)
+{
+   Other_Thread *q=data; Eflmail_Draft_Page page={0}; Eflmail_Draft loaded={0};
+   assert(eflmail_draft_save(q->store,q->account,q->draft,NULL)==EFLMAIL_STORE_THREAD);
+   assert(eflmail_draft_load(q->store,q->account,q->draft->id,&loaded)==EFLMAIL_STORE_THREAD);
+   assert(eflmail_draft_list(q->store,q->account,NULL,&page)==EFLMAIL_STORE_THREAD);
+   return NULL;
+}
+int main(void)
+{
+   char dir[]="/tmp/eflmail-drafts-XXXXXX",path[512],a[33],b[33],missing[33]="ffffffffffffffffffffffffffffffff";
+   assert(mkdtemp(dir)); snprintf(path,sizeof path,"%s/accounts.sqlite",dir);
+   Eflmail_Store *s=NULL; assert(!eflmail_store_open(path,&s));
+   assert(!eflmail_store_google_account(s,"draft-one@example.invalid","Synthetic one",a));
+   assert(!eflmail_store_google_account(s,"draft-two@example.invalid","Synthetic two",b));
+   Eflmail_Draft d={.from="Auteur <draft-one@example.invalid>",.to="unfinished address,",.cc="cc@example.invalid",
+      .bcc="private@example.invalid",.in_reply_to="<parent@fixture.invalid>",.references="<root@fixture.invalid> <parent@fixture.invalid>",.subject="Brouillon café — \"quoted\" & <escaped>",.body="Première ligne\n.dot\r\nLast line\\path\t✓"};
+   assert(!eflmail_draft_id_new(d.id)); assert(strlen(d.id)==32);
+   char second[33]; assert(!eflmail_draft_id_new(second)); assert(strcmp(d.id,second));
+   assert(!eflmail_draft_save(s,a,&d,NULL));
+   Eflmail_Draft read={0}; assert(!eflmail_draft_load(s,a,d.id,&read)); same(&d,&read); eflmail_draft_clear(&read);
+   Eflmail_Draft other=d; other.body="Other account, same identity";
+   assert(!eflmail_draft_save(s,b,&other,NULL));
+   assert(!eflmail_draft_load(s,a,d.id,&read)); same(&d,&read); eflmail_draft_clear(&read);
+   assert(!eflmail_draft_load(s,b,d.id,&read)); same(&other,&read); eflmail_draft_clear(&read);
+   assert(eflmail_draft_load(s,missing,d.id,&read)==EFLMAIL_STORE_NOT_FOUND);
+   assert(eflmail_draft_save(s,missing,&d,NULL)==EFLMAIL_STORE_NOT_FOUND);
+   /* Interrupted saves and locked database preserve the previous committed text. */
+   atomic_bool cancel=1; Eflmail_Draft changed=d; changed.body="Uncommitted replacement";
+   assert(eflmail_draft_save(s,a,&changed,&cancel)==EFLMAIL_STORE_CANCELLED);
+   assert(!eflmail_draft_load(s,a,d.id,&read)); same(&d,&read); eflmail_draft_clear(&read);
+   sqlite3 *lock=NULL; assert(sqlite3_open(path,&lock)==SQLITE_OK);
+   assert(sqlite3_exec(lock,"BEGIN IMMEDIATE",NULL,NULL,NULL)==SQLITE_OK);
+   assert(eflmail_draft_save(s,a,&changed,NULL)==EFLMAIL_STORE_BUSY);
+   assert(sqlite3_exec(lock,"ROLLBACK",NULL,NULL,NULL)==SQLITE_OK); sqlite3_close(lock);
+   assert(!eflmail_draft_load(s,a,d.id,&read)); same(&d,&read); eflmail_draft_clear(&read);
+   /* Updating a stable id creates no duplicate. Empty strings remain valid drafts. */
+   d.body="Updated and committed\nSecond line"; assert(!eflmail_draft_save(s,a,&d,NULL));
+   Eflmail_Draft empty={0}; memcpy(empty.id,second,33); assert(!eflmail_draft_save(s,a,&empty,NULL));
+   assert(!eflmail_draft_load(s,a,second,&read)); same(&empty,&read); eflmail_draft_clear(&read);
+   Eflmail_Draft_Page page={0}; assert(!eflmail_draft_list(s,a,NULL,&page)); assert(page.count==2 && !page.has_more);
+   /* Bounded, stable pagination: no payload hydration and imports excluded. */
+   for (unsigned i=0;i<35;i++) {
+      Eflmail_Draft row={.subject="Synthetic page"}; snprintf(row.id,sizeof row.id,"%032x",i+1);
+      assert(!eflmail_draft_save(s,a,&row,NULL));
+   }
+   char import_id[33]="eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+   assert(!eflmail_store_local_put(s,a,import_id,EFLMAIL_LOCAL_IMPORT,"Imported",8,NULL));
+   assert(eflmail_draft_load(s,a,import_id,&read)==EFLMAIL_STORE_NOT_FOUND);
+   Eflmail_Draft wrong_kind={0};memcpy(wrong_kind.id,import_id,33);
+   assert(eflmail_draft_save(s,a,&wrong_kind,NULL)==EFLMAIL_STORE_INVALID);
+   assert(!eflmail_draft_list(s,a,NULL,&page)); assert(page.count==32 && page.has_more);
+   char cursor[33];memcpy(cursor,page.ids[31],33);
+   Eflmail_Draft_Page next={0};assert(!eflmail_draft_list(s,a,cursor,&next));assert(next.count==5 && !next.has_more);
+   for (size_t i=0;i<next.count;i++) assert(strcmp(next.ids[i],cursor)>0);
+   assert(!eflmail_draft_list(s,b,NULL,&next));assert(next.count==1 && !next.has_more);
+   /* Wrong thread handles cannot touch the database. */
+   Other_Thread q={s,a,&d};pthread_t thread;assert(!pthread_create(&thread,NULL,wrong_thread,&q));assert(!pthread_join(thread,NULL));
+   /* Invalid fields / malformed future payloads are not silently rewritten. */
+   Eflmail_Draft invalid=d; invalid.body="\xff";
+   assert(eflmail_draft_save(s,a,&invalid,NULL)==EFLMAIL_STORE_INVALID);
+   char *oversized=calloc(EFLMAIL_DRAFT_TEXT_MAX+2u,1);assert(oversized);memset(oversized,'x',EFLMAIL_DRAFT_TEXT_MAX+1u);invalid.body=oversized;
+   assert(eflmail_draft_save(s,a,&invalid,NULL)==EFLMAIL_STORE_INVALID);free(oversized);
+   rejected_payload(s,a,second,"",0);
+   const char *bad[]={"not json","{}","null","[]",
+      "{\"version\":3,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"future\"}",
+      "{\"version\":1,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":17}",
+      "{\"version\":1,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"bad\\u0000tail\"}",
+      "{\"version\":1,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"\",\"attachments\":[]}"};
+   for(unsigned i=0;i<sizeof bad/sizeof bad[0];i++) rejected_payload(s,a,second,bad[i],strlen(bad[i]));
+   const char legacy[]="{\"version\":1,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"Old draft\",\"body\":\"Legacy text\"}";
+   assert(!eflmail_store_local_put(s,a,second,EFLMAIL_LOCAL_DRAFT,legacy,sizeof legacy-1,NULL));
+   assert(!eflmail_draft_load(s,a,second,&read));assert(!strcmp(read.body,"Legacy text") && !*read.in_reply_to && !*read.references);eflmail_draft_clear(&read);
+   invalid=d;invalid.references="<ok@host>\r\nBcc: other@example.invalid";assert(eflmail_draft_save(s,a,&invalid,NULL)==EFLMAIL_STORE_INVALID);
+   assert(!eflmail_draft_save(s,a,&empty,NULL));
+   assert(eflmail_draft_list(s,a,"bad-id",&page)==EFLMAIL_STORE_INVALID);
+   /* Actual restart and eviction: durable drafts and private recipients survive. */
+   assert(!eflmail_store_cache_budget(s,a,1,NULL));assert(!eflmail_store_cache_clear(s,a,NULL));
+   assert(!eflmail_store_close(s));s=NULL;assert(!eflmail_store_open(path,&s));
+   assert(!eflmail_draft_load(s,a,d.id,&read));same(&d,&read);eflmail_draft_clear(&read);
+   assert(!eflmail_draft_load(s,b,d.id,&read));same(&other,&read);eflmail_draft_clear(&read);
+   assert(!eflmail_draft_list(s,a,NULL,&page));assert(page.count==32 && page.has_more);
+   assert(!eflmail_store_close(s));unlink(path);rmdir(dir);return 0;
+}

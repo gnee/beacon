@@ -1,0 +1,46 @@
+#ifndef EFLMAIL_UI_COMPOSE_H
+#define EFLMAIL_UI_COMPOSE_H
+#include <Elementary.h>
+#include "smtp.h"
+#include "draft_work.h"
+#include "google.h"
+typedef struct {
+   Evas_Object *win, *from, *to, *subject, *body, *status, *send;
+   Evas_Object *cc,*bcc,*save_draft,*restore_draft,*new_draft,*close_button,*identity;
+   Evas_Object *draft_popup,*draft_list,*draft_more;
+   Eflmail_Drafts *drafts;
+   Eflmail_Draft baseline;
+   char *in_reply_to,*thread_references;
+   char draft_id[33],draft_after[33],draft_account[33];
+   uint64_t revision,saving_revision;
+   int send_after_save,send_cancelled;
+   char attempt[33];
+   int send_after_begin,send_committed,send_final_result;
+   int dirty,draft_busy,loading,close_after_save,send_allowed,draft_status,draft_operation;
+   Eflmail_Account account;
+   Eflmail_Smtp *smtp;
+   Eflmail_Google_Options google_options;
+   Eflmail_Google *google;
+   Ecore_Job *google_cleanup;
+   time_t google_expiry;
+   int google_enabled,google_pending,google_token_ready;
+   Evas_Object *view_sent;
+   int result;
+   void (*closed)(void *data);
+   void *data;
+} Eflmail_Compose;
+Eflmail_Compose *eflmail_compose_open(Evas_Object *parent, const Eflmail_Account *account,
+                                      void (*closed)(void *), void *data);
+int eflmail_compose_drafts_set(Eflmail_Compose *,const char *directory,const char *account_id);
+int eflmail_compose_profile_drafts_set(Eflmail_Compose *,const char *directory,const char *profile_key,const Eflmail_Stored_Account *);
+/* Bind before editing to this composer's explicit saved Google account. Copies
+ * endpoint/directory settings; the protected grant supplies client credentials.
+ * Every explicit Send refreshes its own token. Does not authorize a live send. */
+int eflmail_compose_google_set(Eflmail_Compose *,const Eflmail_Google_Options *);
+/* Prefill a new, unchanged editor. Never starts SMTP or overwrites an active,
+ * uncertain or edited composition. The account/id binding remains unchanged. */
+int eflmail_compose_prefill(Eflmail_Compose *,const Eflmail_Draft *);
+void eflmail_compose_send_allowed(Eflmail_Compose *,int allowed);
+/* Normal user close saves modified text before deleting the window. */
+void eflmail_compose_request_close(Eflmail_Compose *);
+#endif
