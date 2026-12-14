@@ -4030,3 +4030,72 @@ operations, preserving files and old master. Its full feature validation/commit
 and cross-review of this branch remain required before the joint merge. Neither
 feature is to proceed to B5 before that rendezvous. No live mail, provider send,
 user profile/secret access, system changes or push occurred.
+
+
+### Independent B7 contact worker started (2026-12-15)
+
+User requested another task while OpenCode completes composition validation.
+Created feature/codex-contact-worker from the frozen attachment branch38cede3;
+that earlier branch remains unchanged for cross-review/integration. Notified
+OpenCode: Codex owns contact_work.c/h, its tests and contacts documentation;
+no composer/UI/header-recipient integration or implicit sharing policy.
+
+Added a main-loop controller requiring an explicit absolute private directory
+and book id. Constructor performs no I/O. CRUD and bounded browse/search run
+with worker-owned open/use/close handles. One active worker plus eight queued
+requests; immutable copied input; latest PAGE replaces/suppresses older pages
+while accepted writes/loads retain FIFO order. Rejecting a full/invalid request
+leaves accepted operations untouched. No automatic retry/default book, mail
+database change or real-contact read. Free detaches owner callbacks and cancels
+queued/active work cooperatively; committed writes are never described as undone.
+Callbacks may enqueue and free their owner safely.
+
+New private-store suite holds the real database open on a worker while the main
+loop heartbeat progresses. Covers copied names/addresses/book/path, CRUD and
+restart, two books with the same contact id, 50+5 paging, Unicode search, a
+completed-but-not-delivered stale page, page replacement in a full queue, explicit
+search cancel preserving writes, busy/error preservation, callback enqueue/free,
+owner shutdown before a write, and foreign-schema byte preservation.
+
+Initial strict build hit -Wpedantic diagnostics in installed EFL headers. Use
+only the needed Ecore dependency with include_type=system, preserving -Werror,
+-Wextra and -Wpedantic on project source; no system header or compiler-warning
+policy was changed. Normal targeted suites pass **3/3**. Strict ASan/UBSan worker
+suite passes **1/1**, detect_leaks=0 for already documented Ecore global leaks.
+Complete frozen **81-test** regression is running in this clone (log:
+/tmp/eflmail-contact-worker-full.log). Do not claim completion/commit until green.
+B7 remains open for native widgets, recipient selection/autocomplete and the
+account-sharing decision. No actual contacts, account secrets, provider send,
+system changes or push.
+
+Memory follow-up: leak-enabled contact-work reports 3,940 bytes / 34 allocations
+from Eina module initialization and Ecore loop internals. A freshly compiled
+Ecore init/iterate/shutdown-only program, with no contact/controller code,
+reproduces exactly **3,940 bytes / 34 allocations** with the same library call
+origins. No additional residual allocation is observed in the worker scenario.
+Logs: /tmp/eflmail-contact-worker-lsan.log and
+/tmp/eflmail-contact-worker-ecore-baseline-lsan.log; baseline source/binary in
+/tmp/eflmail-contact-worker-ecore-baseline*. This substantiates the existing
+EFL leak exclusion; it is not a claim that the underlying library is leak-free.
+
+
+### B7 contact worker local acceptance passed (2026-12-15)
+
+On the final frozen source, `meson test -C build --print-errorlogs` passes
+**81/81**, zero failures, exit 0; new contact-work suite passes in 0.16 s.
+`meson compile -C build` exits 0. Normal targeted contacts/contact-book/
+contact-work suites passed **3/3**; strict -Werror/-Wextra/-Wpedantic worker
+ASan/UBSan passes **1/1** with detect_leaks=0. Leak-enabled comparison reproduces
+the same 3,940-byte/34-allocation Ecore residual in both the full worker fixture
+and the no-project-code Ecore-only baseline. No project-code sanitizer fault
+or extra residual was observed. Complete normal log preserved as
+/tmp/eflmail-contact-worker-full-81-testlog.txt and matching JSON.
+
+Eight-file coherent feature commit: contact_work.c/h, test_contact_work.c,
+Meson registration and contacts/development/PLAN/PROGRESS documentation. Source
+and tests are independent of OpenCode's composer work; the prior attachment
+branch38cede3 stays frozen. This completes the explicit-book asynchronous data
+controller only. B7's native manager, To/Cc/Bcc selection/autocomplete and
+account-sharing decision remain unimplemented; no actual contacts were read.
+Sent the completed branch/hash to OpenCode for review and later integration;
+merge acceptance still requires tests on the final combined tree.

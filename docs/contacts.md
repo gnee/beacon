@@ -43,8 +43,42 @@ unexpected-schema refusal with byte preservation. Both registered suites pass
 normally and under ASan/UBSan with leak detection enabled. Tests create temporary
 databases and never read real contacts, Thunderbird profiles or live accounts.
 
-B7 remains open: no contact manager widgets, To/Cc/Bcc autocomplete, async
-controller, account-sharing decision or contact import is implemented here.
+## Asynchronous controller
+
+`src/contact_work.c/h` wraps this storage for future native widgets. Creating a
+controller requires an absolute directory and one explicit book id and performs
+no I/O. Each accepted operation opens, uses and closes the book on a worker;
+storage handles never cross threads. No default book/path or account-sharing
+policy is activated, and the application does not open real contacts at startup.
+
+The main-loop API accepts SAVE, LOAD, DELETE and bounded PAGE requests (a NULL
+query browses; a non-NULL query searches). Request strings are copied on submit.
+There is one active worker and at most eight queued operations per controller.
+Submit returns acceptance only; the result reports actual storage/commit status,
+the bound book id and the caller's serial. Results are borrowed for the callback.
+Original address bytes and stable ids are preserved.
+
+PAGE is latest-wins: a new request cancels/suppresses previous active or queued
+pages, including completed pages whose delivery is still pending. Accepted
+mutations and LOAD requests keep FIFO order. Rejecting invalid input or a full
+queue leaves accepted work untouched; storage errors are never retried silently.
+Explicit page cancellation also preserves queued writes. Busy and schema errors
+remain visible storage results, with no fallback book or schema rewrite.
+
+Callbacks may enqueue work or free the controller. Free detaches callbacks,
+cancels queued work and requests cancellation of its active operation; an already
+committed write stays committed. A future contact editor must wait for the write
+result before declaring Save complete or destroying its controller. Shutdown
+must drain `eflmail_contact_work_active()` while Ecore remains initialized.
+
+The private-fixture worker suite holds database open off-thread while checking
+main-loop heartbeat progress, then covers CRUD/restart/book isolation, stable
+pages, Unicode matching, copied input, queue saturation/replacement, stale result
+suppression, busy/error preservation, owner destruction and reentrant callbacks.
+It also verifies that an unknown schema is refused without changing file bytes.
+
+B7 remains open: no contact manager widgets, To/Cc/Bcc autocomplete,
+account-sharing decision or contact import is implemented here.
 The source is available for that later integration, rather than introducing
 blocking database calls into the composer. This recovery does not change send
 behavior or complete the daily-use delivery.

@@ -390,6 +390,13 @@ test_contact_book = executable('test_contact_book', 'src/tests/test_contact_book
   dependencies: [dep_gio, dep_sqlite, dep_threads])
 test('contact-book', test_contact_book)
 
+test_contact_work = executable('test_contact_work',
+  'src/tests/test_contact_work.c', 'src/contact_work.c', 'src/contact_book.c', 'src/contacts.c',
+  c_args: ['-Werror', '-Wextra', '-Wpedantic'],
+  dependencies: [dependency('ecore', include_type: 'system'), dep_gio, dep_sqlite, dep_threads],
+  link_args: ['-Wl,--wrap=eflmail_contact_book_open', '-Wl,--wrap=eflmail_contact_book_page'])
+test('contact-work', test_contact_work, timeout: 20)
+
 attachment_work_test=executable('test_attachment_work',
   'src/tests/test_attachment_work.c','src/attachment_work.c','src/attachment.c',
   dependencies: [dep_elementary,dep_threads,dep_gio],link_args: ['-Wl,--wrap=read'])

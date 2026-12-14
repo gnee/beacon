@@ -13,6 +13,11 @@ configuration, agent settings, build output and local test logs out of commits.
 - Codex owns the asynchronous attachment-file intake correction and regression
   coverage, plus the initial Git baseline and independent review. Coordinate the
   shared composer files explicitly; changes live on separate branches.
+- While composition validation is pending, the user authorized another Codex
+  task: `feature/codex-contact-worker` adds only the explicit-book B7 async
+  controller and its tests. It does not activate contacts, choose sharing rules
+  or touch recipient/composer widgets. The frozen attachment branch stays
+  available separately for the original integration rendezvous.
 
 Each working copy has its own build directory. Never run two Meson/Ninja writers
 in one build directory. Do not copy binaries, build trees or `.git` directories

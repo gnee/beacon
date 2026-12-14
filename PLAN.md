@@ -231,7 +231,7 @@ live mail mutation/sending, private imports, commits/pushes or system changes.
 Current status (2026-12-14): B3 local acceptance is complete. Qwen's B7 matching/
 storage foundation is recovered and corrected. C1a saved-account listing, selected-
 account restart/offline restoration and opt-in reconnection are locally accepted.
-The latest full regression passes **78/78**, exit 0, including B6a's complete
+The attachment delivery checkpoint passes **78/78**, exit 0, including B6a's complete
 local Gmail receive/Reply/token-refresh/SMTP/Sent route and durable submission/
 restart guards, external Seen reconciliation and cached-count coverage, explicit
 Gmail Trash, the Archive transaction correction, post-idle attachment coverage,
@@ -242,6 +242,14 @@ sessions and C2 remain later. B0/B2
 desktop and provider/manual acceptance remains open under the execution order
 above. B3/C1a completion and contact storage recovery do not establish daily-use
 delivery acceptance.
+
+Parallel status (2026-12-15): the separate Codex contact-worker branch passes
+**81/81**, including asynchronous attachment intake and explicit-book contact
+CRUD/paging/search. Its strict worker ASan/UBSan check passes; leak-enabled
+residuals exactly match an Ecore-only baseline. OpenCode owns the separate rich-
+composition increment, pending its final review/validation. Contact widgets,
+recipient autocomplete and sharing policy remain open; this preparatory B7 task
+was explicitly requested while composition work continues.
 
 Priority update: remaining B1 search work is explicitly deferred by the user.
 Keep its delivered slice working, but skip the unfinished search checkbox when
@@ -452,8 +460,14 @@ claiming the daily-use delivery ready; they are not search dependencies.
   Expanded 22 matching + 20 storage cases now pass normal and leak-enabled
   ASan/UBSan; all are registered in the main project's two new test suites.
   Final whole-project regression including these suites passes **61/61**, exit 0. The async
-  successor workspace contains no delivered adapter. No UI, autocomplete,
-  account-sharing choice or actual contact import is delivered; keep B7 open.
+  successor workspace contained no delivered adapter. The user subsequently
+  authorized independent work while OpenCode finishes composition: the Codex
+  B7 slice now adds an explicit-book asynchronous CRUD/paging/search controller,
+  with copied requests, bounded FIFO writes and latest-wins page cancellation.
+  Local acceptance passes **81/81** and targeted strict ASan/UBSan; cancellation,
+  stale results, callback lifetime and schema preservation are covered. This
+  adds no default book,
+  UI, autocomplete, sharing choice or actual contact import. Keep B7 open.
   Provenance, review changes and integration boundaries: docs/contacts.md.
 - [ ] **B8 Add composition conveniences.** Drag files into attachments; paste text
   and paste images as attachments. Acceptance: actual desktop drop/clipboard
