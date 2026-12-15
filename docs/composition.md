@@ -16,10 +16,22 @@ The body editor uses Elementary entry markup restricted by
 without controls or quotes. Both `<ps>` and `<br>` become a single newline in
 the plain form stored in drafts and sent by SMTP. Unknown tags are dropped
 while their text is kept; entities are canonicalized and text is always
-entity-escaped, so pasted HTML or scripts never survive into the message. Formatting buttons and an HTML/plain-text
-alternative submission path remain open work; until then the editor round-trips
-this markup through draft version 4 (see [draft storage](drafts.md)) while
-submissions still send the plain-text form only.
+entity-escaped, so pasted HTML or scripts never survive into the message.
+
+The Bold, Italic and Underline buttons toggle their style on the current body
+selection and report a status message when nothing is selected. Link… opens a
+native dialog accepting an `http`, `https` or `mailto` address: the selected
+text becomes the link label, and without a selection the address is inserted as
+its own label. Remove link unwraps a selected link. Formatting and links are
+refused while the editor is saving, sending or loading a draft. Every change
+marks the draft dirty and survives save and restore through draft version 4 (see
+[draft storage](drafts.md)).
+
+A body carrying emphasis or links is submitted as `multipart/alternative` with
+the plain text first and a generated HTML document second (see
+[SMTP submission](smtp-submission.md)); unformatted text is still sent as plain
+text only. The HTML is derived from the same canonical markup as the plain body,
+so both alternatives always carry the same text and links.
 
 Use Reply in the reading pane, or Reply all and Forward under More. Preparation
 runs on a worker using the selected source snapshot. Switching accounts or

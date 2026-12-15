@@ -390,8 +390,11 @@ claiming the daily-use delivery ready; they are not search dependencies.
   implemented: restricted markup normalization (`src/rich_text.c`), version-4
   drafts storing canonical `body_markup` beside the exact plain body with
   v1-v3 derivation and separate markup bounds, and editor capture/restore
-  round-trip. Formatting buttons, link insertion UI, HTML/plain-text
-  alternatives and CID/signature work remain open in B4/B5/B6b.
+  round-trip. A native Bold/Italic/Underline toolbar and a link dialog apply
+  the restricted markup, and a formatted body is submitted as
+  `multipart/alternative` with a generated HTML document beside the plain text.
+  Physical-desktop formatting acceptance, inline images, signatures and
+  CID assets remain open in B4/B5/B6b.
   Reviewed follow-up: attachment file I/O now runs on a worker; Save/Send and
   draft replacement wait for intake, normal close includes the selected file,
   failed reads keep the editor open, and forced destruction detaches callbacks.
