@@ -111,6 +111,10 @@ int eflmail_connection_start(Eflmail_Connection *conn);
  * busy/disconnected or the mailbox is invalid. No message bodies fetched. */
 int eflmail_connection_select(Eflmail_Connection *conn, const char *mailbox);
 
+/* Opt in before start to the existing bounded exponential reconnect policy for
+ * transient failures before the first login. Auth/certificate rejections remain
+ * terminal; this never replays mailbox mutations or SMTP submission. */
+int eflmail_connection_startup_retry_set(Eflmail_Connection *,int enabled);
 int eflmail_connection_history_set(Eflmail_Connection *,int enabled);
 int eflmail_connection_history_next(Eflmail_Connection *);
 void eflmail_connection_history_stop(Eflmail_Connection *);

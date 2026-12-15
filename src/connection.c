@@ -103,7 +103,7 @@ struct _Eflmail_Connection
    unsigned long queued_uid;
    Ecore_Timer *monitor, *reconnect;
    double idle_seconds, poll_seconds, reconnect_seconds;
-   int ever_ready, retries, refresh_needed;
+   int ever_ready, retries, refresh_needed, retry_initial;
    int action_pending,action_cancel,action_seen,action_store_sent,action_found,action_observed;
    int action_writable,action_permanent,action_select_invalid;
    uint32_t action_uid,action_validity,action_selected_validity;
@@ -1195,12 +1195,18 @@ static void
 transient_fail(Eflmail_Connection *conn, const char *error)
 {
    fail(conn, error);
-   if (!conn->ever_ready || conn->reconnect) return;
+   if ((!conn->ever_ready && !conn->retry_initial) || conn->reconnect) return;
    if (conn->retries >= 5) { set_status(conn, "Reconnect attempts exhausted"); return; }
    double delay = conn->reconnect_seconds * (1U << conn->retries++);
    if (delay > 60) delay = 60;
    conn->reconnect = ecore_timer_add(delay, reconnect_tick, conn);
    set_status(conn, "Disconnected — reconnecting…");
+}
+
+int eflmail_connection_startup_retry_set(Eflmail_Connection *conn,int enabled)
+{
+   if (!conn || conn->svr || (enabled!=0 && enabled!=1)) return -1;
+   conn->retry_initial=enabled;return 0;
 }
 
 int

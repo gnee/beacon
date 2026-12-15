@@ -475,3 +475,9 @@ test_signature_https=executable('test_signature_https','src/tests/test_signature
   signature_sources,signature_io_sources,'src/attachment.c','src/encoding.c','src/recipients.c',
   dependencies:[dep_gio,dep_xml,dep_json,dep_curl,dep_elementary],link_args:['-Wl,--wrap=curl_easy_perform'])
 test('signature-https',python,args:[files('src/tests/test_signature_https.py'),test_signature_https],timeout:40)
+
+# Concurrent account lifecycle is independent from the selected UI view.
+test_sessions=executable('test_sessions','src/tests/test_sessions.c','src/sessions.c',
+  'src/config.c','src/connection.c','src/imap.c','src/message.c',
+  dependencies:[dep_imap_tls,dep_elementary,dep_gio])
+test('sessions',python,args:[files('src/tests/test_sessions.py'),test_sessions],timeout:80)
