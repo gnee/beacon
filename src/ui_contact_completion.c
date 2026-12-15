@@ -175,7 +175,11 @@ Eflmail_Contact_Completion *eflmail_contact_completion_new(Evas_Object *parent,c
    u->status=elm_label_add(u->panel);elm_label_line_wrap_set(u->status,ELM_WRAP_WORD);elm_box_pack_end(u->panel,u->status);evas_object_show(u->status);
    /* Reserve row height rather than a legacy minimum that the theme replaces.
     * Do not request content width: long names must not widen the composer. */
-   u->list=elm_list_add(u->panel);elm_scroller_content_min_limit(u->list,EINA_FALSE,EINA_TRUE);evas_object_size_hint_max_set(u->list,-1,168);evas_object_size_hint_weight_set(u->list,EVAS_HINT_EXPAND,0);evas_object_size_hint_align_set(u->list,EVAS_HINT_FILL,.5);evas_object_data_set(u->list,"completion-owner",u);
+   u->list=elm_list_add(u->panel);elm_scroller_content_min_limit(u->list,EINA_FALSE,EINA_TRUE);
+   /* Long names stay clipped instead of creating a horizontal scrollbar over
+    * the last visible row; that bar could swallow a click on a suggestion. */
+   elm_scroller_policy_set(u->list,ELM_SCROLLER_POLICY_OFF,ELM_SCROLLER_POLICY_AUTO);
+   evas_object_size_hint_max_set(u->list,-1,168);evas_object_size_hint_weight_set(u->list,EVAS_HINT_EXPAND,0);evas_object_size_hint_align_set(u->list,EVAS_HINT_FILL,.5);evas_object_data_set(u->list,"completion-owner",u);
    evas_object_smart_callback_add(u->list,"activated",use_contact,u);evas_object_event_callback_add(u->list,EVAS_CALLBACK_KEY_DOWN,key_down,u);
    u->use=elm_button_add(u->panel);elm_object_text_set(u->use,"Use selected contact");evas_object_smart_callback_add(u->use,"clicked",use_contact,u);elm_object_disabled_set(u->use,EINA_TRUE);
    u->fields[0]=to;u->fields[1]=cc;u->fields[2]=bcc;
