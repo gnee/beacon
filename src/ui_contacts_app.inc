@@ -20,7 +20,10 @@ static void contacts_changed(void *data,const char *book)
 }
 static void contacts_save_failed(void *data,Evas_Object *obj,void *event)
 {
-   (void)obj;Eflmail_App *a=data;a->close_after_contacts=0;a->quitting=0;
+   (void)obj;Eflmail_App *a=data;a->close_after_contacts=0;
+   /* A refused save keeps the application alive: revoke root quitting even
+    * when the contacts window belongs to a hidden account. */
+   primary_app.quitting=0;
    conn_on_status(a,event && *(const char *)event ? (const char *)event :
       "Contact operation failed; the window remains open with your edits.");
 }

@@ -31,6 +31,7 @@ static int reply_identity_valid(const char *from)
 }
 static void reply_ready(void *data,const Eflmail_Draft *draft,unsigned warnings,const char *error)
 {
+   UI_SCOPE((Eflmail_App *)data);
    (void)data;app.reply_job=NULL;
    if (!reply_scope_valid()) { reply_controls();return; }
    if (error) content_notice_set(error);
@@ -51,7 +52,7 @@ static void reply_ready(void *data,const Eflmail_Draft *draft,unsigned warnings,
 static void reply_begin(const char *from)
 {
    if (!app.reply_source || app.reply_job || !reply_scope_valid()) { reply_cancel();reply_controls();return; }
-   app.reply_job=eflmail_reply_work_start(app.reply_source,from,app.reply_mode,reply_ready,NULL);
+   app.reply_job=eflmail_reply_work_start(app.reply_source,from,app.reply_mode,reply_ready,current_app);
    if (!app.reply_job) { reply_cancel();content_notice_set("Could not start reply preparation");reply_controls();return; }
    eflmail_content_unref(app.reply_source);app.reply_source=NULL;
    if (app.reply_popup) evas_object_del(app.reply_popup);

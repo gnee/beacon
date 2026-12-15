@@ -35,7 +35,7 @@ void eflmail_account_free(Eflmail_Account *acc);
  * message (caller frees). Duplicate keys: last occurrence wins.
  * Unknown keys are ignored. Required keys: name, imap_host, smtp_host,
  * username. Recognized optional keys: imap_port, imap_tls, smtp_port,
- * smtp_tls, password.
+ * smtp_tls, password, password_base64 (managed profiles; exact literal bytes).
  */
 int eflmail_config_parse_text(const char *text, Eflmail_Account *acc,
                               char **err);

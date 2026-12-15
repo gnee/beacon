@@ -20,7 +20,7 @@ int main(void)
    assert(!eflmail_store_account_choose(s,b,-1,NULL));assert(!eflmail_store_account_preferences(s,b,&p) && p.startup_online);eflmail_account_preferences_clear(&p);
    assert(!execute(s,"CREATE TRIGGER fail_choice BEFORE INSERT ON startup_selection BEGIN SELECT RAISE(ABORT,'synthetic failure'); END"));
    assert(eflmail_store_account_choose(s,a,1,NULL)!=0);assert(!eflmail_store_account_preferences(s,a,&p) && !p.startup_online);eflmail_account_preferences_clear(&p);
-   assert(!eflmail_store_account_selected(s,chosen) && !strcmp(chosen,b));assert(!execute(s,"DROP TRIGGER fail_choice"));
+   assert(!eflmail_store_account_selected(s,chosen) && !strcmp(chosen,b));assert(!execute(s,"DROP TABLE folder_directory; DROP TRIGGER fail_choice"));
    atomic_bool cancelled=ATOMIC_VAR_INIT(1);assert(eflmail_store_account_choose(s,a,1,&cancelled)==EFLMAIL_STORE_CANCELLED);
    assert(!eflmail_store_account_choose(s,a,0,NULL));assert(!eflmail_store_cache_clear(s,a,NULL));
    assert(!eflmail_store_close(s));assert(!eflmail_store_open(path,&s));

@@ -77,10 +77,33 @@ three suites; leak detection is off for the two suites that start Ecore,
 because EFL itself reports allocations at `ecore_init()`/first loop iteration —
 none of the reports contains a frame from `single_instance.c` or `tray.c`.
 
+## Multi-account integration (C1/C2 merge)
+
+With the concurrent account sessions merged, the lifecycle state lives on the
+primary context only, per `docs/sessions.md`:
+
+- tray, tray menu, `quitting` and `tray_lost` belong to `primary_app`; the raw
+  tray and Ecore fd callbacks never follow `current_app`, so they cannot write
+  tray state onto a hidden account's context;
+- `eflmail_ui_activate()` always raises the primary window, from the
+  single-instance callback or the tray menu, whatever account was focused;
+- `main_close_requested()` takes the root decision first — with a tray icon it
+  hides the primary window and reception continues — and only then hands over
+  to `multi_close_requested()`, which walks every account-owned contact and
+  compose window through the existing save barriers before the primary window
+  is deleted;
+- a refused draft or contact save clears the root `quitting` flag even when the
+  editor belongs to a hidden account, so the next close hides again;
+- `window_deleted()` sets the root quitting flag and closes the tray menu once,
+  then per-view cleanup runs for every account.
+
 ## Open items
 
 - Real Enlightenment acceptance: tray presence, menu, hidden reception, relaunch
-  activation and notification integration on the actual desktop.
+  activation and notification integration on the actual desktop, including the
+  combined C1/C4 checks from `docs/sessions.md` (activation while another
+  account is selected, hidden reception, quit with an unsaved editor on a
+  hidden account).
 - Automatic session startup is deliberately not implemented.
 - `main.c`'s single-instance wiring is compiled but not exercised by a test;
   the UI tests enter through `eflmail_ui_run()`.

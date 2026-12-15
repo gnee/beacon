@@ -1,6 +1,27 @@
 # Progress and handoff
 
-## Current handoff — A2 completed, 2026-12-12
+## Current handoff — C1/C2 locally complete, 2026-12-15
+
+Work in `/home/gnee/sources/eflmail-codex`, branch
+`feature/codex-account-sessions`, now based on published peer `bab906e`.
+Independent account sessions, persistent folder sidebar/schema9 inventory,
+per-account startup restore and email/password automatic setup are implemented.
+Native add/retry/restart/cancel/partial-register-failure tests pass. Final
+combined regression100/100 and targeted strict ASan/UBSan10/10 pass, exit0.
+Normal targeted integration passes6/6. The tested source is unchanged.
+The current acceptance manifest is `/tmp/eflmail-c2-final-ownership-source.json`.
+
+Four feature commits separate sessions, folder inventory, autoconfig/profile
+persistence and native UI integration. Next: transmit the final branch hash to
+OpenCode for original-repo integration and a full combined C4 validation. Original
+repo/build belongs to OpenCode; its later C4 commit is not part of this clone's
+current100-test gate. C4 root-context/shutdown contract is in docs/sessions.md.
+C3 lifetime/text/persistence review findings were sent to its owner before hooks.
+Physical desktop and live-provider acceptance remain open. No live account or
+Thunderbird secrets/messages were used. Detailed implementation, regressions and
+logs follow in the dated entries at the end of this file.
+
+## Historical handoff — A2 completed, 2026-12-12
 
 - Welcome requirement remains implemented in A1a and documented in SPEC/PLAN;
   A3 explicitly extends that same “Ajouter un compte” entry point. Default
@@ -4647,3 +4668,393 @@ after free under ASan) and the five contacts suites are green; full suite
 97/97. ASan/UBSan green for the notify suites (leak detection off where EFL
 itself allocates). Files: `src/notify.[ch]`, `src/tests/test_notify*.c/py`,
 `src/ui_contacts.c`, `src/ui_contacts_app.inc`, docs. No push.
+
+
+### C1b concurrent account session controller started (2026-12-15)
+
+User confirmed the To viewport fix works, then requested next. Following the
+approved execution order, started feature/codex-account-sessions from37aa883 in
+the separate clone. First coherent increment is sessions.c/h: bounded independent
+Ecore connections, account-id/generation-tagged event routing, presentation-only
+focus, fresh per-session OAuth and deferred stop/remove/free safe in callbacks.
+No automatic startup/network from construction/add, registry/profile/grant I/O,
+mailbox schema change or main-UI switch-over in this foundation. Multiple-account
+sidebar/startup remains a subsequent explicit integration step with OpenCode.
+OpenCode was notified; connection.c, notify*, ui.c and its active formatting fixes
+remain untouched. Its proposed extra Sent probe was declined as redundant: the
+existing B6a path never emits APPEND and the Google fixture already verifies one
+provider copy and the durable anti-replay journal.
+
+
+### C1b foundation review and memory checks
+
+Implemented the controller, one Meson suite and ten scenarios (lifecycle plus
+nine dual-account peers). Transport generations protect replacements; a separate
+unique TOKEN_NEEDED ticket also rejects late refresh results after reconnect on
+the same transport. First start pins host/port/TLS/user/auth principal while
+allowing password/token rotation. Focus performs no transport operation. Deferred
+cleanup permits stop/remove/free inside callbacks and restart from STOPPED.
+No main application wiring, credential store or UI behavior is changed.
+
+Strict `-Wall -Wextra -Werror` syntax check passes. Targeted normal sessions and
+ASan/UBSan sessions pass 1/1 each (all ten scenarios), with leak detection disabled
+for the network sanitizer run. Leak-enabled lifecycle-only and Ecore-job baseline
+exit0. An additional leak-enabled dual-network attempt fails on independent:
+LSan reports 8296bytes/10allocations, allocated exclusively inside installed
+libeina thread-queue/libecore_con paths, with no controller allocation in those
+stacks. This additional check is not claimed green, and the empty-loop baseline
+does not establish whether network-library retention predates the controller.
+Logs: /tmp/eflmail-sessions-{target,asan,lsan,unit-lsan,baseline-lsan}.log.
+Full 90-suite regression is still running on frozen source; do not commit before
+it completes successfully. docs/sessions.md records integration and lifecycle
+contracts. C1b checkbox stays open until startup/sidebar/reply identity acceptance.
+
+Leak comparison completed: unchanged existing `monitor` fixture with leak detection
+also fails, reporting 4148bytes/5allocations per single connection. Its three
+allocation sites and installed-library offsets exactly match the two-connection
+8296bytes/10allocations report (libeina+0x4f497 via eina_thread_queue_send;
+libecore_con+0x18206 and +0x1822b). The new controller thus reproduces this
+existing transport/library shutdown retention. Keep the failed diagnostic visible;
+it does not invalidate the passing ASan/UBSan checks with documented leak exclusion.
+Comparison log: /tmp/eflmail-sessions-existing-monitor-lsan.log. No suppression
+file or production-library workaround was introduced.
+
+
+### Full regression exposed an existing contact-pointer fixture race
+
+First full run exits1: sessions passes and 89/90 suites pass, but contacts-ui
+expires in phase141 waiting for row selection. Targeted diagnostic runs reproduce
+intermittence (one pass, one failure). Instrumenting actual Evas hit targets shows
+only `elm/border/base/default` at the intended row coordinate, rather than a row;
+all clip rectangles are visible with alpha255, and the canvas is not frozen.
+The fixture WM deliberately has no decorations; EFL's fallback client frame can
+intercept canvas-fed events. This is unrelated to the session controller.
+
+The contacts fixture now makes only its synthetic composer borderless before
+layout/input. Application windows are unchanged. Keep native key input, rendered
+geometry/width/height assertions, clipped row clicks and Use clicks intact;
+no forced selection callback, swallowed failure or automatic retry is added.
+Three consecutive contacts runs are pending, followed by sanitizer and a fresh
+full regression. Diagnostic instrumentation was removed. First-run log:
+/tmp/eflmail-sessions-full.log (preserve before restarting); pointer evidence was
+captured directly from a private Xvfb exercise. The final source manifest must
+be renewed for this test-only change. Commit this harness fix separately from
+the session feature once all required checks are green.
+
+Borderless experiment did not resolve the intermittent native-input failure:
+normal and ASan diagnostics still expired in phase141. It was reverted. The
+second fix routes pointer motion and button press/release through the fixture's
+private X server using Xlib, preserving real window decoration and all clipped
+geometry checks. Uses the existing x11 test dependency; no new library/package.
+It still waits for selection and clicks Use, with no direct selection callback.
+Three-run repetition is in progress; first run passes. Update final evidence
+below rather than interpreting the superseded borderless proposal as accepted.
+
+
+### C1b handoff: foundation ready, full-test gate unresolved (2026-12-15)
+
+Final status supersedes the earlier fixture hypotheses. Original first full
+regression: **89/90**, exit1, only contacts-ui failed in phase141. Sessions passes
+all ten scenarios, both normally and under strict ASan/UBSan with the documented
+pre-existing EFL leak exclusion. Module source never changed during investigation.
+
+Three attempted pointer fixes did not reliably stabilize the unrelated contact
+fixture: borderless composer failed normal and ASan; native XSendEvent passed
+3/3 normal but failed ASan; XTest with actual server button state and delayed
+release passed one normal and targeted ASan1/1, then failed the second repeated
+normal run. A proposed hit-readiness probe was invalid because
+`evas_objects_at_xy_get` explicitly skips children of smart objects; the observed
+`elm/border/base/default` hit therefore never established frame interception.
+That earlier causal claim is withdrawn. No further speculative fixture changes
+are retained. The test file is restored exactly to37aa883; no XTest dependency
+was added. The second full run was interrupted before completion for diagnosis
+and is not acceptance evidence.
+
+Preserved original failure: /tmp/eflmail-sessions-first-full-89-of-90.log.
+Additional diagnostics: /tmp/eflmail-sessions-contact-{diagnostic,trace,hit-trace,
+borderless,borderless-asan,x11,x11-asan,hit-ready,xtest,xtest-asan}.log.
+No commit, push or merge was made: the required complete green suite is missing.
+Working branch remains feature/codex-account-sessions from37aa883 in the Codex
+clone, with source/tests/docs available for review. Original OpenCode tree and
+build remain untouched. PLAN C1b stays open; normal application remains C1a.
+
+Next concrete action: independently diagnose contact test phase140/141 on the
+unchanged baseline. Trace the actual list selection callback, input flags and
+`current()` guard (query/cursor snapshot), rather than infer an input target from
+the top-level canvas query. Coordinate that small fix with OpenCode, then rerun
+all90 tests on frozen final source before any feature commit. Afterwards integrate
+registry workers/startup and account trees under the docs/sessions.md contract.
+
+Final restoration verification: `meson compile -C build` exits0 and
+`meson test -C build sessions --print-errorlogs` passes1/1 after all fixture
+experiments are reverted. `git diff --check` passes; contacts fixture byte-for-byte
+matches HEAD. Uncommitted handoff snapshot contains230 source hashes at
+/tmp/eflmail-sessions-uncommitted-handoff-source.json. This verifies the restored
+build and new module only, not a green full suite. OpenCode received the failed
+case, corrected diagnosis, ownership boundaries and independent review request.
+
+### C1/C2 application integration resumed (2026-12-15)
+
+User explicitly requests C1/C2, then authorizes inspecting Thunderbird's
+configuration. Read only whitelisted server metadata from profiles.ini/prefs.js;
+no messages, grants or password files. Identified two Gmail TLS/OAuth accounts
+and an additional generic IMAP/SMTP server using implicit TLS 993/465. SMTP has
+an explicit password auth setting; IMAP's omitted setting requires checking the
+installed Thunderbird default rather than guessing. Private usernames/server
+configuration will not be committed. C2 develops generic provider behavior from
+sanitized fixtures, not from real authentication or sending.
+
+Reserved ui.c/ui_accounts.inc and new multi-account UI helpers with OpenCode;
+its composer/draft/signature changes remain untouched. Existing session and
+resource-tool clones are preserved. C1 now targets actual startup/sidebar and
+per-account UI/state isolation, not another transport-only foundation. Saved
+account loading must stay asynchronous, use existing registry/preferences/grants,
+and retain offline trees on partial failure. Global green-test gate still applies.
+
+C1 context refactor first increment: extracted reusable mail-view construction;
+main-loop callback scopes bind history/cache/search/reply/Google completions and
+widget callbacks to their creating account. HTML completion also retains its
+owner. Initial sanitizer found callback userdata freed at EVAS_CALLBACK_DEL before
+another DEL handler; corrected destruction to EVAS_CALLBACK_FREE. Final targeted
+legacy checks ui/ui-loopback/history-ui/offline-ui pass4/4; strict ASan/UBSan ui
+passes1/1 with the existing EFL leak exclusion. Multi-account module is being
+wired next; no full C1 acceptance or commit is claimed yet. Thunderbird server
+metadata check also confirmed equal IMAP/SMTP usernames and password auth from
+the installed default; no real username or hostname is placed in source fixtures.
+
+### C1 implementation locally validated; C2 wizard requested
+
+C1 now owns independent native account views, a persistent expandable sidebar,
+per-account registry/profile/OAuth restoration, cached trees and own sending
+identities. Two Gmail plus one generic TLS account pass five private network
+scenarios (normal, cold-start transport retry, reconnect, missing grant, changed
+profile), including original-account reply/SMTP send while another view is active.
+Per-view callbacks bind history/cache/search/reply/HTML/attachments to their owner;
+background results do not replace the displayed account. Hidden editors retain
+identity and root close reuses their existing save barriers. Root toolbar actions
+follow the focus; switching views never destroys other sessions.
+
+Schema9 folder_directory stores bounded LIST names independently of mailbox
+UIDVALIDITY. Never-opened folders survive offline restart and display an honest
+not-downloaded message. Migration/rollback, per-account isolation and cancellation
+are tested; historical-schema fixtures now remove the additive inventory table.
+A callback-free ordering UAF and stale message rows on selecting an uncached folder
+were found by tests and corrected. One native synthetic screenshot was inspected
+at /tmp/eflmail-c1-sidebar.png after a rendered frame; no physical desktop or live
+account acceptance is claimed. Private Thunderbird metadata also confirms the
+additional account's SMTP identity matches its username.
+
+Opt-in connection startup_retry_set (default off) extends the existing bounded
+exponential reconnect to transient failures before the first login. C1 sessions
+enable it; auth/certificate rejection remains terminal and no SMTP or mailbox
+mutation is replayed. Sessions history must also be enabled before start; this
+is now a validated session option rather than an ineffective post-start call.
+
+Latest targeted normal suites sessions/folder-directory/multi-ui/multi-network
+pass4/4 (sessions now includes cold retry). Strict ASan/UBSan of those same four
+suites passes4/4 with the existing EFL leak exclusion. Broader storage/migration
+checks previously passed8/8. Logs /tmp/eflmail-c1-{cold-tests,asan-tests,directory-tests}.log.
+No full regression or commit yet; contacts-ui independent review still belongs
+to OpenCode, reminded explicitly at the user's request.
+
+User now explicitly requests Thunderbird-style address/password automatic setup.
+Add a native account wizard: metadata-only lookup in Thunderbird (already authorized),
+then verified-HTTPS provider discovery, with advanced settings fallback. Generic
+credentials are supplied in the UI, never extracted from Thunderbird. Google
+keeps the existing OAuth/browser path. Test discovery, safe profile persistence,
+cancellation and native add/restart using private fixtures only. Do not copy real
+server/user configuration into source or tests, or connect real accounts.
+
+### C2 automatic account setup implemented; regression gate running
+
+Native Elementary setup now asks for email/password first. A bounded worker reads
+only matching Thunderbird profiles.ini/prefs.js server/identity metadata, then
+falls back to verified HTTPS ISPDB/provider endpoints using the domain alone.
+It never reads Thunderbird login/key databases or messages. Google retains the
+browser/OAuth path; unsupported/conflicting settings require Advanced settings.
+The generic first slice requires implicit TLS and matching full-email logins;
+STARTTLS/different usernames/non-Google OAuth remain unsupported, documented in
+docs/account-setup.md. No actual provider login or SMTP send was attempted.
+
+New application-owned profiles have private directory0700/file0600 permissions;
+password_base64 preserves literal #, whitespace and Unicode bytes (encoding,
+not encryption). Existing-account password correction atomically updates the
+same profile, retaining comments/unknown keys and stable account ID/cache. Cancel
+never deletes an existing profile; cancelled new profiles are removed. A newly
+created profile remains retained on unknown registry-commit outcome at shutdown.
+
+Normal targeted config/autoconfig/autoconfig-network/account-wizard-ui pass4/4,
+exit0 (/tmp/eflmail-c2-tests.log). Native add/retry/restart/cancel tests enter only
+email/password; restart deletes the fake Thunderbird prefs first, and retry
+checks the same ID/path and one registry row. Network discovery tests cover
+trusted/rejected TLS, DTD, oversize response, cancellation and credential-free
+requests. All endpoints/stores/credentials/certificates are private fixtures.
+
+Strict ASan/UBSan config/sessions/multi-ui/multi-network/folder-directory/
+autoconfig/autoconfig-network/account-wizard-ui pass8/8, exit0, with documented
+existing EFL leak exclusion (/tmp/eflmail-c2-asan-tests.log). Full96 regression
+is running (/tmp/eflmail-c2-full-tests.log); no feature commit yet. docs/accounts.md,
+sessions.md and PLAN now describe integrated behavior rather than the old
+single-account foundation. Physical desktop/live-account acceptance stays open.
+
+OpenCode reminder sent successfully through session.synthetic. Its original
+repo has advanced to bab906e with committed contact scrollbar fix, native rich
+format/signature fixes, inline image previews and a notifications foundation;
+C4 tray/lifecycle remains uncommitted there. My clone still bases37aa883; do not
+claim these peer changes are merged here. Review and integrate committed changes
+after the full gate; coordinate root/primary_app tray ownership and all-editor
+save barriers for C4. No files/builds in the peer repo were modified by this work.
+
+### Published peer integration and MIME fixture correction
+
+Fast-forwarded this clone's branch to the reviewed published peer HEAD bab906e,
+then reapplied C1/C2 from a retained safety stash. Resolved additive PROGRESS and
+Meson conflicts and combined image-preview eligibility with foreground-account
+HTML guarding. Peer contact scrollbar, format/signature, image preview and C3
+foundation commits are now present here; the original active repo is untouched.
+
+The first full96 regression on the earlier base exposed a MIME fixture shutdown
+hang: its manually constructed old Attachment_Save completion did not increment
+the new active-save barrier. The production worker does increment it correctly.
+Updated the simulation with its account owner and matching pending count, and
+asserted that completion restores the original count. Stopped the obsolete suite
+after diagnosis (not reported green); integrated targeted tests now cover MIME,
+handler/post-idle, contacts and C1/C2. The earlier helper command used two wrong
+Meson test names and selected no tests; corrected to attachment-handler and
+attachment-after-idle before execution. New combined full gate will include100.
+
+Peer review reported two concrete C3 lifetime concerns via session.synthetic:
+notify_free releases inflight entries without retaining/cancelling Eldbus request
+handles when a shared bus connection survives; action_signal touches the notify
+owner after its external open callback. Requested delayed-reply/shared-bus and
+callback-destruction tests and fixes before UI hooks. This is peer-owned code and
+is not currently invoked by the application, so C1/C2 does not wire it in.
+
+Integrated targeted normal checks passed10/10, including corrected MIME barrier
+and peer contacts fix. Integrated ASan passed9/10 but exposed a genuine setup
+race in the retry workflow: after login rejection, a background CACHE_OPEN could
+finish after the user opened a new password-correction wizard, and legacy cache
+code deleted that wizard, cancelling its worker. Changed CACHE_OPEN to retain
+setup dialogs in concurrent mode; only legacy explicit offline setup closes its
+popup there. Re-running native add/retry/restart/cancel in normal and sanitizer
+builds before the final full gate. No retry/exclusion/timeout increase is used.
+
+Password-correction race fix passes account-wizard-ui in both normal and strict
+ASan/UBSan (1/1 each), exit0, without longer timeout or retries. Final source has
+been frozen to /tmp/eflmail-c2-final-source-manifest.json (257 paths); full100 and
+final targeted sanitizer10 are running. docs/account-setup.md now includes the
+separate real-provider/SMTP acceptance checklist. No real network account was
+used, and the original OpenCode tree remains unchanged by Codex.
+
+Final full regression finished99/100: all product/UI/storage/send/session suites
+passed, but account-wizard-ui's Python peer thread remained alive after its
+native add/restart/retry children returned success. No server error was recorded.
+The failure is at peer join (3s), not the C account assertions; exact login counts
+and thread stack are being instrumented before deciding on a fix. Do not report
+full100 green or commit yet. Final sanitizer10/10 remains green. Only the Python
+test diagnostic changed since the frozen production source; no product edit.
+
+
+Wizard peer teardown diagnostic did not reproduce on the instrumented run.
+Strengthened its retry trigger to require the fixture's explicit "Invalid
+credentials" rejection, instead of treating any initial transient connection
+error as a wrong-password result. This prevents a false retry workflow that
+could skip the deliberately bad LOGIN and leave the peer awaiting its second
+conversation; that cause remains an inference until the added stack/login
+instrumentation observes a failure. Exact server login counts and strict peer
+join/error checks remain in force; no timeout increase or retry loop was added.
+The strengthened native fixture passes normal and ASan1/1 each. Only fixture C/
+Python changed since the99/100 run; production source is unchanged. Full100 and
+targeted ASan10 run again against the acceptance manifest; commit gate stays open.
+
+
+C1 review found another concrete shared-state regression before release: the
+local ICS calendar belongs to the application, whereas the new account-scoped
+handler could open a separate editor for the same file from each account.
+Stopped the in-progress acceptance run before commit, moved calendar launch to
+the primary context, and extended native multi-ui to open from two accounts,
+assert the same window and close it using a disposable ICS path. Production
+change is confined to that handler. Targeted calendar-ui/feed-ui/multi-ui/
+account-wizard-ui pass4/4; release strict ASan/UBSan10/10 passes, exit0. New
+full100 runs against /tmp/eflmail-c2-release-source-manifest.json (257 paths).
+Earlier partial/99-of100 runs remain diagnostics, never reported as a green gate.
+No code changes are planned while the release gate runs. Original repo untouched.
+
+
+C2 registry failure review: EFLMAIL_ACCOUNTS_REGISTER commits metadata, profile
+reference and startup selection in separate existing store transactions. A later
+selection/close failure therefore does not imply the profile was unreferenced.
+Removed UI pending-file unlink ownership after registration is queued. Backend
+cancellation still removes only a new undispatched profile, and queue failure
+still removes the newly created file because no worker owns it. Once queued,
+retain the private profile for recovery on success/error/cancel/unknown outcome.
+
+Added native register-failure mode: a private SQLite trigger rejects startup
+selection after profile persistence. UI reports registration failure, no session
+starts, the existing metadata/profile reference remains offline, and the0600
+profile must still parse with the exact supplied password. The Python peer
+expects zero connections. Both calendar and credential persistence changes are
+covered before the final gate; latest source manifest is
+/tmp/eflmail-c2-register-source-manifest.json. The prior interrupted acceptance
+run is not a green release. Original OpenCode tree/build remain untouched.
+
+
+Final C1 callback audit found attachment genlist getters still using the focused
+app: unlike message/folder getters they lacked UI_WIDGET_SCOPE. Bound the list
+to its owner and scoped text/action getters; buttons created by delayed/background
+realization now capture that owner. Native multi-ui cached fixtures now contain
+one distinct attachment per account. With B focused, the fixture obtains A's
+row text/actions, clicks the actual created Save button, verifies only A's
+selector opens, cancels it, and checks current/focused B is restored. Search row
+getters carry independent row data; account row getters carry explicit owners;
+message/folder getters were already scoped. This completes the relevant getter
+ownership audit; no further product edits planned during the gate. Restarted
+targeted/full validation before any commit; source frozen in
+/tmp/eflmail-c2-final-ownership-source.json. Earlier interrupted runs are not
+reported as release acceptance. Original repo/build remain peer-owned.
+
+Frozen ownership revision targeted normal suites mime-ui/attachment-handler/
+attachment-after-idle/multi-ui/multi-network/account-wizard-ui pass6/6, exit0.
+Strict ASan/UBSan config/mime-ui/contacts-ui/sessions/multi-ui/multi-network/
+folder-directory/autoconfig/autoconfig-network/account-wizard-ui pass10/10,
+exit0 with the existing EFL leak exclusion. Logs:
+/tmp/eflmail-c2-final-ownership-{targeted,asan}.log. Full100 is running in
+/tmp/eflmail-c2-final-ownership-full.log against the unchanged source manifest.
+Calendar, password correction, partial registration and hidden-account attachment
+actions are now covered. Commit only after the remaining full gate is green.
+
+
+### Final C1/C2 local acceptance — green commit gate (2026-12-15)
+
+Complete deterministic regression passes100/100, exit0, against the final
+unchanged ownership manifest. No excluded suites, retries or timeout increases.
+Normal targeted integration passes6/6; final strict ASan/UBSan passes10/10,
+exit0 with the documented existing EFL transport leak exclusion. Final logs:
+/tmp/eflmail-c2-final-ownership-full.log and -full.{txt,json};
+/tmp/eflmail-c2-final-ownership-asan.log and -asan.{txt,json}.
+
+This revision includes metadata-only Thunderbird/verified HTTPS discovery,
+private exact-password persistence and update, native add/retry/restart/cancel,
+partial registry failure recovery, independent concurrent startup/sidebar,
+known offline folders, own reply/SMTP identities, shared calendar ownership,
+hidden-account attachment actions and all-editor close barriers. No actual
+account connection/send, Thunderbird messages/secrets, physical desktop or
+combined C4 acceptance is claimed. C4 root-context integration remains with
+OpenCode in the original repo; do not overwrite its active work or run its build.
+Feature commits are local only; no push is authorized/performed. The retained
+safety stash predates peer integration and is not an outstanding worktree edit.
+
+### Merge C1/C2 into integration/daily-use with C4 root-context adaptation (2026-12-15)
+
+Merged codex-account-sessions (f413c05: sessions controller, folder
+inventory, autoconfig discovery, native email+password wizard, multi-view
+sidebar) into integration/daily-use. C4 was adapted to the documented
+root-context contract: tray, menu, quitting and tray-loss state live only on
+primary_app and the raw tray/Ecore callbacks never follow current_app;
+activation always raises the primary window; the close request decides
+hide/quit from root state and then walks every hidden editor through
+multi_close_requested save barriers; a refused save clears root quitting even
+for a hidden account's editor; window_deleted sets root state and frees the
+tray menu once. sessions.c joined every fixture that compiles ui.c and
+tray_sources joined the new UI fixtures. Full merged suite 104/104 before the
+merge commit. No push; combined C1/C4 desktop acceptance remains open.

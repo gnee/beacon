@@ -9,7 +9,7 @@
 #include <signal.h>
 #include <sys/wait.h>
 #include <fcntl.h>
-#define DROP_CACHE_SCHEMA "DROP VIEW body_protection; DROP INDEX memberships_drafts; DROP TABLE draft_bodies; DROP TABLE startup_selection; DROP TABLE account_preferences; DROP TABLE submissions; DROP TABLE local_payloads; DROP TABLE body_errors; DROP TABLE body_pins; DROP TABLE bodies; DROP TABLE offline_policies; DROP TABLE cache_settings; "
+#define DROP_CACHE_SCHEMA "DROP TABLE folder_directory; DROP VIEW body_protection; DROP INDEX memberships_drafts; DROP TABLE draft_bodies; DROP TABLE startup_selection; DROP TABLE account_preferences; DROP TABLE submissions; DROP TABLE local_payloads; DROP TABLE body_errors; DROP TABLE body_pins; DROP TABLE bodies; DROP TABLE offline_policies; DROP TABLE cache_settings; "
 static int failures;
 #define CHECK(x) do { if (!(x)) { failures++; fprintf(stderr,"Storage failure %s:%d: %s\n",__func__,__LINE__,#x); } } while (0)
 static void *wrong_worker(void *data)

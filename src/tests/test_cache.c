@@ -28,7 +28,7 @@ int main(void)
    message(s,&archive.scope,1,sizeof raw-1); message(s,&other.scope,1,sizeof raw-1);
    /* Actual v4 headers migrate to v5; a conflicting middle table rolls all
     * prior CREATEs back, preserving the old account/header schema. */
-   assert(!execute(s,"DROP VIEW body_protection; DROP INDEX memberships_drafts; DROP TABLE draft_bodies; DROP TABLE startup_selection; DROP TABLE account_preferences; DROP TABLE submissions; DROP TABLE local_payloads; DROP TABLE body_errors; DROP TABLE body_pins; DROP TABLE bodies; DROP TABLE offline_policies; DROP TABLE cache_settings; CREATE TABLE body_pins(keep TEXT); PRAGMA user_version=4"));
+   assert(!execute(s,"DROP TABLE folder_directory; DROP VIEW body_protection; DROP INDEX memberships_drafts; DROP TABLE draft_bodies; DROP TABLE startup_selection; DROP TABLE account_preferences; DROP TABLE submissions; DROP TABLE local_payloads; DROP TABLE body_errors; DROP TABLE body_pins; DROP TABLE bodies; DROP TABLE offline_policies; DROP TABLE cache_settings; CREATE TABLE body_pins(keep TEXT); PRAGMA user_version=4"));
    assert(!eflmail_store_close(s)); s=NULL;
    assert(eflmail_store_open(path,&s)!=0 && !s);
    sqlite3 *db=NULL; assert(sqlite3_open(path,&db)==SQLITE_OK); sqlite3_stmt *st=NULL;

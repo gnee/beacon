@@ -1,11 +1,13 @@
 /* Tray menu, hide-on-close lifecycle and explicit quit. This file is included
- * by ui.c after the application state and main_close_requested() exist. */
+ * by ui.c after the application state and main_close_requested() exist.
+ * Tray, menu and quitting belong to the primary context: these callbacks run
+ * from raw Ecore fd handlers, so they never follow current_app. */
 
 static void tray_menu_close(void)
 {
-   if (app.tray_menu) {
-      evas_object_del(app.tray_menu);
-      app.tray_menu=NULL;
+   if (primary_app.tray_menu) {
+      evas_object_del(primary_app.tray_menu);
+      primary_app.tray_menu=NULL;
    }
 }
 
@@ -19,7 +21,7 @@ static void tray_show_hide(void *data, Evas_Object *obj, void *event)
 {
    (void)data; (void)obj; (void)event;
    tray_menu_close();
-   if (evas_object_visible_get(app.win)) evas_object_hide(app.win);
+   if (evas_object_visible_get(primary_app.win)) evas_object_hide(primary_app.win);
    else eflmail_ui_activate();
 }
 
@@ -27,8 +29,8 @@ static void tray_quit(void *data, Evas_Object *obj, void *event)
 {
    (void)data; (void)obj; (void)event;
    tray_menu_close();
-   app.quitting=1;
-   main_close_requested(&app,NULL,NULL);
+   primary_app.quitting=1;
+   main_close_requested(&primary_app,NULL,NULL);
 }
 
 static Evas_Object *tray_menu_button(Evas_Object *box, const char *label,
@@ -56,7 +58,7 @@ static void tray_menu_show(int x_root, int y_root)
 
    Evas_Object *box = elm_box_add(win);
    elm_box_padding_set(box, 6, 6);
-   tray_menu_button(box, evas_object_visible_get(app.win) ? "Hide" : "Show", tray_show_hide);
+   tray_menu_button(box, evas_object_visible_get(primary_app.win) ? "Hide" : "Show", tray_show_hide);
    tray_menu_button(box, "Quit", tray_quit);
    evas_object_show(box);
    elm_win_resize_object_add(win, box);
@@ -73,7 +75,7 @@ static void tray_menu_show(int x_root, int y_root)
    evas_object_move(win, x_root, y_root);
    evas_object_show(win);
    elm_win_activate(win);
-   app.tray_menu = win;
+   primary_app.tray_menu = win;
 }
 
 static void tray_activated(void *data, int x_root, int y_root)
@@ -85,8 +87,9 @@ static void tray_activated(void *data, int x_root, int y_root)
 static void tray_lost(void *data)
 {
    (void)data;
-   app.tray_lost = 1;
+   /* The manager is gone: never strand a hidden application without its
+    * tray icon, whatever account context was current when this fired. */
+   primary_app.tray_lost = 1;
    tray_menu_close();
-   /* Never strand a hidden application without its tray icon. */
-   if (!evas_object_visible_get(app.win)) eflmail_ui_activate();
+   if (!evas_object_visible_get(primary_app.win)) eflmail_ui_activate();
 }

@@ -37,7 +37,7 @@ static void migration(const char *path)
    assert(!eflmail_store_body_put(s,&box.scope,1,raw,sizeof raw-1,NULL));
    assert(!eflmail_store_body_pin(s,&box.scope,2,1,NULL)); assert(!eflmail_store_body_put(s,&box.scope,2,raw,sizeof raw-1,NULL));
    assert(!eflmail_store_cache_budget(s,account,12345,NULL));
-   assert(!execute(s,"DROP VIEW body_protection; DROP INDEX memberships_drafts; DROP TABLE draft_bodies; DROP TABLE startup_selection; DROP TABLE account_preferences; DROP TABLE submissions; DROP TABLE local_payloads; PRAGMA user_version=5; CREATE TABLE body_protection(conflict TEXT)"));
+   assert(!execute(s,"DROP TABLE folder_directory; DROP VIEW body_protection; DROP INDEX memberships_drafts; DROP TABLE draft_bodies; DROP TABLE startup_selection; DROP TABLE account_preferences; DROP TABLE submissions; DROP TABLE local_payloads; PRAGMA user_version=5; CREATE TABLE body_protection(conflict TEXT)"));
    assert(!eflmail_store_close(s)); s=NULL;
    assert(eflmail_store_open(path,&s)!=0 && !s);
    sqlite3 *db=NULL; assert(sqlite3_open(path,&db)==SQLITE_OK); sqlite3_stmt *st=NULL;

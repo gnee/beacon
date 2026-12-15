@@ -10,6 +10,7 @@
 static unsigned html_workers;
 #include "ui_html_embed.inc"
 struct Html_Job {
+   Eflmail_App *owner;
    Eflmail_Content *content; char *sender,*directory,*helper; char account[33];
    GMutex mutex; pid_t pid; int pidfd,exited,success; Ecore_Event_Handler *reaper;
    int cancelled,failed,offline;
@@ -178,7 +179,7 @@ static void html_work(void *data,Ecore_Thread *thread)
 
 static void html_done(void *data,Ecore_Thread *thread)
 {
-   (void)thread; Html_Job *j=data;
+   (void)thread; Html_Job *j=data;UI_SCOPE(j->owner);
    html_workers--;
    if (app.html_job==j) {
       app.html_job=NULL; html_embed_end();
@@ -197,10 +198,10 @@ static void html_done(void *data,Ecore_Thread *thread)
 static void on_html(void *data,Evas_Object *obj,void *event)
 {
    (void)data; (void)obj; (void)event;
-   if (!content_has_html_view(app.content)) return;
+   if ((app.managed && !app.view_visible) || !content_has_html_view(app.content)) return;
    if (app.html_job && app.html_job->socket_id) { html_stop(); return; }
    html_stop(); Html_Job *j=calloc(1,sizeof *j); if (!j) return;
-   j->wake[0]=j->wake[1]=j->pidfd=-1;
+   j->owner=current_app;j->wake[0]=j->wake[1]=j->pidfd=-1;
    g_mutex_init(&j->mutex); j->content=eflmail_content_ref(app.content); j->uid=app.selected_uid; j->offline=app.offline_mode;
    j->sender=g_strdup("");
    for (int i=0;i<app.message_count;i++) if (app.live_messages[i].uid==app.selected_uid) { g_free(j->sender); j->sender=g_strdup(app.live_messages[i].from); break; }

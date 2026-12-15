@@ -1,5 +1,6 @@
 static void unread_status(void)
 {
+   if (app.managed) multi_update(current_app);
    if (!app.unread_label) return;
    char line[768];
    snprintf(line,sizeof line,"Account unread: %llu known; %llu uncertain\nCached headers, all stored folders — partial coverage%s\n%llu/%llu stored folders incomplete; %llu headers unconfirmed",
@@ -45,6 +46,7 @@ static void seen_cached(const Eflmail_Offline_Result *r,const char *error)
 }
 static void conn_on_seen(void *data,uint64_t serial,uint32_t uid,int seen,Eflmail_Action_Result result)
 {
+   UI_SCOPE((Eflmail_App *)data);
    (void)data;
    if (app.seen_pending!=1 || serial!=app.seen_serial || serial!=app.history_serial || uid!=app.seen_uid) return;
    if (result!=EFLMAIL_ACTION_CONFIRMED) {
@@ -60,6 +62,7 @@ static void conn_on_seen(void *data,uint64_t serial,uint32_t uid,int seen,Eflmai
 }
 static int conn_on_flags(void *data,uint64_t serial,uint32_t uid,int seen)
 {
+   UI_SCOPE((Eflmail_App *)data);
    (void)data;
    if (app.offline_mode || serial!=app.history_serial || !app.history_state.headers_complete ||
        !app.body_cache || app.seen_pending || app.label_pending || !uid || (seen!=0 && seen!=1)) return -1;

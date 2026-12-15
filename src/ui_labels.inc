@@ -33,6 +33,7 @@ static void labels_cached(const Eflmail_Offline_Result *r,const char *error)
 }
 static void conn_on_labels(void *data,const Eflmail_Label_Result *r)
 {
+   UI_SCOPE((Eflmail_App *)data);
    (void)data;
    if (r->serial!=app.history_serial || (!r->reconciliation && (app.label_pending!=1 || r->serial!=app.label_serial))) return;
    if (r->result!=EFLMAIL_ACTION_CONFIRMED) {

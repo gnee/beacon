@@ -15,6 +15,8 @@ typedef struct Html_Job Html_Job;
 #include "search.h"
 #include "offline.h"
 #include "accounts.h"
+#include "sessions.h"
+#include "autoconfig.h"
 #include "ui_compose.h"
 #include "ui_contacts.h"
 #include "reply_work.h"
@@ -90,6 +92,12 @@ typedef enum { UI_WELCOME, UI_DEMO, UI_ACCOUNT } Eflmail_Ui_Mode;
 typedef struct
 {
    Evas_Object *win;
+   int managed,view_visible,load_pending,startup_online,retiring,restart_requested,nav_initialized;
+   uint64_t transport_generation,token_ticket,load_serial;unsigned successful_logins;
+   char connection_status[256],connection_error[256];Elm_Object_Item *account_node;
+   Eflmail_Autoconfig *autoconfig;
+   Evas_Object *auto_email,*auto_password,*auto_start,*auto_status,*auto_manual,*auto_advanced;
+   Evas_Object *auto_imap_host,*auto_imap_port,*auto_smtp_host,*auto_smtp_port;
    Eflmail_Accounts *registry;
    Eflmail_Contacts_UI *contacts;
    int close_after_contacts;
@@ -105,6 +113,7 @@ typedef struct
    Eflmail_Google *google; Eflmail_Google_Options google_options;
    char *google_email,*google_token; time_t google_expiry; int google_refreshing;
    Eflmail_Offline *body_cache;
+   Eflmail_Folder_Directory directory;uint64_t directory_revision;int cache_directory_pending;
    Eflmail_Cache_Stats cache_stats;
    Eflmail_Offline_Request cache_command;
    Evas_Object *cache_label,*cache_popup,*cache_popup_status,*cache_spaces,*cache_scroll,*cache_policy_radio,*cache_recent_entry,*cache_budget_entry;
@@ -144,6 +153,7 @@ typedef struct
    Evas_Object *reader;
    Eflmail_Content *content;
    Html_Job *html_job;
+   struct { unsigned socket,plug,protocol;Ecore_Event_Handler *events[7];int visible; } embed;
    Evas_Object *reader_box,*reader_panes,*attachment_list,*html_area,*content_notice; int attachments_visible;
    Evas_Object *html_controls,*html_status,*html_remote,*html_trust,*html_link,*html_link_target,*html_actions;
    Evas_Object *reader_more,*reader_advanced;
@@ -175,12 +185,35 @@ typedef struct
    int quitting,tray_lost;
 } Eflmail_App;
 
-static Eflmail_App app;
+#include "ui_context.inc"
+static void multi_update(Eflmail_App *);
+static void multi_folder_rows(Eflmail_App *);
+static void multi_focus(Eflmail_App *);
+static void multi_connect(Eflmail_App *);
+static void multi_offline(Eflmail_App *);
+static void multi_free(void);
+static int multi_google_result(const Eflmail_Google_Result *);
+static void multi_token_result(const char *);
+static void multi_show_workspace(int);
+static int multi_open_loaded(const Eflmail_Account *,const char *,int);
+static void account_wizard_open(Eflmail_App *);
+static void account_wizard_cancel(Eflmail_App *);
+static void wizard_status(Eflmail_App *,const char *);
+static void multi_setup_begin(Eflmail_Google_Action,const char *,const char *,const char *);
+static void multi_setup_cancel(Eflmail_App *);
+static void multi_open_cached_google(const char *);
+static int multi_registry_result(const Eflmail_Accounts_Result *);
+static void multi_registry_begin(int);
+static void multi_manual(void);
+static void multi_shutdown_views(void);
+static void multi_cleanup(void);
+static int multi_close_requested(void);
 static void registry_manual(void);
 static void registry_remember(const char *,int);
 static void registry_register(const char *,const Eflmail_Account *);
 static void registry_shutdown(void);
 static void registry_failure(const char *);
+static void registry_text(const char *);
 static void registry_reconnect(void);
 static void content_set(unsigned long,Eflmail_Content *);
 static void reply_controls(void);
@@ -222,6 +255,7 @@ fill(Evas_Object *o)
 static void
 show_workspace(int mail)
 {
+   if (concurrent_enabled) { multi_show_workspace(mail);return; }
    Evas_Object *target = mail ? app.mail_layout : app.welcome;
    if (app.workspace == target) return;
    if (app.workspace) elm_box_unpack(app.root,app.workspace);
@@ -261,6 +295,7 @@ escape_markup(const char *s)
 static char *
 row_text(void *data, Evas_Object *obj, const char *part)
 {
+   UI_WIDGET_SCOPE(obj);
    const Eflmail_FixtureMessage *m = data;
    char *buf;
 
@@ -303,7 +338,7 @@ render_message(const Eflmail_FixtureMessage *m, const char *text)
 static void
 request_selected_body(void)
 {
-   if (app.requested_uid || !app.selected_uid) return;
+   if ((app.managed && !app.view_visible) || app.requested_uid || !app.selected_uid) return;
    app.requested_uid = app.selected_uid;
    if (app.body_cache) { app.cache_need_uid=(uint32_t)app.selected_uid; cache_drive(); return; }
    int result=app.history ? eflmail_connection_fetch_scoped_body(app.conn,app.history_serial,app.selected_uid) :
@@ -334,6 +369,7 @@ static void select_message_content(const Eflmail_FixtureMessage *m)
 }
 static void on_message_selected(void *data,Evas_Object *obj,void *event)
 {
+   UI_WIDGET_SCOPE(obj);
    (void)obj; (void)event;
    if (app.realizing_message_selection) return;
    app.pending_message_selection=NULL;
@@ -410,10 +446,12 @@ populate_messages(void)
 }
 
 static void history_clear(void);
+static void clear_live_messages(Eflmail_App *);
 
 static void
 on_folder_selected(void *data, Evas_Object *obj, void *sig)
 {
+   UI_WIDGET_SCOPE(obj);
    (void)obj; (void)sig;
    if ((app.busy && !app.history && !app.offline_mode) || app.mode == UI_WELCOME) return;
    if (!app.cache_bulk_advancing) { app.cache_bulk_active=0; app.cache_bulk_started=1; }
@@ -421,8 +459,7 @@ on_folder_selected(void *data, Evas_Object *obj, void *sig)
    if (app.live)
    {
       history_clear();
-      app.selected_uid = 0;
-      message_list_clear();
+      clear_live_messages(&app);
       elm_entry_entry_set(app.reader, "Loading message list…");
       if (app.offline_mode) { cache_select_folder(); return; }
       if (eflmail_connection_select(app.conn, app.live_folders[app.current_folder]) < 0)
@@ -455,16 +492,18 @@ static void google_busy(int busy)
 }
 static void google_done(void *data,const Eflmail_Google_Result *r,const char *error)
 {
+   UI_SCOPE((Eflmail_App *)data);
    (void)data; google_busy(0);
    if (error) {
+      if (app.managed) snprintf(app.connection_error,sizeof app.connection_error,"%s",error);
       if (*app.registry_connect_id) { registry_failure(error);app.registry_connect_id[0]=0; }
       conn_on_status(&app,error);
-      if (app.google_refreshing && app.conn) eflmail_connection_oauth_token(app.conn,NULL);
+      if (app.google_refreshing && app.conn) multi_token_result(NULL);
       app.google_refreshing=0; return;
    }
    if (app.google_refreshing) {
       app.google_refreshing=0;
-      if (app.conn) eflmail_connection_oauth_token(app.conn,r->access_token);
+      multi_token_result(r->access_token);
    } else if (r->revoked) {
       conn_on_status(&app,"Google authorization revoked. Local cached data is retained.");
    } else start_google_connection(r);
@@ -477,10 +516,10 @@ static void google_begin(Eflmail_Google_Action action,const char *email,const ch
    app.google_refreshing=refresh;
    char *error=NULL; google_busy(1);
    conn_on_status(&app,action==EFLMAIL_GOOGLE_AUTHORIZE ? "Complete authorization in your browser. Close cancels." : "Accessing protected Google authorization…");
-   app.google=eflmail_google_start(&options,action,google_done,NULL,&error);
+   app.google=eflmail_google_start(&options,action,google_done,current_app,&error);
    if (!app.google) {
       google_busy(0);conn_on_status(&app,error ? error : "Could not start Google setup");free(error);
-      if (refresh && app.conn) eflmail_connection_oauth_token(app.conn,NULL);
+      if (refresh && app.conn) multi_token_result(NULL);
       app.google_refreshing=0;
    }
 }
@@ -492,6 +531,10 @@ static void on_google_action(void *data,Evas_Object *obj,void *event)
    char *email=elm_entry_markup_to_utf8(elm_entry_entry_get(app.google_email_entry));
    char *client=elm_entry_markup_to_utf8(elm_entry_entry_get(app.google_client));
    char *secret=elm_entry_markup_to_utf8(elm_entry_entry_get(app.google_secret));
+   if (concurrent_enabled) {
+      multi_setup_begin(action,email,client,secret);
+      free(email);free(client);if (secret) explicit_bzero(secret,strlen(secret));free(secret);return;
+   }
    eflmail_google_free(app.google); app.google=NULL;
    reset_account_view();
    google_begin(action,email,client,secret,0);
@@ -519,8 +562,9 @@ on_account_popup_deleted(void *data, Evas *evas, Evas_Object *obj, void *event)
 {
    (void)evas; (void)obj; (void)event;
    Eflmail_App *a = data;
-   if (a->offline_opening) { cache_reset(); a->offline_opening=0; }
-   if (!a->google_refreshing) { eflmail_google_free(a->google); a->google=NULL; }
+   if (concurrent_enabled) { account_wizard_cancel(a);multi_setup_cancel(a); }
+   if (!concurrent_enabled && a->offline_opening) { cache_reset(); a->offline_opening=0; }
+   if (!concurrent_enabled && !a->google_refreshing) { eflmail_google_free(a->google); a->google=NULL; }
    a->google_email_entry=a->google_client=a->google_secret=NULL;
    a->google_signin=a->google_saved=a->google_revoke=NULL;
    a->account_popup = NULL;
@@ -533,6 +577,7 @@ static void start_connection(const char *config_path);
 static void
 on_setup_connect(void *data, Evas_Object *obj, void *event)
 {
+   UI_SCOPE((Eflmail_App *)data);
    registry_manual();
    Eflmail_App *a = data;
    (void)obj; (void)event;
@@ -542,6 +587,11 @@ on_setup_connect(void *data, Evas_Object *obj, void *event)
       free(path);
       return;
    }
+   if (concurrent_enabled) {
+      if (!multi_open_loaded(NULL,path,0)) { if (a->account_popup) evas_object_del(a->account_popup); }
+      else wizard_status(a,"Could not open this configuration. Check the file and try again.");
+      free(path);return;
+   }
    start_connection(path);
    free(path);
    if (a->account_ready && a->account_popup) evas_object_del(a->account_popup);
@@ -550,9 +600,11 @@ on_setup_connect(void *data, Evas_Object *obj, void *event)
 static void
 on_account_clicked(void *data, Evas_Object *obj, void *sig)
 {
+   UI_SCOPE((Eflmail_App *)data);
    registry_manual();
    html_stop();
    Eflmail_App *a = data;
+   if (concurrent_enabled) { account_wizard_open(a);return; }
    Evas_Object *popup, *label, *close;
 
    (void)obj; (void)sig;
@@ -617,11 +669,14 @@ on_account_clicked(void *data, Evas_Object *obj, void *sig)
 
 #include "ui_contacts_app.inc"
 static void compose_closed(void *data)
-{ Eflmail_App *a=data;a->compose=NULL;if (a->close_after_compose) { a->close_after_compose=0;main_close_requested(a,NULL,NULL); } else reply_controls(); }
+{ UI_SCOPE((Eflmail_App *)data); Eflmail_App *a=data;a->compose=NULL;if (a->close_after_compose) { a->close_after_compose=0;main_close_requested(a,NULL,NULL); } else reply_controls(); }
 static void compose_save_failed(void *data,Evas_Object *obj,void *event)
-{ Eflmail_App *a=data;(void)obj;(void)event;a->close_after_compose=0;a->quitting=0;conn_on_status(a,"Draft save failed; window kept open with your text"); }
+{ UI_SCOPE((Eflmail_App *)data); Eflmail_App *a=data;(void)obj;(void)event;
+  /* A refused save keeps the application alive: revoke root quitting even
+   * when the composer belongs to a hidden account. */
+  a->close_after_compose=0;primary_app.quitting=0;conn_on_status(a,"Draft save failed; window kept open with your text"); }
 static void compose_view_sent(void *data,Evas_Object *obj,void *event)
-{
+{ UI_SCOPE((Eflmail_App *)data);
    Eflmail_App *a=data;(void)obj;(void)event;
    if (!a->compose || !a->compose->google_enabled || a->offline_mode || !a->conn || !a->google_email ||
        strcmp(a->storage_id,a->compose->draft_account) || strcasecmp(a->google_email,a->compose->account.username)) {
@@ -639,6 +694,7 @@ static void compose_view_sent(void *data,Evas_Object *obj,void *event)
 }
 static void on_compose_clicked(void *data, Evas_Object *obj, void *event)
 {
+   UI_SCOPE((Eflmail_App *)data);
    Eflmail_App *a = data;
    (void)obj; (void)event;
    if (a->compose) { elm_win_raise(a->compose->win); return; }
@@ -681,30 +737,40 @@ static void on_compose_clicked(void *data, Evas_Object *obj, void *event)
 
 static void main_close_requested(void *data,Evas_Object *obj,void *event)
 {
+   UI_SCOPE((Eflmail_App *)data);
    Eflmail_App *a=data;(void)obj;(void)event;
+   /* Root lifecycle decision first: with a tray icon, closing hides the
+    * primary window and reception continues; without one, close means quit. */
+   if (!a->quitting && a->tray && !a->tray_lost) { evas_object_hide(a->win); return; }
+   /* Final shutdown walks every account-owned contact and compose window
+    * through the existing save barriers. */
+   if (concurrent_enabled && multi_close_requested()) return;
    if (a->contacts) { a->close_after_contacts=1;eflmail_contacts_ui_request_close(a->contacts);return; }
    if (a->compose) { a->close_after_compose=1;eflmail_compose_request_close(a->compose);return; }
-   if (!a->quitting && a->tray && !a->tray_lost) { evas_object_hide(a->win); return; }
    if (a->tray) { eflmail_tray_free(a->tray); a->tray=NULL; }
    evas_object_del(a->win);
 }
 
 void eflmail_ui_activate(void)
 {
-   if (!app.win || app.quitting) return;
-   evas_object_show(app.win);
-   elm_win_iconified_set(app.win,EINA_FALSE);
-   elm_win_raise(app.win);
-   elm_win_activate(app.win);
+   /* Raw single-instance callback: always the primary window, independent of
+    * whatever account context a pending callback had left current. */
+   if (!primary_app.win || primary_app.quitting) return;
+   evas_object_show(primary_app.win);
+   elm_win_iconified_set(primary_app.win,EINA_FALSE);
+   elm_win_raise(primary_app.win);
+   elm_win_activate(primary_app.win);
 }
 
 #include "ui_tray.inc"
 
 static void calendar_closed(void *data)
-{ ((Eflmail_App *)data)->calendar = NULL; }
+{ UI_SCOPE((Eflmail_App *)data); ((Eflmail_App *)data)->calendar = NULL; }
 static void on_calendar_clicked(void *data, Evas_Object *obj, void *event)
 {
-   Eflmail_App *a = data; (void)obj; (void)event;
+   /* The local calendar is shared by the application, not by an email account. */
+   UI_SCOPE(&primary_app);
+   Eflmail_App *a = &primary_app; (void)data; (void)obj; (void)event;
    if (a->calendar) { elm_win_raise(a->calendar->win); return; }
    const char *configured = getenv("EFLMAIL_CALENDAR_FILE");
    char *path = NULL, *directory = NULL;
@@ -724,12 +790,15 @@ static void window_deleted(void *data, Evas *evas, Evas_Object *obj, void *event
 {
    Eflmail_App *a = data;
    (void)evas; (void)obj; (void)event;
-   /* Nothing may show or raise the main window after this point. */
-   a->quitting=1;
+   /* Nothing may show or raise the primary window after this point: quitting
+    * and tray state live on primary_app only, whichever view is closing. */
+   primary_app.quitting=1;
+   tray_menu_close();
+   if (concurrent_enabled && !concurrent_closing) { multi_shutdown_views();return; }
    a->close_after_compose=0;
    a->close_after_contacts=0;
-   tray_menu_close();
    if (a->contacts) evas_object_del(a->contacts->win);
+   if (a->account_popup) evas_object_del(a->account_popup);
    registry_shutdown();
    a->reply_button=a->reply_all_button=a->forward_button=NULL;reply_cancel();free(a->reply_identity);a->reply_identity=NULL;
    if (a->compose) evas_object_del(a->compose->win);
@@ -744,10 +813,12 @@ static void window_deleted(void *data, Evas *evas, Evas_Object *obj, void *event
 static void
 conn_on_status(void *data, const char *status)
 {
+   UI_SCOPE((Eflmail_App *)data);
    Eflmail_App *a = data;
+   if (a->managed) { snprintf(a->connection_status,sizeof a->connection_status,"%s",status);multi_update(a); }
    char *escaped = escape_markup(status);
    elm_object_text_set(a->status_label, escaped ? escaped : "Status unavailable");
-   if (a->setup_error) elm_object_text_set(a->setup_error,escaped ? escaped : "Account setup failed");
+   if (a->setup_error && !a->auto_status) elm_object_text_set(a->setup_error,escaped ? escaped : "Account setup failed");
    if (a->mode == UI_ACCOUNT && !a->message_count)
       elm_entry_entry_set(a->reader,escaped ? escaped : "Account unavailable");
    free(escaped);
@@ -760,6 +831,7 @@ conn_on_status(void *data, const char *status)
 static void
 conn_on_login(void *data, int ok, const char *error)
 {
+   UI_SCOPE((Eflmail_App *)data);
    Eflmail_App *a = data;
    conn_on_status(a, ok ? "Logged in" : (error ? error : "Login failed"));
 }
@@ -769,6 +841,7 @@ static void clear_live_messages(Eflmail_App *a);
 static void
 conn_on_folders(void *data, const char **names, int count)
 {
+   UI_SCOPE((Eflmail_App *)data);
    Eflmail_App *a = data;
    int i;
    unsigned long previous_uid = a->selected_uid;
@@ -816,13 +889,17 @@ conn_on_folders(void *data, const char **names, int count)
    free(previous);
    if (selected)
    {
-      a->cache_bulk_advancing=1; elm_list_item_selected_set(selected, EINA_TRUE); a->cache_bulk_advancing=0;
+      a->cache_bulk_advancing=1;
+      if (a->managed) on_folder_selected((void *)(intptr_t)a->current_folder,a->folder_list,NULL);
+      else elm_list_item_selected_set(selected,EINA_TRUE);
+      a->cache_bulk_advancing=0;
       a->selected_uid = previous_uid;
    }
    else {
       clear_live_messages(a);
       elm_entry_entry_set(a->reader,"No folders returned by this account");
    }
+   if (a->managed) multi_folder_rows(a);
 }
 
 static void
@@ -843,6 +920,7 @@ clear_live_messages(Eflmail_App *a)
 static void
 conn_on_messages(void *data, const Eflmail_Message *messages, int count)
 {
+   UI_SCOPE((Eflmail_App *)data);
    Eflmail_App *a = data;
    unsigned long previous = a->selected_uid;
    clear_live_messages(a);
@@ -891,6 +969,7 @@ static void history_drive(void)
 }
 static void history_stored(void *data,const Eflmail_History_Result *r,const char *error)
 {
+   UI_SCOPE((Eflmail_App *)data);
    (void)data;
    if (error) {
       app.unread_stale=1;unread_status();
@@ -949,6 +1028,7 @@ static void history_clear(void)
 }
 static void conn_on_selected(void *data,const char *mailbox,uint32_t validity)
 {
+   UI_SCOPE((Eflmail_App *)data);
    (void)data; (void)mailbox;
    history_clear();
    if (validity) clear_live_messages(&app);
@@ -961,6 +1041,7 @@ static void conn_on_selected(void *data,const char *mailbox,uint32_t validity)
 }
 static void conn_on_history(void *data,const Eflmail_History_Page *page)
 {
+   UI_SCOPE((Eflmail_App *)data);
    (void)data;
    if (page->first) {
       history_clear(); clear_live_messages(&app);
@@ -969,7 +1050,7 @@ static void conn_on_history(void *data,const Eflmail_History_Page *page)
          .metadata={.label=app.account.name,.username=app.account.username,.imap_host=app.account.imap_host,
             .imap_port=app.account.imap_port,.imap_tls=app.account.imap_tls,.smtp_host=app.account.smtp_host,
             .smtp_port=app.account.smtp_port,.smtp_tls=app.account.smtp_tls,.provider=EFLMAIL_PROVIDER_IMAP}};
-      app.history=eflmail_history_new(&config,history_stored,NULL);
+      app.history=eflmail_history_new(&config,history_stored,current_app);
       app.history_serial=page->serial; app.history_cursor=0;
       elm_box_pack_end(app.history_box,app.history_bar); evas_object_show(app.history_bar); app.history_bar_visible=1;
    }
@@ -982,6 +1063,7 @@ static void conn_on_history(void *data,const Eflmail_History_Page *page)
 }
 static void conn_on_change(void *data,unsigned long count)
 {
+   UI_SCOPE((Eflmail_App *)data);
    (void)data;
    app.unread_stale=1;app.observed_count=0;unread_status();
    if (app.history && count<app.history_remote) {
@@ -1014,6 +1096,7 @@ static void on_history_reload(void *data,Evas_Object *obj,void *event)
 static void
 conn_on_body(void *data, unsigned long uid, const char *body, const char *error)
 {
+   UI_SCOPE((Eflmail_App *)data);
    Eflmail_App *a = data;
    int requested=a->requested_uid==uid;
    if (a->cache_network_uid==uid) a->cache_network_uid=0;
@@ -1058,6 +1141,7 @@ reset_account_view(void)
 static void
 start_loaded_account(const Eflmail_Account *loaded,const char *config_path,int offline,int saved)
 {
+   if (concurrent_enabled) { multi_open_loaded(loaded,config_path,offline);return; }
    Eflmail_Account acc;
    Eflmail_Connection_Cbs cbs = {0};
    Eflmail_Connection *conn;
@@ -1140,6 +1224,7 @@ static const int google_imap_port=993,google_imap_tls=1;
 #endif
 static void start_google_connection(const Eflmail_Google_Result *r)
 {
+   if (multi_google_result(r)) return;
    /* Copy borrowed credentials before closing the setup popup. */
    char *email=strdup(r->email),*token=strdup(r->access_token); time_t expiry=r->expires_at;
    char stored_id[33]; memcpy(stored_id,r->account_id,33);
@@ -1162,109 +1247,18 @@ static void start_google_connection(const Eflmail_Google_Result *r)
    eflmail_connection_start(app.conn);
 }
 
-#include "ui_accounts.inc"
-
-/* ---- UI entry point ---- */
-
-int
-eflmail_ui_run(int argc, char **argv)
+static void mail_view_create(Evas_Object *win,int demo)
 {
-   Evas_Object *win, *root, *topbar, *panes, *inner, *folders;
-   Evas_Object *status, *btn;
-   int i;
-   int offline_start=argc==3 && !strcmp(argv[1],"--offline");
-   if ((!offline_start && argc > 2) || (argc == 2 && !strcmp(argv[1],"--demo") && app.account_ready)) {
-      fprintf(stderr,"Usage: eflmail [--demo | configuration-file | --offline configuration-file]\n");
-      return 2;
-   }
-   int demo = argc == 2 && !strcmp(argv[1],"--demo");
-   app.mode = demo ? UI_DEMO : UI_WELCOME;
-   app.live = 0;
-   if (!app.google_options.oauth.authorize_url) eflmail_oauth_google_config(&app.google_options.oauth);
-   app.google_options.open_browser=1;
-
-   elm_policy_set(ELM_POLICY_QUIT, ELM_POLICY_QUIT_LAST_WINDOW_CLOSED);
-   ecore_con_init(); /* Ecore_Con needs its own init (also inits Ecore) */
-
-   win = elm_win_util_standard_add("eflmail", "Eflmail");
-   elm_win_autodel_set(win, EINA_FALSE);
-   evas_object_smart_callback_add(win,"delete,request",main_close_requested,&app);
-   app.win = win;
-   evas_object_event_callback_add(win, EVAS_CALLBACK_DEL, window_deleted, &app);
-
-   topbar = elm_box_add(win);
-   elm_box_horizontal_set(topbar, EINA_TRUE);
-   evas_object_size_hint_weight_set(topbar, EVAS_HINT_EXPAND, 0.0);
-   evas_object_size_hint_align_set(topbar, EVAS_HINT_FILL, EVAS_HINT_FILL);
-   evas_object_show(topbar);
-
-   status = elm_label_add(win);
-   elm_object_text_set(status,demo ? "DEMO — synthetic data (no account or connection)" : "Aucun compte configuré");
-   app.status_label = status;
-   evas_object_size_hint_weight_set(status, EVAS_HINT_EXPAND, 0.0);
-   evas_object_size_hint_align_set(status, EVAS_HINT_FILL, EVAS_HINT_FILL);
-   evas_object_show(status);
-   elm_box_pack_end(topbar, status);
-
-   btn = elm_button_add(win);
-   elm_object_text_set(btn, "Ajouter un compte");
-   app.account_button = btn;
-   evas_object_show(btn);
-   evas_object_smart_callback_add(btn, "clicked", on_account_clicked, &app);
-   elm_box_pack_end(topbar, btn);
-
-   btn = elm_button_add(win);
-   elm_object_text_set(btn, "Compose…");
-   evas_object_show(btn);
-   evas_object_smart_callback_add(btn, "clicked", on_compose_clicked, &app);
-   elm_box_pack_end(topbar, btn);
-
-   btn = elm_button_add(win);
-   elm_object_text_set(btn,"Calendar…"); evas_object_show(btn);
-   evas_object_smart_callback_add(btn,"clicked",on_calendar_clicked,&app); elm_box_pack_end(topbar,btn);
-
-   if (contacts_enabled()) {
-      btn=elm_button_add(win);elm_object_text_set(btn,"Contacts…");evas_object_show(btn);
-      evas_object_smart_callback_add(btn,"clicked",on_contacts_clicked,&app);elm_box_pack_end(topbar,btn);
-   }
-
-   btn=elm_button_add(win); elm_object_text_set(btn,"Offline…"); evas_object_show(btn);
-   evas_object_smart_callback_add(btn,"clicked",on_cache_settings,NULL); elm_box_pack_end(topbar,btn);
-
-   btn=elm_button_add(win); app.search_button=btn; elm_object_text_set(btn,"Search…"); evas_object_show(btn);
-   elm_object_disabled_set(btn,EINA_TRUE);
-   elm_object_tooltip_text_set(btn,"Search local sender/subject history after opening a connected or cached folder. Bodies and server-only mail are not searched yet.");
-   evas_object_smart_callback_add(btn,"clicked",on_search_clicked,NULL); elm_box_pack_end(topbar,btn);
-
-   root = elm_box_add(win);
-   app.root = root;
-   fill(root);
-   elm_win_resize_object_add(win, root);
-   elm_box_pack_end(root, topbar);
-   const char *restore=getenv("EFLMAIL_RESTORE_ACCOUNTS");
-   int saved_accounts=!demo && (!restore || strcmp(restore,"0"));
-   if (saved_accounts) registry_widgets(root);
-
-   app.welcome = elm_box_add(win);
-   fill(app.welcome);
-   elm_box_align_set(app.welcome,0.5,0.5);
-   elm_box_padding_set(app.welcome,0,18);
-   Evas_Object *intro = elm_label_add(win);
-   elm_object_text_set(intro,"<b>Bienvenue dans eflmail</b><br/>Ajoutez un compte pour afficher vos messages.");
-   evas_object_show(intro); elm_box_pack_end(app.welcome,intro);
-   app.add_account = elm_button_add(win);
-   elm_object_text_set(app.add_account,"Ajouter un compte");
-   evas_object_smart_callback_add(app.add_account,"clicked",on_account_clicked,&app);
-   evas_object_show(app.add_account); elm_box_pack_end(app.welcome,app.add_account);
-
+   Evas_Object *panes,*inner,*folders;int i;
+   int common=ui_common_callbacks;ui_common_callbacks=0;
    panes = elm_panes_add(win);
    app.mail_layout = panes;
    fill(panes);
-   elm_panes_content_left_size_set(panes, 0.20);
+   elm_panes_content_left_size_set(panes, app.managed ? 0 : .20);
 
    folders = elm_list_add(win);
    fill(folders);
-   app.folder_list = folders;
+   app.folder_list = folders;evas_object_data_set(folders,"eflmail-context",current_app);
    if (demo) /* Fixtures are opt-in and never an account fallback. */
       for (i = 0; i < FIXTURE_COUNT(fixture_folders); i++)
          elm_list_item_append(folders, fixture_folders[i].name, NULL, NULL,
@@ -1277,10 +1271,14 @@ eflmail_ui_run(int argc, char **argv)
    elm_panes_content_left_size_set(inner, 0.45);
    elm_object_part_content_set(panes, "right", inner);
 
-   app.messages = elm_genlist_add(win);
+   app.messages = elm_genlist_add(win);evas_object_data_set(app.messages,"eflmail-context",current_app);
    evas_object_smart_callback_add(app.messages,"realized",on_message_realized,NULL);
    fill(app.messages);
    app.history_box=elm_box_add(win); fill(app.history_box);
+   if (app.managed) {
+      app.status_label=elm_label_add(app.history_box);elm_label_line_wrap_set(app.status_label,ELM_WRAP_WORD);
+      evas_object_size_hint_align_set(app.status_label,EVAS_HINT_FILL,.5);evas_object_show(app.status_label);elm_box_pack_end(app.history_box,app.status_label);
+   }
    elm_box_pack_end(app.history_box,app.messages);
    app.history_bar=elm_box_add(win);
    evas_object_size_hint_weight_set(app.history_bar,EVAS_HINT_EXPAND,0);
@@ -1358,6 +1356,112 @@ eflmail_ui_run(int argc, char **argv)
    elm_object_part_content_set(inner, "right", reader_box);
    content_set(0,NULL);
 
+   ui_common_callbacks=common;
+}
+
+#include "ui_multi.inc"
+#include "ui_accounts.inc"
+#include "ui_account_wizard.inc"
+
+/* ---- UI entry point ---- */
+
+int
+eflmail_ui_run(int argc, char **argv)
+{
+   Evas_Object *win, *root, *topbar;
+   Evas_Object *status, *btn;
+   int i;
+   int offline_start=argc==3 && !strcmp(argv[1],"--offline");
+   if ((!offline_start && argc > 2) || (argc == 2 && !strcmp(argv[1],"--demo") && app.account_ready)) {
+      fprintf(stderr,"Usage: eflmail [--demo | configuration-file | --offline configuration-file]\n");
+      return 2;
+   }
+   int demo = argc == 2 && !strcmp(argv[1],"--demo");
+   const char *restore=getenv("EFLMAIL_RESTORE_ACCOUNTS"),*concurrent=getenv("EFLMAIL_CONCURRENT_ACCOUNTS");
+   int saved_accounts=!demo && (!restore || strcmp(restore,"0"));
+   concurrent_enabled=saved_accounts && (!concurrent || strcmp(concurrent,"0"));
+   app.managed=concurrent_enabled;app.view_visible=1;
+   app.mode = demo ? UI_DEMO : UI_WELCOME;
+   app.live = 0;
+   if (!app.google_options.oauth.authorize_url) eflmail_oauth_google_config(&app.google_options.oauth);
+   app.google_options.open_browser=1;
+
+   elm_policy_set(ELM_POLICY_QUIT, ELM_POLICY_QUIT_LAST_WINDOW_CLOSED);
+   ecore_con_init(); /* Ecore_Con needs its own init (also inits Ecore) */
+
+   ui_common_callbacks=1;
+   win = elm_win_util_standard_add("eflmail", "Eflmail");
+   elm_win_autodel_set(win, EINA_FALSE);
+   evas_object_smart_callback_add(win,"delete,request",main_close_requested,&app);
+   app.win = win;
+   evas_object_event_callback_add(win, EVAS_CALLBACK_DEL, window_deleted, &app);
+
+   topbar = elm_box_add(win);
+   elm_box_horizontal_set(topbar, EINA_TRUE);
+   evas_object_size_hint_weight_set(topbar, EVAS_HINT_EXPAND, 0.0);
+   evas_object_size_hint_align_set(topbar, EVAS_HINT_FILL, EVAS_HINT_FILL);
+   evas_object_show(topbar);
+
+   status = elm_label_add(win);
+   elm_object_text_set(status,demo ? "DEMO — synthetic data (no account or connection)" : "Aucun compte configuré");
+   app.status_label = status;
+   evas_object_size_hint_weight_set(status, EVAS_HINT_EXPAND, 0.0);
+   evas_object_size_hint_align_set(status, EVAS_HINT_FILL, EVAS_HINT_FILL);
+   evas_object_show(status);
+   elm_box_pack_end(topbar, status);
+
+   btn = elm_button_add(win);
+   elm_object_text_set(btn, "Ajouter un compte");
+   app.account_button = btn;
+   evas_object_show(btn);
+   evas_object_smart_callback_add(btn, "clicked", on_account_clicked, &app);
+   elm_box_pack_end(topbar, btn);
+
+   btn = elm_button_add(win);
+   elm_object_text_set(btn, "Compose…");
+   evas_object_show(btn);
+   evas_object_smart_callback_add(btn, "clicked", on_compose_clicked, &app);
+   elm_box_pack_end(topbar, btn);
+
+   btn = elm_button_add(win);
+   elm_object_text_set(btn,"Calendar…"); evas_object_show(btn);
+   evas_object_smart_callback_add(btn,"clicked",on_calendar_clicked,&app); elm_box_pack_end(topbar,btn);
+
+   if (contacts_enabled()) {
+      btn=elm_button_add(win);elm_object_text_set(btn,"Contacts…");evas_object_show(btn);
+      evas_object_smart_callback_add(btn,"clicked",on_contacts_clicked,&app);elm_box_pack_end(topbar,btn);
+   }
+
+   btn=elm_button_add(win); elm_object_text_set(btn,"Offline…"); evas_object_show(btn);
+   evas_object_smart_callback_add(btn,"clicked",on_cache_settings,NULL); elm_box_pack_end(topbar,btn);
+
+   btn=elm_button_add(win); app.search_button=btn; elm_object_text_set(btn,"Search…"); evas_object_show(btn);
+   elm_object_disabled_set(btn,EINA_TRUE);
+   elm_object_tooltip_text_set(btn,"Search local sender/subject history after opening a connected or cached folder. Bodies and server-only mail are not searched yet.");
+   evas_object_smart_callback_add(btn,"clicked",on_search_clicked,NULL); elm_box_pack_end(topbar,btn);
+
+   root = elm_box_add(win);
+   app.root = root;
+   fill(root);
+   elm_win_resize_object_add(win, root);
+   elm_box_pack_end(root, topbar);
+   if (saved_accounts) registry_widgets(root);
+
+   app.welcome = elm_box_add(win);
+   fill(app.welcome);
+   elm_box_align_set(app.welcome,0.5,0.5);
+   elm_box_padding_set(app.welcome,0,18);
+   Evas_Object *intro = elm_label_add(win);
+   elm_object_text_set(intro,"<b>Bienvenue dans eflmail</b><br/>Ajoutez un compte pour afficher vos messages.");
+   evas_object_show(intro); elm_box_pack_end(app.welcome,intro);
+   app.add_account = elm_button_add(win);
+   elm_object_text_set(app.add_account,"Ajouter un compte");
+   evas_object_smart_callback_add(app.add_account,"clicked",on_account_clicked,&app);
+   evas_object_show(app.add_account); elm_box_pack_end(app.welcome,app.add_account);
+
+   mail_view_create(win,demo);ui_common_callbacks=0;
+   multi_init(root,status);
+   if (saved_accounts) registry_start(argc==1 && !app.account_ready);
    if (demo) {
       show_workspace(1);
       populate_messages();
@@ -1372,16 +1476,16 @@ eflmail_ui_run(int argc, char **argv)
    evas_object_show(win);
    {
       char *tray_error=NULL;
-      app.tray=eflmail_tray_new(tray_activated,tray_lost,&app,&tray_error);
+      primary_app.tray=eflmail_tray_new(tray_activated,tray_lost,&primary_app,&tray_error);
       free(tray_error);
    }
-   if (saved_accounts) registry_start(argc==1 && !app.account_ready);
 
    elm_run();
-   eflmail_tray_free(app.tray); app.tray=NULL;
+   eflmail_tray_free(primary_app.tray); primary_app.tray=NULL;
    tray_menu_close();
    /* Finish cancelled renderer workers while Ecore still owns child events. */
-   while (html_workers || eflmail_search_active() || eflmail_drafts_active() || eflmail_reply_work_active() || eflmail_google_active() || eflmail_accounts_active() || eflmail_attachment_load_active() || eflmail_contact_work_active() || eflmail_signature_work_active()) ecore_main_loop_iterate_may_block(EINA_TRUE);
+   while (html_workers || eflmail_search_active() || eflmail_drafts_active() || eflmail_reply_work_active() || eflmail_google_active() || eflmail_accounts_active() || eflmail_attachment_load_active() || eflmail_contact_work_active() || eflmail_signature_work_active() || eflmail_sessions_pending() || attachment_saves || eflmail_autoconfig_active()) ecore_main_loop_iterate_may_block(EINA_TRUE);
+   if (concurrent_enabled) { multi_cleanup();ecore_con_shutdown();return 0; }
    eflmail_content_unref(app.content); app.content=NULL;
    eflmail_history_free(app.history); app.history=NULL;
    eflmail_connection_free(app.conn);
