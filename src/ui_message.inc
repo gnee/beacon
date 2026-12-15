@@ -2,8 +2,15 @@
  * external application is started until the user explicitly selects Open. */
 #include <gio/gio.h>
 #include <json-c/json.h>
+#include "attachment_preview.h"
 static void html_stop(void);
 static void attachments_refresh(void);
+static int content_has_html_view(const Eflmail_Content *content)
+{
+   if (!content) return 0;
+   if (content->html && *content->html) return 1;
+   return eflmail_attachment_preview_available(content);
+}
 static void content_notice_set(const char *text)
 {
    if (!app.content_notice || !app.reader_box) return;
@@ -22,7 +29,7 @@ static void content_set(unsigned long uid,Eflmail_Content *content)
    if (app.attachment_button) {
       char label[80]; snprintf(label,sizeof label,"Attachments (%zu)",content ? content->count : 0);
       elm_object_text_set(app.attachment_button,label); elm_object_disabled_set(app.attachment_button,!content || !content->count);
-      elm_object_disabled_set(app.html_button,!content || !content->html);
+      elm_object_disabled_set(app.html_button,!content_has_html_view(content));
       elm_object_disabled_set(app.large_button,app.mode!=UI_ACCOUNT || app.offline_mode || !app.selected_uid);
       elm_object_disabled_set(app.reader_more,app.mode!=UI_ACCOUNT || !app.selected_uid);
       elm_box_unpack(app.content_bar,app.reader_advanced); evas_object_hide(app.reader_advanced);

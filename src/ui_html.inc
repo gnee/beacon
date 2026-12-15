@@ -29,24 +29,68 @@ static void html_stop(void)
    html_embed_end();
    if (app.html_controls) { elm_box_unpack(app.reader_box,app.html_controls); evas_object_hide(app.html_controls); }
 }
+static json_object *html_image(Eflmail_Attachment *attachment,const char *cid)
+{
+   char *base64=g_base64_encode(attachment->data,attachment->length);
+   json_object *image=json_object_new_object();
+   json_object_object_add(image,"cid",json_object_new_string(cid));
+   json_object_object_add(image,"type",json_object_new_string(attachment->type));
+   json_object_object_add(image,"data",json_object_new_string(base64));
+   g_free(base64); return image;
+}
 static void html_work(void *data,Ecore_Thread *thread)
 {
    (void)thread; Html_Job *j=data;
+   const char *base=j->content->html; char *wrapper=NULL;
+   if ((!base || !*base) && eflmail_attachment_preview_available(j->content)) {
+      /* Plain-text (or attachment-only) mail gets a minimal escaped document
+       * only when it has viewable images; ordinary text keeps the EFL reader. */
+      const char *text=j->content->text ? j->content->text : "";
+      char *escaped=g_markup_escape_text(text,-1);
+      if (escaped && strlen(escaped)<=6*1024*1024)
+         wrapper=g_strdup_printf("<div style=\"white-space:pre-wrap;font-family:monospace\">%s</div>",escaped);
+      g_free(escaped); base=wrapper;
+   }
+   Eflmail_Preview preview={0}; char *preview_error=NULL;
+   if (base && *base) eflmail_attachment_preview_build(j->content,base,&preview,&preview_error);
+   g_free(preview_error);
+   char *html_text=NULL;
+   if (base && *base) {
+      if (preview.html && strlen(base)+strlen(preview.html)<=8*1024*1024)
+         html_text=g_strconcat(base,preview.html,NULL);
+      else {
+         if (preview.html) eflmail_attachment_preview_clear(&preview);
+         html_text=g_strdup(base);
+      }
+   }
+   if (!html_text) {
+      eflmail_attachment_preview_clear(&preview); g_free(wrapper);
+      j->failed=1; return;
+   }
    json_object *root=json_object_new_object(),*images=json_object_new_array();
-   json_object_object_add(root,"html",json_object_new_string(j->content->html));
+   json_object_object_add(root,"html",json_object_new_string(html_text));
    json_object_object_add(root,"sender",json_object_new_string(j->sender));
    json_object_object_add(root,"account",json_object_new_string(j->account));
    json_object_object_add(root,"offline",json_object_new_boolean(j->offline));
+   for (size_t n=0;n<preview.count;n++) {
+      Eflmail_Preview_Image *p=&preview.images[n];
+      json_object_array_add(images,html_image(&j->content->attachments[p->attachment],p->cid));
+   }
    for (size_t n=0;n<j->content->count;n++) {
-      Eflmail_Attachment *a=&j->content->attachments[n]; if (!a->cid || strncmp(a->type,"image/",6)) continue;
-      char *base64=g_base64_encode(a->data,a->length); json_object *image=json_object_new_object();
-      json_object_object_add(image,"cid",json_object_new_string(a->cid)); json_object_object_add(image,"type",json_object_new_string(a->type));
-      json_object_object_add(image,"data",json_object_new_string(base64)); g_free(base64); json_object_array_add(images,image);
+      Eflmail_Attachment *a=&j->content->attachments[n];
+      if (!a->cid || !eflmail_attachment_image_supported(a)) continue;
+      if (eflmail_attachment_preview_find(&preview,n)) continue;
+      json_object_array_add(images,html_image(a,a->cid));
    }
    json_object_object_add(root,"images",images); size_t length=0;
    const char *json=json_object_to_json_string_length(root,JSON_C_TO_STRING_PLAIN,&length);
-   if (!json || length>96*1024*1024) { j->failed=1; json_object_put(root); return; }
+   if (!json || length>96*1024*1024) {
+      j->failed=1; json_object_put(root);
+      g_free(html_text); g_free(wrapper); eflmail_attachment_preview_clear(&preview);
+      return;
+   }
    char *input=g_strconcat(json,"\n",NULL); json_object_put(root);
+   g_free(html_text); g_free(wrapper); eflmail_attachment_preview_clear(&preview);
    char socket_id[32]; snprintf(socket_id,sizeof socket_id,"%u",j->socket_id);
    char *args[]={j->helper,j->directory,j->socket_id ? "--surface" : NULL,socket_id,NULL};
    int output[2]={-1,-1},input_pair[2]={-1,-1};
@@ -153,7 +197,7 @@ static void html_done(void *data,Ecore_Thread *thread)
 static void on_html(void *data,Evas_Object *obj,void *event)
 {
    (void)data; (void)obj; (void)event;
-   if (!app.content || !app.content->html) return;
+   if (!content_has_html_view(app.content)) return;
    if (app.html_job && app.html_job->socket_id) { html_stop(); return; }
    html_stop(); Html_Job *j=calloc(1,sizeof *j); if (!j) return;
    j->wake[0]=j->wake[1]=j->pidfd=-1;
