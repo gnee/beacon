@@ -2,12 +2,7 @@
  * Content/request policy stays entirely in the existing protected WebKit helper. */
 #ifdef EFLMAIL_HAVE_X11_EMBED
 #include <Ecore_X.h>
-static struct {
-   Ecore_X_Window socket,plug;
-   Ecore_X_Atom protocol;
-   Ecore_Event_Handler *events[7];
-   int visible;
-} html_embed;
+#define html_embed (app.embed)
 static void html_embed_message(int operation,long first,long second)
 {
    if (html_embed.plug) ecore_x_client_message32_send(html_embed.plug,html_embed.protocol,
@@ -26,6 +21,7 @@ static void html_embed_geometry(void *data,Evas *evas,Evas_Object *obj,void *eve
 }
 static void html_embed_parent_click(void *data,Evas *evas,void *event)
 {
+   UI_SCOPE((Eflmail_App *)data);
    (void)data; (void)evas; (void)event;
    if (!html_embed.socket) return;
    html_embed_message(5,0,0); /* FOCUS_OUT: return keyboard to EFL controls. */
@@ -33,6 +29,7 @@ static void html_embed_parent_click(void *data,Evas *evas,void *event)
 }
 static Eina_Bool html_embed_event(void *data,int type,void *event)
 {
+   UI_SCOPE((Eflmail_App *)data);
    (void)data;
    if (!html_embed.socket) return ECORE_CALLBACK_RENEW;
    if (type==ECORE_X_EVENT_WINDOW_CREATE) {
@@ -82,7 +79,7 @@ static void html_embed_end(void)
    if (!html_embed.socket) return;
    Ecore_X_Window socket=html_embed.socket; html_embed.socket=html_embed.plug=0; html_embed.visible=0;
    for (size_t i=0;i<7;i++) { if (html_embed.events[i]) ecore_event_handler_del(html_embed.events[i]); html_embed.events[i]=NULL; }
-   evas_event_callback_del_full(evas_object_evas_get(app.win),EVAS_CALLBACK_MOUSE_DOWN,html_embed_parent_click,NULL);
+   evas_event_callback_del_full(evas_object_evas_get(app.win),EVAS_CALLBACK_MOUSE_DOWN,html_embed_parent_click,current_app);
    ecore_x_window_free(socket);
    if (app.reader_panes && app.reader && app.html_area) {
       if (elm_object_part_content_get(app.reader_panes,"left")==app.html_area)
@@ -112,12 +109,12 @@ static unsigned html_embed_begin(void)
       ECORE_X_EVENT_WINDOW_CONFIGURE_REQUEST,ECORE_X_EVENT_CLIENT_MESSAGE,
       ECORE_X_EVENT_WINDOW_FOCUS_IN,ECORE_X_EVENT_WINDOW_FOCUS_OUT,ECORE_X_EVENT_WINDOW_DESTROY};
    for (size_t i=0;i<7;i++) {
-      html_embed.events[i]=ecore_event_handler_add(types[i],html_embed_event,NULL);
+      html_embed.events[i]=ecore_event_handler_add(types[i],html_embed_event,current_app);
       if (!html_embed.events[i]) { html_embed_end(); return 0; }
    }
    elm_object_part_content_unset(app.reader_panes,"left"); evas_object_hide(app.reader);
    elm_object_part_content_set(app.reader_panes,"left",app.html_area); evas_object_show(app.html_area);
-   evas_event_callback_add(evas_object_evas_get(app.win),EVAS_CALLBACK_MOUSE_DOWN,html_embed_parent_click,NULL);
+   evas_event_callback_add(evas_object_evas_get(app.win),EVAS_CALLBACK_MOUSE_DOWN,html_embed_parent_click,current_app);
    html_embed_geometry(NULL,NULL,NULL,NULL);
    if (app.html_button) elm_object_text_set(app.html_button,"Plain text");
    return html_embed.socket;

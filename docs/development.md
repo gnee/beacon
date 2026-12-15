@@ -81,3 +81,19 @@ Bring a working copy forward only after verifying it has no unpreserved edits;
 never force checkout, reset or overwrite an active working tree. A blocked or
 unfinished feature remains on its branch; do not claim a merge or green suite
 until it has actually happened.
+
+## Concurrent-session foundation handoff
+
+Codex owns `feature/codex-account-sessions` from `37aa883`: sessions.c/h,
+test_sessions.c/py, its Meson test and documentation. No connection.c, ui.c,
+notify module or rich-text edits belong to this increment. OpenCode retains its
+formatting fixes and C3 work in the original tree. Agree on the startup/sidebar
+integration boundary before modifying shared callers. The session API and its
+callback/worker lifetime requirements are documented in docs/sessions.md.
+
+Concurrent-session integration is currently gated by the pre-existing contact
+pointer fixture intermittently timing out in phase141 on the baseline source.
+Do not treat a green isolated rerun as a green full suite. Attempts to remove
+window decoration, send native X11 events, or use XTest did not reliably resolve
+it and were reverted. No new test dependency or weakened assertion is retained.
+See PROGRESS.md for the failed runs and the next diagnostic boundary.

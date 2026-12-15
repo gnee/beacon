@@ -1,6 +1,6 @@
 # eflmail
 
-A C/Elementary mail and calendar client: one active account, Google OAuth or
+A C/Elementary mail and calendar client: independent accounts, Google OAuth or
 generic IMAP, complete paged history, persistent/offline bodies, MIME attachments
 and optional protected HTML reading in the main pane on X11, with Elementary
 controls and an isolated WebKit surface. Plain-text SMTP, local
@@ -35,16 +35,17 @@ Native embedding currently requires Ecore_X, Linux pidfd support and libc
 meson setup build                # only for a new build directory
 meson compile -C build
 meson test -C build --print-errorlogs
-build/eflmail                    # restore saved account; welcome if none
+build/eflmail                    # restore saved accounts; welcome if none
 build/eflmail --demo             # explicit synthetic/offline demo
 build/eflmail --offline /path/to/private/account.conf # cached messages only
 ```
 
-Normal startup restores the selected saved account offline. **Saved accounts…**
-lists existing accounts without address re-entry and offers explicit connection
-or opt-in reconnection at startup; see [saved accounts](docs/accounts.md). With
-no saved accounts, “Ajouter un compte” opens Google browser sign-in, saved-account
-connection/revocation and generic IMAP configuration. Google setup requires your own registered
+Normal startup restores up to eight accounts into expandable folder trees and
+reconnects enabled accounts independently; see [saved accounts](docs/accounts.md).
+“Ajouter un compte” asks for an email address and password, detects server
+settings and saves a private profile. Advanced server settings remain available;
+see [automatic account setup](docs/account-setup.md). Google uses browser sign-in
+and requires your own registered
 Desktop app client and an unlocked Secret Service keyring; see
 [Google setup](docs/google-oauth.md). Plain-text Gmail OAuth sending is integrated
 with durable attempt guards and explicit Sent viewing. Sample folders/messages
@@ -73,8 +74,9 @@ username = user@example.invalid
 Supply the password through `EFLMAIL_PASSWORD` in the launching environment,
 using a private prompt or secret manager. A `password` key is also supported;
 keep any such file outside Git and readable only by its owner. Configuration
-uses `#` comments and trims values, so use the environment for passwords with
-`#` or leading/trailing whitespace. Both protocols use the same credentials.
+uses `#` comments and trims values. The wizard's managed `password_base64` field
+preserves literal `#` and leading/trailing whitespace; encoding does not encrypt
+the password. Both protocols use the same credentials.
 The Account popup shows connection details without the password. Editing the
 configuration requires restarting the application.
 
@@ -139,7 +141,8 @@ configuration requires restarting the application.
 
 ## Limits and connection policy
 
-One account and one watched mailbox are supported. Implicit TLS verifies both
+Up to eight independent accounts, each watching its selected mailbox, are supported.
+Implicit TLS verifies both
 certificate chain and hostname. Google OAuth is implemented in phase A3.
 STARTTLS, complete search, folder editing and provider/manual archive/trash acceptance remain
 pending. Explicit Read/Unread and local sender/subject search are available. A4–A7 add paged history, persistent/offline retention, nested MIME,

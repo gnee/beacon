@@ -39,13 +39,16 @@ static void attachment_stress_begin(void)
    if (!content) return;
    /* Model/account switch while an old save completion is queued; equal UID
     * must not make its old status overwrite the newly selected message. */
-   Attachment_Save *old=calloc(1,sizeof *old); old->content=eflmail_content_ref(app.content); old->uid=app.selected_uid;
+   Attachment_Save *old=calloc(1,sizeof *old); old->owner=current_app;
+   old->content=eflmail_content_ref(app.content); old->uid=app.selected_uid;
+   /* Model a real queued save: completion also releases its shutdown barrier. */
+   unsigned pending_saves=attachment_saves;attachment_saves++;
    char account[33]; memcpy(account,app.storage_id,33);
    content_set(app.selected_uid,content); eflmail_content_unref(content);
    memset(app.storage_id,'b',32); app.storage_id[32]=0;
    elm_entry_entry_set(app.reader,"New account body remains visible");
    content_notice_set("New selection notice remains");
-   attachment_done(old,NULL);
+   attachment_done(old,NULL);CHECK(attachment_saves==pending_saves);
    CHECK(strstr(elm_entry_entry_get(app.reader),"New account body remains visible"));
    CHECK(strstr(elm_object_text_get(app.content_notice),"New selection notice remains"));
    memcpy(app.storage_id,account,33);

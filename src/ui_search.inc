@@ -32,6 +32,7 @@ static void search_changed(void *data,Evas_Object *obj,void *event)
 }
 static void search_finished(void *data,const Eflmail_Header_Search *result,int error)
 {
+   UI_SCOPE((Eflmail_App *)data);
    (void)data; app.search_job=NULL;
    if (!app.search_window) return;
    elm_object_disabled_set(app.search_submit,EINA_FALSE); elm_object_disabled_set(app.search_cancel,EINA_TRUE);
@@ -77,7 +78,7 @@ static void on_search_run(void *data,Evas_Object *obj,void *event)
       elm_genlist_clear(app.search_list);
    }
    app.search_job=eflmail_search_start(app.history_directory ? app.history_directory : app.google_options.directory,
-      &app.history_state.scope,term,next ? app.search_cursor : 0,app.search_revision,search_finished,NULL); free(term);
+      &app.history_state.scope,term,next ? app.search_cursor : 0,app.search_revision,search_finished,current_app); free(term);
    if (!app.search_job) { search_status("Could not start local search."); return; }
    elm_object_disabled_set(app.search_submit,EINA_TRUE); elm_object_disabled_set(app.search_next,EINA_TRUE);
    elm_object_disabled_set(app.search_cancel,EINA_FALSE);

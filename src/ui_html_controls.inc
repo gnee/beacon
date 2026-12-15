@@ -64,7 +64,7 @@ static void html_controls_show(void)
 }
 static void html_feedback(void *data,Ecore_Thread *thread,void *message)
 {
-   (void)thread; Html_Job *j=data; char *line=message;
+   (void)thread; Html_Job *j=data;UI_SCOPE(j->owner); char *line=message;
    g_mutex_lock(&j->mutex); j->feedback_pending--; g_mutex_unlock(&j->mutex);
    json_tokener *tok=json_tokener_new(); size_t n=strlen(line);
    json_object *root=json_tokener_parse_ex(tok,line,(int)n),*type=NULL,*value=NULL;

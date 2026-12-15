@@ -210,6 +210,10 @@ record evidence in PROGRESS.md, then proceed to the next independent increment.
    all enabled accounts with independent sessions, expandable trees and identity/
    failure isolation, then support the additional provider.
    Do not guess its auth requirements or read secrets to discover them.
+   Local implementation now includes independent views/sidebar, schema9 folder
+   names, background restore and an address/password wizard with Thunderbird/
+   HTTPS autoconfig. Native acceptance passes; combined full regression100/100
+   and targeted strict ASan/UBSan10/10 pass, exit0. Provider live/physical-desktop checks remain open.
 6. [ ] **Daily conveniences (B7/C3/C4).** Build on the recovered contact store
    for asynchronous CRUD/autocomplete; notifications, background reception,
    single-instance/tray and safe explicit Quit. C4 owns lifecycle/quit behavior;
@@ -231,31 +235,27 @@ live mail mutation/sending, private imports, commits/pushes or system changes.
 
 ### Delivery B — Daily reading and writing
 
-Current status (2026-12-14): B3 local acceptance is complete. Qwen's B7 matching/
-storage foundation is recovered and corrected. C1a saved-account listing, selected-
-account restart/offline restoration and opt-in reconnection are locally accepted.
-The attachment delivery checkpoint passes **78/78**, exit 0, including B6a's complete
-local Gmail receive/Reply/token-refresh/SMTP/Sent route and durable submission/
-restart guards, external Seen reconciliation and cached-count coverage, explicit
-Gmail Trash, the Archive transaction correction, post-idle attachment coverage,
-the three new C1a suites and the B4 attachment slice (drafts, multipart SMTP and
-native editor/UI checks). Next is the remaining B4 rich text/links, then B5/B6b
-rich signature payloads through the established send path; C1b concurrent
-sessions and C2 remain later. B0/B2
-desktop and provider/manual acceptance remains open under the execution order
-above. B3/C1a completion and contact storage recovery do not establish daily-use
-delivery acceptance.
+Current status (2026-12-15): B3 and contact CRUD/To/Cc/Bcc completion are
+locally accepted. Published peer changes through bab906e (native rich formatting,
+signatures/data URIs, contact scrollbar correction, inline image attachments and
+C3 notification foundation) are now integrated into the separate Codex clone.
+C1/C2 adds independent startup sessions and account views, persistent expandable
+folder trees, own reply/sending identities and automatic email/password setup.
+Native add/retry/restart/cancel and the final strict ASan/UBSan10 targeted suites
+pass; combined full regression passes100/100, exit0. Local feature commits
+separate sessions, inventory, autoconfig and UI integration. Physical desktop,
+actual provider checks and combined C4 integration remain open.
 
-Parallel status (2026-12-15): the separate Codex contact UI branch builds on
-its accepted **81/81** attachment-intake/contact-worker base. Native contacts
-CRUD and To/Cc/Bcc completion are implemented with both account and shared books,
-as chosen by the user. The private two-process native fixture passes, including
-restart, ambiguous selection, field/account isolation and save-before-close;
-strict targeted ASan/UBSan passes **3/3**. The final full regression passes **83/83**, zero failures, exit 0. B7 is
-locally accepted on this branch; joint composition integration remains pending. OpenCode owns the
-separate rich-composition/HTML increment, pending a reviewed stable commit and
-combined-tree validation. Contacts were explicitly requested as independent work
-while composition continues; optional import remains deferred.
+Historical full checkpoints remain useful evidence: B4 attachments78/78,
+contact UI83/83, peer integrated composition/contact/image/C3 base93/93.
+They do not alone establish the current combined source. OpenCode's subsequent
+C4 lifecycle/tray commit is developed in the original repo and still needs
+integration with C1's root context and multi-editor close barriers. C3's module
+is not yet wired to message arrivals; review/lifetime fixes precede those hooks.
+After this C1/C2 gate and reviewed C4 integration, finish C3 connection hooks and
+perform D2a desktop/provider/resource acceptance. B0/B2 manual/provider checks
+remain explicit; feature implementation alone does not establish daily-use
+readiness. Contact import and remaining advanced search stay deferred.
 
 Priority update: remaining B1 search work is explicitly deferred by the user.
 Keep its delivered slice working, but skip the unfinished search checkbox when
@@ -532,6 +532,17 @@ claiming the daily-use delivery ready; they are not search dependencies.
   bounded worker listing without credential access, validated profile references,
   native restart/offline/reconnect/unavailable-grant workflows, and full regression
   **76/76**, exit 0. Physical-desktop and live-grant acceptance are not claimed.
+  C1b implementation (2026-12-15) now connects sessions.c/h to startup and the
+  native expandable sidebar. Up to eight independent account views retain their
+  own transport, credentials, workers, cache, HTML view and sending identity.
+  Schema9 persists LIST folder names without inventing downloaded messages.
+  Targeted sessions/folder-directory/multi-ui/multi-network checks passed4/4
+  in normal and strict ASan/UBSan builds. Five network scenarios cover two Google
+  and one generic TLS account, partial failures, cold retry, and original-account
+  reply/SMTP send while another account is selected. Final combined C1/C2
+  regression passes100/100, exit0; targeted strict ASan/UBSan passes10/10.
+  Shared calendar and hidden-account attachment actions are also covered.
+  Physical desktop/live accounts remain unverified. See docs/sessions.md and docs/accounts.md.
   Then deliver separate folder trees,
   sessions, credentials, caches and sending identities. Display per-account
   unread counts with explicit stale/incomplete states and Gmail deduplication.
@@ -546,6 +557,16 @@ claiming the daily-use delivery ready; they are not search dependencies.
   identity requirements before extending generic IMAP/SMTP. Acceptance: provider-
   appropriate fixtures and a separate live checklist; no guessed credentials or
   assumption that Gmail behavior applies to other providers.
+  Thunderbird metadata confirms the observed provider uses matching full-address
+  usernames/identity and verified implicit TLS with password authentication;
+  real usernames/hostnames are not copied into fixtures. The native wizard now
+  accepts address/password, discovers metadata from Thunderbird then HTTPS
+  ISPDB/provider endpoints, and saves an owner-only app profile. Existing-account
+  password correction preserves its ID/path; Google retains browser OAuth.
+  Targeted config/autoconfig/autoconfig-network/account-wizard-ui pass4/4,
+  including add/retry/restart/cancel and partial registry failure with credential
+  recovery. Final combined regression100/100 and strict ASan/UBSan10/10 pass,
+  exit0. See docs/account-setup.md for supported limits and live checklist.
 - [ ] **C3 Add notifications.** Identify account, sender and subject. Suppress
   historical/imported messages and restart/reconnect duplicates. Acceptance:
   synthetic new-arrival events and actual Enlightenment notification display.

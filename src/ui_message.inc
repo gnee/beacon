@@ -37,7 +37,8 @@ static void content_set(unsigned long uid,Eflmail_Content *content)
    attachments_refresh(); seen_controls();reply_controls();
 }
 static void conn_on_content(void *data,unsigned long uid,Eflmail_Content *content)
-{ (void)data; if (app.selected_uid==uid) content_set(uid,content); }
+{
+   UI_SCOPE((Eflmail_App *)data); (void)data; if (app.selected_uid==uid) content_set(uid,content); }
 static void on_large_body(void *data,Evas_Object *obj,void *event)
 {
    (void)data; (void)obj; (void)event;
@@ -49,7 +50,9 @@ static void on_large_body(void *data,Evas_Object *obj,void *event)
 #include "ui_html.inc"
 static void attachment_closed(void *data,Evas *evas,Evas_Object *obj,void *event)
 { (void)data; (void)evas; (void)obj; (void)event; app.attachment_window=NULL; }
+static unsigned attachment_saves;
 typedef struct {
+   Eflmail_App *owner;
    Eflmail_Content *content; size_t index; char *path,*error;
    unsigned long uid; int open,failed,launch_failed;
 } Attachment_Save;
@@ -65,7 +68,7 @@ static void attachment_work(void *data,Ecore_Thread *thread)
 }
 static void attachment_done(void *data,Ecore_Thread *thread)
 {
-   Attachment_Save *j=data; (void)thread;
+   Attachment_Save *j=data; (void)thread;UI_SCOPE(j->owner);attachment_saves--;
    if (app.reader && app.selected_uid==j->uid && app.content==j->content)
       content_notice_set(j->failed ? "Attachment could not be saved. Existing files are preserved; select a new writable destination." : "Attachment saved privately. Existing files were preserved.");
    if (j->launch_failed && app.reader && app.selected_uid==j->uid && app.content==j->content)
@@ -76,8 +79,9 @@ static void attachment_save_to(const char *path)
 {
    if (!app.content || app.attachment_index>=app.content->count) return;
    Attachment_Save *j=calloc(1,sizeof *j); if (!j) return;
-   j->content=eflmail_content_ref(app.content); j->index=app.attachment_index;
+   j->owner=current_app;j->content=eflmail_content_ref(app.content); j->index=app.attachment_index;
    j->path=strdup(path); j->open=app.attachment_open; j->uid=app.selected_uid;
+   attachment_saves++;
    if (!ecore_thread_run(attachment_work,attachment_done,attachment_done,j)) {
       j->failed=1; attachment_done(j,NULL);
    }
@@ -129,6 +133,7 @@ static void on_attachments_window(void *data,Evas_Object *obj,void *event)
  * destroys pending selectors before releasing the model. Save jobs keep refs. */
 static char *attachment_row_text(void *data,Evas_Object *obj,const char *part)
 {
+   UI_WIDGET_SCOPE(obj);
    (void)obj; size_t i=(size_t)(uintptr_t)data-1;
    if (!app.content || i>=app.content->count) return NULL;
    Eflmail_Attachment *a=&app.content->attachments[i];
@@ -142,6 +147,7 @@ static char *attachment_row_text(void *data,Evas_Object *obj,const char *part)
 }
 static Evas_Object *attachment_row_actions(void *data,Evas_Object *obj,const char *part)
 {
+   UI_WIDGET_SCOPE(obj);
    if (strcmp(part,"elm.swallow.end")) return NULL;
    size_t i=(size_t)(uintptr_t)data-1;
    Evas_Object *box=elm_box_add(obj); elm_box_horizontal_set(box,EINA_TRUE);
@@ -181,6 +187,7 @@ static void attachments_refresh(void)
 static void attachments_create(void)
 {
    app.attachment_list=elm_genlist_add(app.win);
+   evas_object_data_set(app.attachment_list,"eflmail-context",current_app);
    elm_genlist_mode_set(app.attachment_list,ELM_LIST_COMPRESS);
    evas_object_size_hint_weight_set(app.attachment_list,EVAS_HINT_EXPAND,0);
    evas_object_size_hint_align_set(app.attachment_list,EVAS_HINT_FILL,EVAS_HINT_FILL);

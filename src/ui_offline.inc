@@ -73,7 +73,13 @@ static int cached_folder_compare(const void *a,const void *b)
 }
 static void cache_done(void *data,const Eflmail_Offline_Result *r,const char *error)
 {
+   UI_SCOPE((Eflmail_App *)data);
    (void)data;
+   if (r->op==EFLMAIL_CACHE_DIRECTORY) {
+      if (r->directory_revision==app.directory_revision) app.cache_directory_pending=0;
+      if (error) cache_status("Folder names could not be saved; existing cached messages are retained.");
+      cache_drive();return;
+   }
    if (r->serial!=app.history_serial) { cache_drive();return; }
    if (r->op==EFLMAIL_CACHE_OBSERVED_SEEN) { observed_cached(r,error);cache_drive();return; }
    if (r->op==EFLMAIL_CACHE_LABEL) { labels_cached(r,error); cache_drive(); return; }
@@ -81,13 +87,14 @@ static void cache_done(void *data,const Eflmail_Offline_Result *r,const char *er
    if (error) {
       app.unread_stale=1;unread_status();
       app.cache_failed=1; app.requested_uid=0; app.history_navigation=0;
+      if (r->op==EFLMAIL_CACHE_SELECT && r->status==EFLMAIL_STORE_NOT_FOUND) elm_entry_entry_set(app.reader,"Folder known, but messages are not downloaded. Connect to load this folder.");
       cache_status(r->op==EFLMAIL_CACHE_PUT && r->status==EFLMAIL_STORE_INVALID ? "Body incomplete or exceeds the current retrieval limit; not saved offline" : error);
       if (app.offline_opening) { app.offline_opening=0; app.cache_open_pending=0; conn_on_status(&app,"No cached account is available; configure or connect the account first"); }
       cache_drive(); return;
    }
    if (*r->account.id) memcpy(app.storage_id,r->account.id,33);
    if (r->op==EFLMAIL_CACHE_OPEN) {
-      if (!*app.offline_folder_after) registry_remember(r->account.id,-1);
+      if (!*app.offline_folder_after && (!app.managed || app.view_visible)) registry_remember(r->account.id,-1);
       if (!app.account_ready) {
          eflmail_account_init(&app.account);
          app.account.name=strdup(r->account.label); app.account.username=strdup(r->account.username);
@@ -104,10 +111,20 @@ static void cache_done(void *data,const Eflmail_Offline_Result *r,const char *er
          memcpy(app.offline_folder_after,r->folders.rows[31].state.scope.mailbox_id,33);
          app.cache_open_pending=1; cache_drive(); return;
       }
+      for (size_t i=0;i<r->directory.count && app.offline_folder_count<1024;i++) {
+         int found=0;
+         for (int j=0;j<app.offline_folder_count;j++) if (!strcmp(r->directory.names[i],app.offline_folders[j]) || (!strcasecmp(r->directory.names[i],"INBOX") && !strcasecmp(app.offline_folders[j],"INBOX"))) { found=1;break; }
+         if (found) continue;
+         char **next=realloc(app.offline_folders,(size_t)(app.offline_folder_count+1)*sizeof *next);
+         if (!next) { cache_status("Could not load known folder names");return; }
+         app.offline_folders=next;app.offline_folders[app.offline_folder_count++]=strdup(r->directory.names[i]);
+      }
       app.offline_opening=0; app.cache_open_pending=0;
       char **names=app.offline_folders; int count=app.offline_folder_count;
       app.offline_folders=NULL; app.offline_folder_count=0; app.offline_folder_after[0]=0;
-      if (app.account_popup) evas_object_del(app.account_popup);
+      /* A background cache load does not own the concurrent setup wizard.
+       * It may finish after the user has begun correcting a rejected password. */
+      if (!concurrent_enabled && app.account_popup) evas_object_del(app.account_popup);
       if (count>1) qsort(names,(size_t)count,sizeof *names,cached_folder_compare);
       show_workspace(1); conn_on_folders(&app,(const char **)names,count);
       for (int i=0;i<count;i++) free(names[i]);
@@ -159,12 +176,18 @@ static int cache_create(void)
       .metadata={.label=app.account.name,.username=app.account.username,.imap_host=app.account.imap_host,
          .imap_port=app.account.imap_port,.imap_tls=app.account.imap_tls,.smtp_host=app.account.smtp_host,
          .smtp_port=app.account.smtp_port,.smtp_tls=app.account.smtp_tls,.provider=EFLMAIL_PROVIDER_IMAP}};
-   app.body_cache=eflmail_offline_new(&c,cache_done,NULL); return app.body_cache ? 0 : -1;
+   app.body_cache=eflmail_offline_new(&c,cache_done,current_app); return app.body_cache ? 0 : -1;
 }
 static void cache_drive(void)
 {
    if (!app.body_cache || app.observed_pending || eflmail_offline_busy(app.body_cache)) return;
    Eflmail_Offline_Request q={.serial=app.history_serial,.scope=app.history_state.scope};
+   if (app.cache_directory_pending) {
+      q.op=EFLMAIL_CACHE_DIRECTORY;q.directory_names=(const char *const *)app.directory.names;
+      q.directory_count=app.directory.count;q.directory_revision=app.directory_revision;
+      if (eflmail_offline_submit(app.body_cache,&q)<0) { app.cache_directory_pending=0;cache_status("Could not queue folder-name persistence"); }
+      return;
+   }
    if (app.cache_open_pending) {
       q.op=EFLMAIL_CACHE_OPEN; q.after_folder=*app.offline_folder_after ? app.offline_folder_after : NULL;
       app.cache_open_pending=0; if (eflmail_offline_submit(app.body_cache,&q)<0) cache_status("Could not open cached account"); return;
@@ -226,6 +249,7 @@ static void cache_select_folder(void)
 }
 static void conn_on_raw_body(void *data,uint64_t serial,unsigned long uid,const void *raw,size_t length,const char *error)
 {
+   UI_SCOPE((Eflmail_App *)data);
    (void)data;
    if (!app.body_cache || app.offline_mode || serial!=app.history_serial) return;
    Eflmail_Offline_Request q={.op=error ? EFLMAIL_CACHE_ERROR : EFLMAIL_CACHE_PUT,.scope=app.history_state.scope,
@@ -316,6 +340,7 @@ static void on_cache_toggle(void *data,Evas_Object *obj,void *event)
 {
    (void)data; (void)obj; (void)event;
    if (!app.account_ready) { conn_on_status(&app,"Configure an account first"); return; }
+   if (concurrent_enabled) { if (app.offline_mode) multi_connect(current_app);else multi_offline(current_app);return; }
    if (app.cache_popup) evas_object_del(app.cache_popup);
    if (app.offline_mode) {
       if (app.google_email) { char *email=strdup(app.google_email); google_begin(EFLMAIL_GOOGLE_CONNECT,email,NULL,NULL,0); free(email); }
@@ -381,6 +406,7 @@ static void on_google_offline(void *data,Evas_Object *obj,void *event)
    (void)data; (void)obj; (void)event;
    char *email=elm_entry_markup_to_utf8(elm_entry_entry_get(app.google_email_entry));
    if (!email || !strchr(email,'@')) { free(email); elm_object_text_set(app.setup_error,"Enter the cached Google account email"); return; }
+   if (concurrent_enabled) { multi_open_cached_google(email);free(email);return; }
    eflmail_google_free(app.google); app.google=NULL; reset_account_view(); app.google_email=email; cache_open();
 }
 static void on_setup_offline(void *data,Evas_Object *obj,void *event)
