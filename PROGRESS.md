@@ -4416,3 +4416,63 @@ detection enabled; `signature-ui`, `signature-https` and `google-submission-ui`
 pass with leak detection disabled for the documented EFL baseline.
 `git diff --check` passes. Not exercised: physical desktop, the professional
 template, real downloads and real sends.
+
+
+### Contact suggestion visibility regression (2026-12-15)
+
+User reports no To suggestions despite a saved contact, then confirms the Use
+contact in To button is visible above an apparently empty list. Work is isolated
+on fix/codex-contact-suggestions from integration04f9e8a. OpenCode was notified
+of ownership; its working copy remains untouched. Read only the running binary
+path and feature flags (default enabled), no actual account/contact data.
+
+Reproduction: existing contacts-ui passed because it asserted result count and
+selected rows programmatically. Removing its artificial focused smartcallback
+and sending actual Evas key events still returned contacts. Adding a post-layout
+geometry assertion exposed list=760x0 while the first row was760x28 and visible.
+The legacy120px minimum was overwritten by the list/scroller's sizing policy.
+
+Fix: request vertical content minimum through the scroller and cap viewport
+height at168px; keep horizontal content minimum disabled so long names do not
+widen the composer. Two-row viewport becomes760x56. Regression now types To
+with native Evas key events, checks actual list and row geometry, and clicks the
+visible row then the visible Use button. A contact name over400bytes produces a3211px
+row inside a bounded760px viewport; the test clicks the clipped visible portion,
+not the offscreen row centre. Existing Cc/Bcc, cancellation, book/account and
+restart checks remain. No autocomplete focus callback is forced anymore.
+
+`meson test -C build contacts-ui --print-errorlogs` passes1/1 (8.46s) on the
+corrected source. Need final compilation, full89-suite regression, targeted
+ASan/UBSan, docs and commit before integration. Actual user process is not
+terminated or reloaded automatically; current edits must remain available.
+
+
+Visibility validation follow-up: first ASan attempt timed out at the simulated
+mouse selection (list geometry was already760x56, with a3211px long-name row).
+No sanitizer memory diagnostic. The native fixture had not signalled mouse entry
+and could click before a rendered frame. It now waits for RENDER_POST and feeds
+mouse_in before move/down/up. Final normal contacts-ui passes1/1 in8.32s;
+strict ASan/UBSan passes1/1 in9.02s (documented EFL global leaks excluded).
+Interrupted the early own-clone full run to rebuild this corrected test harness;
+restarted full89 suites on frozen source. Product sizing fix unchanged.
+Manifest: /tmp/eflmail-contact-visibility-final-source.json. Do not mark the
+complete regression passed or commit until the restarted full run is green.
+
+
+### Contact completion viewport locally accepted (2026-12-15)
+
+Final `meson compile -C build` and `meson test -C build --print-errorlogs`
+exit0, **89/89**, zero failures. Frozen226-file source manifest matches after
+validation. Enhanced contacts-ui passes with actual key input, rendered geometry,
+mouse entry and visible row/Use clicks, long names, Cc/Bcc and process restart.
+Strict targeted ASan/UBSan contacts-ui passes **1/1** in9.02s with the documented
+EFL global leak exclusion. `git diff --check` passes. Logs preserved under
+/tmp/eflmail-contact-visibility-full-89-testlog.txt/json and
+/tmp/eflmail-contact-visibility-asan.log (plus copied testlog.txt/json).
+
+OpenCode confirms the integration window: root tree clean on integration/daily-use
+at04f9e8a, no C3 files or root build writer, C3 paused. It will consume the green
+feature hash, fast-forward the original tree (identical validated source), compile
+and rerun its whole suite, then tell the user to relaunch manually. It explicitly
+retains ownership of root/build; Codex does not edit that tree/build or terminate
+the user's GUI. Next: commit this coherent fix and send hash for that delivery.

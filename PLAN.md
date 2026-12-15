@@ -509,6 +509,11 @@ claiming the daily-use delivery ready; they are not search dependencies.
   Optional Thunderbird import is deferred; no existing data was read. Large-
   book performance and actual desktop usability remain unverified. This local
   B7 acceptance does not establish D2a daily-use or combined-tree acceptance.
+  Visibility follow-up: a user-reported empty suggestion list was reproduced as
+  a zero-height viewport despite matching rows. The sizing fix reserves bounded
+  vertical space without forcing long-name width. Native regression now checks
+  geometry and real keyboard/mouse actions. Full regression passes **89/89**;
+  targeted strict ASan/UBSan contacts-ui passes **1/1**.
   Provenance, review changes and integration boundaries: docs/contacts.md.
 - [ ] **B8 Add composition conveniences.** Drag files into attachments; paste text
   and paste images as attachments. Acceptance: actual desktop drop/clipboard

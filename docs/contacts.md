@@ -137,3 +137,12 @@ No existing contacts or Thunderbird profiles were read or imported. Optional
 Thunderbird import is deferred; remote contact sync is outside B7. Native tests
 run under Xvfb; physical desktop usability and large-book performance remain
 unverified. This increment does not complete daily-use or provider acceptance.
+
+
+## Suggestion viewport
+
+The suggestion list reserves vertical space from its rows, with a 168px maximum
+viewport. Its width follows the composer; long names and addresses scroll within
+that viewport. The native regression types through Evas keyboard events, checks
+visible list/row geometry after layout, then clicks a visible row and Use contact.
+It includes a long display name, field/account/book isolation and restart checks.
