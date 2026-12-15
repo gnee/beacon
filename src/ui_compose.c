@@ -271,10 +271,12 @@ static void attachment_loaded(void *data,Eflmail_Attachment *a,const char *error
       Eflmail_Attachment *next=realloc(c->attachments,(c->attachment_count+1)*sizeof *next);
       if (!next) show_status(c,"Out of memory adding attachment.");
       else {
+         char *text=NULL;char size[32];format_size(size,a->length,sizeof size);
+         asprintf(&text,"Attached %s (%s)",a->name ? a->name : "Attachment",size);
          c->attachments=next;c->attachments[c->attachment_count++]=*a;
          memset(a,0,sizeof *a);c->attachment_status=0;
          attachment_refresh(c);c->revision++;c->dirty=!draft_matches(c,&c->baseline);
-         show_status(c,"Attachment added.");
+         show_status(c,text ? text : "Attachment added.");free(text);
       }
    }
    draft_controls(c);
