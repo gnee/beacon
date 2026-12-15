@@ -4194,3 +4194,108 @@ libeina/libecore_con queue, no application frame). `git diff --check` passes.
 Not exercised: physical-desktop formatting, real sends, and a formatted Gmail
 body end to end (`google-submission-ui` still sends plain text through the same
 submission structure).
+
+
+### B7 native contacts and recipient completion (2026-12-15)
+
+User explicitly requested the contacts manager and To/Cc/Bcc autocomplete, then
+chose both account-specific and shared books ("les deux au choix"). Work lives
+in /home/gnee/sources/eflmail-codex on feature/codex-contact-ui, based on the
+frozen contact worker14bf105. OpenCode was notified of ownership and minimal
+shared composer/draft/app hooks; its original tree remains untouched. Its
+rich-text/HTML work is still separate and awaits a tested stable commit.
+
+Added recipient_completion.c/h (fragment/caret parsing, mailbox validation,
+replacement/deduplication and deterministic account/shared book ids), native
+ui_contacts.c/h and ui_contact_completion.c/h, app wiring ui_contacts_app.inc,
+and two registered test suites. Compose explicitly binds contacts to its original
+account; profile binding uses a new DRAFT_RESOLVE worker operation without
+loading draft payloads or requiring a first Save. Entry text is escaped on display.
+The manager uses bounded pages and off-thread CRUD; normal close waits for Save,
+keeps invalid/failed edits available and precedes draft saving on main-window
+close. Completion debounces two-character searches, returns at most ten rows,
+requires explicit selection, checks field/caret/book/revision freshness and
+preserves other fields and Bcc submission semantics. Both scopes are visible;
+account is the default. Actual contact import is deferred; no existing data was
+read, no live SMTP used and no provider grant accessed.
+
+Native test investigation: immediate programmatic Entry updates do not deliver
+"changed" synchronously. The fixture now inserts through the documented typing
+API and waits for the real change event before checking controls. Action handlers
+also recompute current dirty state to protect close/switch/save from deferred
+notifications. The extended CRUD test then found New retained the previous id:
+contact_free frees strings but does not clear id. Clearing the editor baseline id
+fixes replacement of the prior contact; the test verifies both entries survive.
+No failing assertion was weakened.
+
+`meson test -C build contacts-ui --print-errorlogs` passes **1/1**, 8.37 s;
+`recipient-completion` passes **1/1**. The two-process native test covers profile
+resolution, CRUD/restart, both book scopes and account isolation, invalid close,
+ambiguous selection and To/Cc/Bcc fragment insertion, stale cancelled book results,
+submission gates and contact-before-draft close barriers. Worker-open wrapping
+asserts no storage open occurs on the UI thread and holds a worker while the UI
+continues. Strict -Werror ASan/UBSan targeted recipient-completion/contact-work/
+contacts-ui passes **3/3**, exit 0 (detect_leaks=0 for documented EFL global leaks).
+
+Full final compilation and **83-suite** deterministic regression are in progress;
+logs /tmp/eflmail-contact-ui-build.log and /tmp/eflmail-contact-ui-full.log.
+Do not commit or mark B7 complete until that run passes. Sanitizer log:
+/tmp/eflmail-contact-ui-asan.log. Physical desktop usability, large-book timing,
+remote sync and optional Thunderbird import remain outside this acceptance.
+Next: collect full result, update PLAN, commit the coherent feature, notify
+OpenCode and prepare joint integration only from a reviewed stable peer commit.
+
+
+Coordination follow-up: read-only Git inspection of OpenCode's tree now finds
+79b9609 (rich model/draft v4), 869009e (docs) and merge84ec36e from base14bf105.
+Its merge message records 82/82 on that combined checkpoint. Its current
+HTML/formatting-toolbar work remains uncommitted and was not copied. Requested
+confirmation of the frozen checkpoint and test evidence. Source inspection of
+the committed draft capture confirms body and body_markup derive from the same
+rich normalizer/plain converter, addressing the previously reported <ps> mismatch
+path; paragraph semantics still need merged-tree regression. No joint UI merge
+has been performed in this clone. Pure recipient-completion also passes a
+separate leak-enabled ASan/UBSan run, **1/1**, exit 0.
+
+### B7 contact UI local acceptance passed (2026-12-15)
+
+Final `meson compile -C build` and `meson test -C build --print-errorlogs`
+exit 0 on the frozen feature source: **83/83**, zero failures. Native contacts
+fixture passes in 8.44 s, including actual process restart. Strict ASan/UBSan
+recipient-completion/contact-work/contacts-ui passes **3/3** with the established
+EFL global leak exclusion; standalone recipient-completion also passes **1/1**
+with leak detection enabled. No project-code sanitizer fault was observed.
+`git diff --check` passes. Complete normal test logs preserved in
+/tmp/eflmail-contact-ui-full-83-testlog.txt and matching JSON. ASan 3/3 output:
+/tmp/eflmail-contact-ui-asan.log; helper LSan log:
+/tmp/eflmail-contact-ui-helper-lsan.log. No source changes followed these checks.
+
+PLAN B7 is now locally complete: manager, both chosen scopes, explicit
+To/Cc/Bcc selection and restart/invalid/ambiguous/isolation tests are delivered.
+Optional Thunderbird import remains deferred, physical desktop usability and
+large-book performance unverified; D2a stays open. This branch is not yet merged
+with OpenCode's rich composition. Next: commit this coherent feature with docs,
+send its hash for review, then reconcile shared hooks against a frozen peer
+checkpoint and validate the combined tree before any integration commit.
+
+
+### Contacts and recipient completion integrated with rich composition (2026-12-15)
+
+Merged `feature/opencode-rich-compose` (12cbb44, 4e1a6ed) and
+`feature/codex-contact-ui` (78b6b5f) into `integration/daily-use` with
+`--no-ff`. Conflicts were resolved in `meson.build` (compose sources and the
+submission-ui and attachment-load-ui targets include both `rich_text.c` and the
+contact sources), `src/ui_compose.c` (both includes and declarations; the
+formatting toolbar follows the body entry while the contacts row follows Bcc)
+and `PROGRESS.md` (journal). Review of the contacts lot found no blocking
+defect in `recipient_completion` (quote, comment and angle aware field scanning,
+UTF-8 cursor guard, bounded query, re-parsed replacement) or in the compose hooks
+(pinned account binding, RESOLVE without payload reads, completion disabled
+while busy); the contact widget files were validated through their native tests
+rather than by line-by-line review. The `<ps>`/U+2029 path is covered on this
+tree by `rich-text` (`A<ps/>B` becomes `A\nB`) and `drafts-ui`.
+
+Validation on the merged tree: `meson compile -C build` exit 0; complete suite
+`meson test -C build` passes **86/86** (84 + `recipient-completion` +
+`contacts-ui`), exit 0. `git diff --check` passes. Not exercised: physical
+desktop, real address books and a formatted Gmail body end to end.

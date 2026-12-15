@@ -35,6 +35,7 @@ static void work(void *data,Ecore_Thread *thread)
    if (!*j->account) j->result.status=eflmail_store_imap_account(store,j->profile,&j->metadata,j->account);
    memcpy(j->result.account_id,j->account,33);
    if (!j->result.status) switch (j->result.op) {
+      case EFLMAIL_DRAFT_RESOLVE: break;
       case EFLMAIL_DRAFT_SAVE: j->result.status=eflmail_draft_save(store,j->account,&j->result.draft,&j->cancelled); break;
       case EFLMAIL_DRAFT_LOAD:
          j->result.status=eflmail_draft_load(store,j->account,j->id,&j->result.draft);
@@ -148,6 +149,10 @@ int eflmail_drafts_list(Eflmail_Drafts *d,const char *after)
    Draft_Job *j=job_new(d,EFLMAIL_DRAFT_LIST);if (!j) return -1;
    if (after && *after) memcpy(j->id,after,33);
    return launch(d,j);
+}
+int eflmail_drafts_resolve(Eflmail_Drafts *d)
+{
+   Draft_Job *j=job_new(d,EFLMAIL_DRAFT_RESOLVE);return j ? launch(d,j) : -1;
 }
 int eflmail_drafts_busy(const Eflmail_Drafts *d) { return d && d->job; }
 int eflmail_drafts_active(void) { return active; }

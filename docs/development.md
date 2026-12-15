@@ -18,6 +18,11 @@ configuration, agent settings, build output and local test logs out of commits.
   controller and its tests. It does not activate contacts, choose sharing rules
   or touch recipient/composer widgets. The frozen attachment branch stays
   available separately for the original integration rendezvous.
+- The user subsequently requested the native contacts interface and To/Cc/Bcc
+  completion, choosing both account and shared books. Codex owns
+  `feature/codex-contact-ui` from `14bf105`: new contact UI/helper modules and
+  minimal compose/draft-resolution/app hooks. OpenCode was notified of these
+  shared-file changes; merge them explicitly with its rich-text/HTML work.
 
 Each working copy has its own build directory. Never run two Meson/Ninja writers
 in one build directory. Do not copy binaries, build trees or `.git` directories

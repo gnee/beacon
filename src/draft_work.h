@@ -3,7 +3,7 @@
 #include "draft.h"
 typedef struct Eflmail_Drafts Eflmail_Drafts;
 typedef enum { EFLMAIL_DRAFT_SAVE,EFLMAIL_DRAFT_LOAD,EFLMAIL_DRAFT_LIST,
-   EFLMAIL_DRAFT_SEND_BEGIN,EFLMAIL_DRAFT_SEND_FINISH } Eflmail_Draft_Operation;
+   EFLMAIL_DRAFT_SEND_BEGIN,EFLMAIL_DRAFT_SEND_FINISH,EFLMAIL_DRAFT_RESOLVE } Eflmail_Draft_Operation;
 typedef struct {
    Eflmail_Draft_Operation op;
    int status;
@@ -27,6 +27,8 @@ int eflmail_drafts_send_begin(Eflmail_Drafts *,const Eflmail_Draft *,const char 
 int eflmail_drafts_send_finish(Eflmail_Drafts *,const char *draft,const char *attempt,Eflmail_Delivery_State);
 int eflmail_drafts_load(Eflmail_Drafts *,const char *id);
 int eflmail_drafts_list(Eflmail_Drafts *,const char *after_id);
+/* Resolve the pinned account/profile identity without loading draft payloads. */
+int eflmail_drafts_resolve(Eflmail_Drafts *);
 int eflmail_drafts_busy(const Eflmail_Drafts *);
 /* Detaches callback and cancels pending work. A commit already completed is
  * retained. Callbacks never run after free. Drain active workers before Ecore

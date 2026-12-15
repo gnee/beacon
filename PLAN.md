@@ -246,13 +246,16 @@ desktop and provider/manual acceptance remains open under the execution order
 above. B3/C1a completion and contact storage recovery do not establish daily-use
 delivery acceptance.
 
-Parallel status (2026-12-15): the separate Codex contact-worker branch passes
-**81/81**, including asynchronous attachment intake and explicit-book contact
-CRUD/paging/search. Its strict worker ASan/UBSan check passes; leak-enabled
-residuals exactly match an Ecore-only baseline. OpenCode owns the separate rich-
-composition increment, pending its final review/validation. Contact widgets,
-recipient autocomplete and sharing policy remain open; this preparatory B7 task
-was explicitly requested while composition work continues.
+Parallel status (2026-12-15): the separate Codex contact UI branch builds on
+its accepted **81/81** attachment-intake/contact-worker base. Native contacts
+CRUD and To/Cc/Bcc completion are implemented with both account and shared books,
+as chosen by the user. The private two-process native fixture passes, including
+restart, ambiguous selection, field/account isolation and save-before-close;
+strict targeted ASan/UBSan passes **3/3**. The final full regression passes **83/83**, zero failures, exit 0. B7 is
+locally accepted on this branch; joint composition integration remains pending. OpenCode owns the
+separate rich-composition/HTML increment, pending a reviewed stable commit and
+combined-tree validation. Contacts were explicitly requested as independent work
+while composition continues; optional import remains deferred.
 
 Priority update: remaining B1 search work is explicitly deferred by the user.
 Keep its delivered slice working, but skip the unfinished search checkbox when
@@ -456,7 +459,7 @@ claiming the daily-use delivery ready; they are not search dependencies.
   TLS/SMTP/native checks pass **7/7** with
   the documented EFL leak exclusion. A restarted application is needed to load
   the rebuilt transport; no actual draft retry or live submission was performed.
-- [ ] **B7 Add local contacts and autocomplete.** Local persistent contact CRUD,
+- [x] **B7 Add local contacts and autocomplete.** Local persistent contact CRUD,
   name/address matching in To/Cc/Bcc and unambiguous selection. No remote contact
   sync. Decide account-sharing rules and optional Thunderbird contact import
   here. Acceptance: restart, ambiguous names, invalid addresses and UI selection
@@ -475,9 +478,20 @@ claiming the daily-use delivery ready; they are not search dependencies.
   B7 slice now adds an explicit-book asynchronous CRUD/paging/search controller,
   with copied requests, bounded FIFO writes and latest-wins page cancellation.
   Local acceptance passes **81/81** and targeted strict ASan/UBSan; cancellation,
-  stale results, callback lifetime and schema preservation are covered. This
-  adds no default book,
-  UI, autocomplete, sharing choice or actual contact import. Keep B7 open.
+  stale results, callback lifetime and schema preservation are covered. That
+  controller was followed by the explicitly requested native manager and
+  To/Cc/Bcc completion (2026-12-15). The user chose both account-specific and
+  shared books; selection is visible and account scope is the default. New,
+  Save, Cancel, confirmed Delete, bounded search/pages, dirty-state isolation
+  and normal-close save barriers are implemented. The composer remains pinned
+  to its original account; suggestions require explicit selection and stale
+  results cannot insert after a field/caret/book change. Profile identity
+  resolution runs off-thread without loading draft bodies. Native two-process
+  acceptance and strict ASan/UBSan pass; final full regression passes **83/83**,
+  zero failures, exit 0 on the Codex feature branch.
+  Optional Thunderbird import is deferred; no existing data was read. Large-
+  book performance and actual desktop usability remain unverified. This local
+  B7 acceptance does not establish D2a daily-use or combined-tree acceptance.
   Provenance, review changes and integration boundaries: docs/contacts.md.
 - [ ] **B8 Add composition conveniences.** Drag files into attachments; paste text
   and paste images as attachments. Acceptance: actual desktop drop/clipboard

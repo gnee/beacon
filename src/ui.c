@@ -16,6 +16,7 @@ typedef struct Html_Job Html_Job;
 #include "offline.h"
 #include "accounts.h"
 #include "ui_compose.h"
+#include "ui_contacts.h"
 #include "reply_work.h"
 #include "recipients.h"
 #include "ui_calendar.h"
@@ -89,6 +90,8 @@ typedef struct
 {
    Evas_Object *win;
    Eflmail_Accounts *registry;
+   Eflmail_Contacts_UI *contacts;
+   int close_after_contacts;
    Evas_Object *saved_popup,*saved_list,*saved_status,*saved_connect,*saved_offline,*saved_startup,*saved_more,*saved_bar;
    Eflmail_Stored_Account saved_rows[32];Eflmail_Account_Preferences saved_preferences[32];size_t saved_count;
    char saved_selected[33],saved_after[33],registry_connect_id[33];
@@ -608,8 +611,9 @@ on_account_clicked(void *data, Evas_Object *obj, void *sig)
    evas_object_show(popup);
 }
 
+#include "ui_contacts_app.inc"
 static void compose_closed(void *data)
-{ Eflmail_App *a=data;a->compose=NULL;if (a->close_after_compose) { a->close_after_compose=0;evas_object_del(a->win); } else reply_controls(); }
+{ Eflmail_App *a=data;a->compose=NULL;if (a->close_after_compose) { a->close_after_compose=0;main_close_requested(a,NULL,NULL); } else reply_controls(); }
 static void compose_save_failed(void *data,Evas_Object *obj,void *event)
 { Eflmail_App *a=data;(void)obj;(void)event;a->close_after_compose=0;conn_on_status(a,"Draft save failed; window kept open with your text"); }
 static void compose_view_sent(void *data,Evas_Object *obj,void *event)
@@ -648,6 +652,12 @@ static void on_compose_clicked(void *data, Evas_Object *obj, void *event)
          rc=eflmail_compose_profile_drafts_set(a->compose,directory,a->profile_key,&metadata);
       }
       if (rc<0) conn_on_status(a,"Could not attach durable draft storage");
+      evas_object_smart_callback_add(a->compose->win,"contacts,manage",compose_contacts_manage,a);
+      if (!rc && contacts_enabled()) {
+         char *contacts_path=contacts_directory(a);
+         if (eflmail_compose_contacts_set(a->compose,contacts_path,*a->storage_id ? a->storage_id : NULL)) conn_on_status(a,"Contact suggestions are unavailable; you can type addresses.");
+         free(contacts_path);
+      }
       if (!rc && a->google_email) {
          Eflmail_Google_Options options=a->google_options;options.directory=directory;
          rc=eflmail_compose_google_set(a->compose,&options);
@@ -662,6 +672,7 @@ static void on_compose_clicked(void *data, Evas_Object *obj, void *event)
 static void main_close_requested(void *data,Evas_Object *obj,void *event)
 {
    Eflmail_App *a=data;(void)obj;(void)event;
+   if (a->contacts) { a->close_after_contacts=1;eflmail_contacts_ui_request_close(a->contacts);return; }
    if (a->compose) { a->close_after_compose=1;eflmail_compose_request_close(a->compose);return; }
    evas_object_del(a->win);
 }
@@ -691,6 +702,8 @@ static void window_deleted(void *data, Evas *evas, Evas_Object *obj, void *event
    Eflmail_App *a = data;
    (void)evas; (void)obj; (void)event;
    a->close_after_compose=0;
+   a->close_after_contacts=0;
+   if (a->contacts) evas_object_del(a->contacts->win);
    registry_shutdown();
    a->reply_button=a->reply_all_button=a->forward_button=NULL;reply_cancel();free(a->reply_identity);a->reply_identity=NULL;
    if (a->compose) evas_object_del(a->compose->win);
@@ -1184,6 +1197,11 @@ eflmail_ui_run(int argc, char **argv)
    elm_object_text_set(btn,"Calendar…"); evas_object_show(btn);
    evas_object_smart_callback_add(btn,"clicked",on_calendar_clicked,&app); elm_box_pack_end(topbar,btn);
 
+   if (contacts_enabled()) {
+      btn=elm_button_add(win);elm_object_text_set(btn,"Contacts…");evas_object_show(btn);
+      evas_object_smart_callback_add(btn,"clicked",on_contacts_clicked,&app);elm_box_pack_end(topbar,btn);
+   }
+
    btn=elm_button_add(win); elm_object_text_set(btn,"Offline…"); evas_object_show(btn);
    evas_object_smart_callback_add(btn,"clicked",on_cache_settings,NULL); elm_box_pack_end(topbar,btn);
 
@@ -1330,7 +1348,7 @@ eflmail_ui_run(int argc, char **argv)
 
    elm_run();
    /* Finish cancelled renderer workers while Ecore still owns child events. */
-   while (html_workers || eflmail_search_active() || eflmail_drafts_active() || eflmail_reply_work_active() || eflmail_google_active() || eflmail_accounts_active() || eflmail_attachment_load_active()) ecore_main_loop_iterate_may_block(EINA_TRUE);
+   while (html_workers || eflmail_search_active() || eflmail_drafts_active() || eflmail_reply_work_active() || eflmail_google_active() || eflmail_accounts_active() || eflmail_attachment_load_active() || eflmail_contact_work_active()) ecore_main_loop_iterate_may_block(EINA_TRUE);
    eflmail_content_unref(app.content); app.content=NULL;
    eflmail_history_free(app.history); app.history=NULL;
    eflmail_connection_free(app.conn);
