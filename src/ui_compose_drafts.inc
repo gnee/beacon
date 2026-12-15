@@ -9,6 +9,16 @@ static char *body_plain_capture(Eflmail_Compose *c)
    free(markup);
    return plain;
 }
+char *eflmail_compose_body_html(Eflmail_Compose *c,int *failed)
+{
+   if (failed) *failed=0;
+   if (!c) { if (failed) *failed=1;return NULL; }
+   char *markup=eflmail_rich_normalize(elm_entry_entry_get(c->body)),*html=NULL;
+   if (!markup) { if (failed) *failed=1;return NULL; }
+   if (eflmail_rich_has_formatting(markup) && !(html=eflmail_rich_to_html(markup)) && failed) *failed=1;
+   free(markup);
+   return html;
+}
 static int draft_capture(Eflmail_Compose *c,Eflmail_Draft *d)
 {
    memcpy(d->id,c->draft_id,33);
@@ -64,6 +74,7 @@ static void draft_controls(Eflmail_Compose *c)
    Evas_Object *entries[]={c->from,c->to,c->cc,c->bcc,c->subject,c->body};
    for (unsigned i=0;i<6;i++) elm_object_disabled_set(entries[i],c->loading || c->attachment_close_pending || c->close_after_save || c->result==1 || c->result==2 || c->result==-2);
    if (c->attach_button) elm_object_disabled_set(c->attach_button,c->loading || c->attachment_close_pending || c->close_after_save || c->attachment_load || c->draft_busy || c->result==1 || c->result==2 || c->result==-2);
+   format_controls(c);
 }
 static void draft_changed(void *data,Evas_Object *obj,void *event)
 {

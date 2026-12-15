@@ -304,10 +304,17 @@ static int append_body_part(Eina_Strbuf *msg,const char *body)
    return rc;
 }
 
+static int append_text_part(Eina_Strbuf *msg,const char *type,const char *text)
+{
+   if (!eina_strbuf_append_printf(msg,"Content-Type: %s; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n",type)) return -1;
+   return append_body_part(msg,text);
+}
+
 static Eflmail_Smtp *new_message(const Eflmail_Account *a,const char *token,const Eflmail_Submission *message,const Eflmail_Smtp_Cbs *cbs,char **error)
 {
    if (!error) return NULL;
-   const char *subject=message ? message->subject : NULL,*body=message ? message->body : NULL;
+   const char *subject=message ? message->subject : NULL,*body=message ? message->body : NULL,
+      *html=message ? message->html_body : NULL;
    *error = NULL;
    if (!a || !a->smtp_host || !a->username || a->smtp_port < 1 || a->smtp_port > 65535 ||
        !message || !subject || !body ||
@@ -315,6 +322,13 @@ static Eflmail_Smtp *new_message(const Eflmail_Account *a,const char *token,cons
        (!token && a->password && strlen(a->password) > 4096) || strlen(a->username) > 4096) {
       *error = strdup("Invalid account, address or message size"); return NULL;
    }
+   if (html && (strlen(html) > 512*1024 || !valid_utf8(html))) {
+      *error = strdup("HTML body must be valid UTF-8 within 512 KiB"); return NULL;
+   }
+   for (const unsigned char *p = (const unsigned char *)html; html && *p; p++)
+      if ((*p < 32 && *p != '\n' && *p != '\r' && *p != '\t') || *p == 127) {
+         *error = strdup("HTML body contains a control character"); return NULL;
+      }
    if (!eflmail_attachment_list_valid(message->attachments,message->attachment_count)) {
       *error = strdup("Invalid attachment data or size"); return NULL;
    }
@@ -365,17 +379,31 @@ static Eflmail_Smtp *new_message(const Eflmail_Account *a,const char *token,cons
    eina_strbuf_append(msg,"\r\n");
    if (thread_header(msg,"In-Reply-To",message->in_reply_to,1) || thread_header(msg,"References",message->references,EFLMAIL_THREAD_IDS)) goto failed;
    eina_strbuf_append(msg, "MIME-Version: 1.0\r\n");
-   if (!message->attachment_count) {
+   if (!message->attachment_count && !html) {
       eina_strbuf_append(msg, "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n");
       if (eina_strbuf_length_get(msg)>65536 || append_body_part(msg,body)) goto failed;
    } else {
       char boundary[96];
       snprintf(boundary,sizeof boundary,"=_eflmail_%lx_%lx_%lx",(unsigned long)ts.tv_sec,
          (unsigned long)getpid(),(unsigned long)ts.tv_nsec);
-      eina_strbuf_append_printf(msg,"Content-Type: multipart/mixed; boundary=\"%s\"\r\n\r\n",boundary);
-      if (eina_strbuf_length_get(msg)>65536) goto failed;
-      eina_strbuf_append_printf(msg,"--%s\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n",boundary);
-      if (append_body_part(msg,body)) goto failed;
+      if (message->attachment_count) {
+         eina_strbuf_append_printf(msg,"Content-Type: multipart/mixed; boundary=\"%s\"\r\n\r\n",boundary);
+         if (eina_strbuf_length_get(msg)>65536) goto failed;
+         eina_strbuf_append_printf(msg,"--%s\r\n",boundary);
+      }
+      if (html) {
+         char alternative[96];
+         snprintf(alternative,sizeof alternative,"=_eflmail_alt_%lx_%lx_%lx",(unsigned long)ts.tv_sec,
+            (unsigned long)getpid(),(unsigned long)ts.tv_nsec);
+         eina_strbuf_append_printf(msg,"Content-Type: multipart/alternative; boundary=\"%s\"\r\n\r\n--%s\r\n",alternative,alternative);
+         if (append_text_part(msg,"text/plain",body)) goto failed;
+         eina_strbuf_append_printf(msg,"--%s\r\n",alternative);
+         if (append_text_part(msg,"text/html",html)) goto failed;
+         eina_strbuf_append_printf(msg,"--%s--\r\n",alternative);
+      } else {
+         eina_strbuf_append(msg,"Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n");
+         if (append_body_part(msg,body)) goto failed;
+      }
       for (size_t i=0;i<message->attachment_count;i++) {
          const Eflmail_Attachment *att=&message->attachments[i];
          char *param=eflmail_attachment_mime_parameter(att->name);
@@ -384,7 +412,7 @@ static Eflmail_Smtp *new_message(const Eflmail_Account *a,const char *token,cons
          free(param);
          if (append_base64_lines(msg,att->data,att->length)) goto failed;
       }
-      eina_strbuf_append_printf(msg,"--%s--\r\n",boundary);
+      if (message->attachment_count) eina_strbuf_append_printf(msg,"--%s--\r\n",boundary);
    }
    eina_strbuf_append(msg, ".\r\n");
    s->message = strdup(eina_strbuf_string_get(msg));

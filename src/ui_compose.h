@@ -10,6 +10,7 @@ typedef struct {
    Evas_Object *cc,*bcc,*save_draft,*restore_draft,*new_draft,*close_button,*identity;
    Evas_Object *draft_popup,*draft_list,*draft_more;
    Evas_Object *attach_button,*attachments_box;
+   Evas_Object *format_box,*bold_button,*italic_button,*underline_button,*link_button,*unlink_button,*link_dialog;
    Eflmail_Attachment *attachments;
    size_t attachment_count;
    Eflmail_Attachment_Load *attachment_load;
@@ -53,6 +54,16 @@ int eflmail_compose_prefill(Eflmail_Compose *,const Eflmail_Draft *);
  * add/remove marks the composition dirty; no message is sent. */
 int eflmail_compose_attachment_add(Eflmail_Compose *,const char *,char **);
 int eflmail_compose_attachment_remove(Eflmail_Compose *,size_t);
+/* Apply or toggle bold, italic or underline ("b", "i", "u") on the current body
+ * selection. Returns -1 with a status message when nothing is selected or the
+ * editor is locked. No message is sent. */
+int eflmail_compose_format(Eflmail_Compose *,const char *tag);
+/* Link the current selection to an http, https or mailto URL, inserting the URL
+ * as text when nothing is selected; a NULL url removes a selected link. */
+int eflmail_compose_link(Eflmail_Compose *,const char *url);
+/* Complete HTML alternative for the current body, NULL for unformatted text.
+ * *failed is set when formatted text could not be converted. Caller frees. */
+char *eflmail_compose_body_html(Eflmail_Compose *c,int *failed);
 void eflmail_compose_send_allowed(Eflmail_Compose *,int allowed);
 /* Normal user close saves modified text before deleting the window. */
 void eflmail_compose_request_close(Eflmail_Compose *);

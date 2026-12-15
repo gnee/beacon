@@ -24,4 +24,7 @@ char *eflmail_rich_to_html(const char *markup);
 char *eflmail_rich_from_plain(const char *plain);
 /* http(s):// or mailto: only, bounded and free of controls/quotes. */
 int eflmail_rich_url_valid(const char *url);
+/* Non-zero when the canonical markup carries emphasis or links that a plain
+ * text body cannot represent. */
+int eflmail_rich_has_formatting(const char *markup);
 #endif

@@ -18,6 +18,9 @@ typedef struct {
 typedef struct {
    const char *from,*to,*cc,*bcc,*subject,*body,*in_reply_to,*references;
    const char *message_id; /* Optional stable single RFC Message-ID for a durable attempt. */
+   /* Optional complete UTF-8 HTML document. When present the message carries a
+    * multipart/alternative with the plain body first and this HTML second. */
+   const char *html_body;
    /* Bounded outgoing attachments; copied while the message is built. The
     * plain-text body remains the first part of a multipart/mixed message. */
    const Eflmail_Attachment *attachments;

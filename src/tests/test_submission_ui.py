@@ -73,8 +73,13 @@ for mode in ('success', 'reject-retry', 'uncertain', 'begin-failure', 'finish-fa
                                 assert attachments[0].get_filename() == 'submission notes.txt'
                                 assert attachments[0].get_content_type() == 'text/plain'
                                 assert attachments[0].get_payload(decode=True) == b'submission \x00\xff\n.dot'
+                                html = message.get_body(preferencelist=('html',))
+                                assert html and html.get_content_type() == 'text/html'
+                                assert '<strong>Synthetic durable submission' in html.get_content()
                             else:
-                                assert message.get_content().rstrip() == 'Synthetic durable submission\r\n.dot'
+                                body = message.get_body(preferencelist=('plain',)) if message.is_multipart() else message
+                                assert body.get_content().rstrip() == 'Synthetic durable submission\r\n.dot'
+                                assert message.get_content_type() == 'multipart/alternative', message.get_content_type()
                             messages.append(message)
                             if mode == 'uncertain': return
                             if mode in ('cancel-after-data', 'crash'):
