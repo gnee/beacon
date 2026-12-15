@@ -5,6 +5,7 @@
 #include "draft_work.h"
 #include "google.h"
 #include "attachment_work.h"
+#include "ui_contact_completion.h"
 typedef struct {
    Evas_Object *win, *from, *to, *subject, *body, *status, *send;
    Evas_Object *cc,*bcc,*save_draft,*restore_draft,*new_draft,*close_button,*identity;
@@ -15,6 +16,9 @@ typedef struct {
    Eflmail_Attachment_Load *attachment_load;
    int attachment_status,attachment_close_pending;
    Eflmail_Drafts *drafts;
+   Evas_Object *contacts_box,*contacts_pending,*contacts_manage;
+   Eflmail_Contact_Completion *completion;
+   char *contacts_directory;char contacts_expected[33];
    Eflmail_Draft baseline;
    char *in_reply_to,*thread_references;
    char draft_id[33],draft_after[33],draft_account[33];
@@ -39,6 +43,9 @@ Eflmail_Compose *eflmail_compose_open(Evas_Object *parent, const Eflmail_Account
                                       void (*closed)(void *), void *data);
 int eflmail_compose_drafts_set(Eflmail_Compose *,const char *directory,const char *account_id);
 int eflmail_compose_profile_drafts_set(Eflmail_Compose *,const char *directory,const char *profile_key,const Eflmail_Stored_Account *);
+/* Pinned draft account; NULL id waits for profile resolution. No account switch
+ * can rebind this composer to another account's contacts. */
+int eflmail_compose_contacts_set(Eflmail_Compose *,const char *directory,const char *account_id);
 /* Bind before editing to this composer's explicit saved Google account. Copies
  * endpoint/directory settings; the protected grant supplies client credentials.
  * Every explicit Send refreshes its own token. Does not authorize a live send. */

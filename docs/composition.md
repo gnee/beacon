@@ -28,6 +28,14 @@ in the SMTP envelope, never in transmitted message headers. Bcc-only submission
 is supported. All recipients must be accepted before DATA; rejection of one
 recipient prevents submission to a subset.
 
+Contacts opens the editor account's local contact manager. A visible checkbox
+selects its account book or the shared book. Typing two characters in To/Cc/Bcc
+shows bounded suggestions; explicitly select one, then Use contact or Enter in
+the list. Completion replaces only the current fragment and validates the full
+field before insertion. Ambiguous names require a choice. Escape dismisses the
+list. Account changes in the main window never rebind the editor's contacts.
+See [contacts](contacts.md) for storage, save/close behavior and validation limits.
+
 ## Replies and forwards
 
 Reply-To takes precedence over From. Reply all additionally includes the

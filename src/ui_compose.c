@@ -6,6 +6,7 @@
 #include <string.h>
 #include "attachment.h"
 #include "recipients.h"
+#include "recipient_completion.h"
 
 static void show_status(void *data, const char *text)
 {
@@ -20,6 +21,7 @@ static void done(void *,int,const char *);
 static void google_cancel_refresh(Eflmail_Compose *);
 static void attachment_remove_clicked(void *,Evas_Object *,void *);
 static void attachment_refresh(Eflmail_Compose *);
+static void compose_contacts_ready(Eflmail_Compose *);
 #include "ui_compose_drafts.inc"
 #include "ui_compose_google.inc"
 
@@ -140,6 +142,7 @@ static void destroyed(void *data, Evas *evas, Evas_Object *obj, void *event)
 {
    Eflmail_Compose *c = data;
    (void)evas; (void)obj; (void)event;
+   eflmail_contact_completion_free(c->completion);c->completion=NULL;free(c->contacts_directory);
    if (c->draft_popup) evas_object_del(c->draft_popup);
    if (c->google_cleanup) ecore_job_del(c->google_cleanup);
    eflmail_google_free(c->google);google_settings_clear(c);
@@ -168,6 +171,40 @@ static Evas_Object *entry(Evas_Object *box, const char *label, int single)
    evas_object_size_hint_align_set(e, EVAS_HINT_FILL, EVAS_HINT_FILL);
    evas_object_show(e); elm_box_pack_end(box, e);
    return e;
+}
+static void contacts_manage(void *data,Evas_Object *obj,void *event)
+{ (void)obj;(void)event;Eflmail_Compose *c=data;evas_object_smart_callback_call(c->win,"contacts,manage",c); }
+static void compose_contacts_ready(Eflmail_Compose *c)
+{
+   if (!c->contacts_directory || c->completion || strlen(c->draft_account)!=32) return;
+   if (*c->contacts_expected && strcmp(c->contacts_expected,c->draft_account)) { show_status(c,"Contact account binding differs from the draft. Contacts remain disabled.");return; }
+   if (c->contacts_pending) { evas_object_del(c->contacts_pending);c->contacts_pending=NULL; }
+   if (!c->contacts_manage) {
+      c->contacts_manage=elm_button_add(c->contacts_box);elm_object_text_set(c->contacts_manage,"Contacts…");
+      evas_object_smart_callback_add(c->contacts_manage,"clicked",contacts_manage,c);elm_box_pack_end(c->contacts_box,c->contacts_manage);evas_object_show(c->contacts_manage);
+   }
+   c->completion=eflmail_contact_completion_new(c->contacts_box,c->contacts_directory,c->draft_account,c->account.username,c->to,c->cc,c->bcc);
+   if (!c->completion) { show_status(c,"Contact suggestions could not be initialized. You can type addresses.");return; }
+   eflmail_contact_completion_dismiss_on(c->completion,c->from,0);eflmail_contact_completion_dismiss_on(c->completion,c->subject,1);eflmail_contact_completion_dismiss_on(c->completion,c->body,2);
+   draft_controls(c);
+}
+int eflmail_compose_contacts_set(Eflmail_Compose *c,const char *directory,const char *account)
+{
+   char check[33];
+   if (!c || !c->drafts || !directory || directory[0]!='/' || c->contacts_directory ||
+       (account && *account && eflmail_contact_book_id(account,0,check))) return -1;
+   if (account && *account && *c->draft_account && strcmp(account,c->draft_account)) return -1;
+   c->contacts_directory=g_strdup(directory);if (account && *account) memcpy(c->contacts_expected,account,33);
+   evas_object_show(c->contacts_box);
+   compose_contacts_ready(c);
+   if (!c->completion && !*c->draft_account) {
+      c->contacts_pending=elm_label_add(c->contacts_box);elm_object_text_set(c->contacts_pending,"Preparing contacts for the draft's original account…");elm_box_pack_end(c->contacts_box,c->contacts_pending);evas_object_show(c->contacts_pending);
+      if (c->drafts && !eflmail_drafts_busy(c->drafts)) {
+         c->draft_busy=1;c->draft_operation=EFLMAIL_DRAFT_RESOLVE;draft_controls(c);
+         if (eflmail_drafts_resolve(c->drafts)) { c->draft_busy=0;draft_controls(c);return -1; }
+      }
+   }
+   return 0;
 }
 static void format_size(char *out,size_t size,size_t capacity)
 {
@@ -303,6 +340,7 @@ Eflmail_Compose *eflmail_compose_open(Evas_Object *parent, const Eflmail_Account
    c->from = entry(box, "From (selected account identity)", 1);
    c->to = entry(box, "To (comma-separated addresses)", 1);
    c->cc=entry(box,"Cc",1);c->bcc=entry(box,"Bcc (hidden recipients)",1);
+   c->contacts_box=elm_box_add(box);evas_object_size_hint_align_set(c->contacts_box,EVAS_HINT_FILL,.5);elm_box_pack_end(box,c->contacts_box);
    c->subject = entry(box, "Subject", 1);
    c->body = entry(box, "Plain-text message", 0);
    Evas_Object *attach_label=elm_label_add(box);

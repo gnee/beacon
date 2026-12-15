@@ -39,6 +39,7 @@ static void cancel_prepared_send(Eflmail_Compose *c)
 }
 static void draft_controls(Eflmail_Compose *c)
 {
+   eflmail_contact_completion_enabled(c->completion,!c->loading && !c->draft_busy && !c->close_after_save && !c->attachment_close_pending && !c->attachment_load && c->result!=1 && c->result!=2 && c->result!=-2);
    if (c->attachments_box) elm_object_disabled_set(c->attachments_box,c->attachment_load!=NULL);
    elm_object_disabled_set(c->save_draft,!c->drafts || c->attachment_load || c->draft_busy || c->result==1 || c->result==2);
    elm_object_disabled_set(c->restore_draft,!c->drafts || c->attachment_load || c->draft_busy || c->dirty || c->result==1 || c->result==-2);
@@ -105,6 +106,8 @@ static void draft_completed(void *data,const Eflmail_Draft_Result *r)
       show_status(c,text ? text : "Draft operation failed; text retained");free(text);draft_controls(c);
       evas_object_smart_callback_call(c->win,"draft,save,error",NULL);return;
    }
+   compose_contacts_ready(c);
+   if (r->op==EFLMAIL_DRAFT_RESOLVE && c->close_after_save) { eflmail_compose_request_close(c);return; }
    if (r->op==EFLMAIL_DRAFT_SAVE) {
       c->dirty=!draft_matches(c,&r->draft);baseline_copy(c,&r->draft);
       show_status(c,c->dirty ? "Earlier text saved locally; newer edits still need saving." : "Draft saved locally; protected from cache clearing.");

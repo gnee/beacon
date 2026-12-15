@@ -9,6 +9,7 @@ synthetic_env.unset('EFLMAIL_PASSWORD')
 synthetic_env.unset('EFLMAIL_GOOGLE_CLIENT_ID')
 synthetic_env.unset('EFLMAIL_CALENDAR_FILE')
 synthetic_env.set('EFLMAIL_RESTORE_ACCOUNTS','0')
+synthetic_env.set('EFLMAIL_CONTACTS','0')
 add_test_setup('synthetic', env: synthetic_env, is_default: true)
 
 dep_elementary = dependency('elementary', version: '>=1.22')
@@ -26,7 +27,9 @@ dep_json = dependency('json-c', version: '>=0.15')
 dep_gio = dependency('gio-2.0')
 dep_xml = dependency('libxml-2.0', version: '>=2.10')
 
-compose_sources=files('src/attachment_work.c','src/ui_compose.c','src/draft.c','src/draft_work.c','src/reply.c','src/reply_work.c','src/accounts.c')
+contact_sources=files('src/contact_work.c','src/contact_book.c','src/contacts.c',
+  'src/recipient_completion.c','src/ui_contacts.c','src/ui_contact_completion.c')
+compose_sources=files('src/attachment_work.c','src/ui_compose.c','src/draft.c','src/draft_work.c','src/reply.c','src/reply_work.c','src/accounts.c') + contact_sources
 submission_sources=files('src/smtp.c','src/recipients.c','src/threading.c','src/encoding.c','src/attachment.c')
 
 executable('eflmail',
@@ -331,7 +334,7 @@ test_accounts_ui = executable('test_accounts_ui', 'src/tests/test_accounts_ui.c'
   dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_xml, dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
 test('accounts-ui', python, args: [files('src/tests/test_accounts_ui.py'), test_accounts_ui, xvfb.full_path(), headless_wm], timeout: 110, is_parallel: false)
 test_submission_ui = executable('test_submission_ui', 'src/tests/test_submission_ui.c',
-  'src/ui_compose.c', 'src/attachment_work.c', 'src/config.c', 'src/draft.c', 'src/draft_work.c', 'src/store.c', submission_sources,
+  'src/ui_compose.c', 'src/attachment_work.c', 'src/config.c', 'src/draft.c', 'src/draft_work.c', 'src/store.c', submission_sources, contact_sources,
   'src/google.c', 'src/oauth.c', 'src/secrets.c',
   dependencies: [dep_imap_tls, dep_sqlite, dep_threads, dep_xml, dep_gio, dep_json, dep_elementary, dep_curl, dep_secret])
 test('submission-ui', python, args: [files('src/tests/test_submission_ui.py'), test_submission_ui, xvfb.full_path(), headless_wm], timeout: 100, is_parallel: false)
@@ -397,13 +400,25 @@ test_contact_work = executable('test_contact_work',
   link_args: ['-Wl,--wrap=eflmail_contact_book_open', '-Wl,--wrap=eflmail_contact_book_page'])
 test('contact-work', test_contact_work, timeout: 20)
 
+test_completion=executable('test_recipient_completion', 'src/tests/test_recipient_completion.c',
+  'src/recipient_completion.c','src/recipients.c', dependencies: dep_gio)
+test('recipient-completion',test_completion)
+
+test_contacts_ui=executable('test_contacts_ui', 'src/tests/test_contacts_ui.c',
+  'src/config.c','src/connection.c','src/imap.c','src/message.c',submission_sources,compose_sources,
+  'src/calendar.c','src/ui_calendar.c','src/feed.c','src/google.c','src/oauth.c','src/secrets.c',
+  'src/store.c','src/history.c','src/search.c','src/offline.c',
+  dependencies: [dep_imap_tls,dep_elementary,dep_curl,dep_xml,dep_gio,dep_json,dep_secret,dep_sqlite,dep_threads,dependency('x11')],
+  link_args: ['-Wl,--wrap=eflmail_contact_book_open'])
+test('contacts-ui',python,args: [files('src/tests/test_contacts_ui.py'),test_contacts_ui,xvfb.full_path(),headless_wm],timeout: 65,is_parallel: false)
+
 attachment_work_test=executable('test_attachment_work',
   'src/tests/test_attachment_work.c','src/attachment_work.c','src/attachment.c',
   dependencies: [dep_elementary,dep_threads,dep_gio],link_args: ['-Wl,--wrap=read'])
 test('attachment-work',attachment_work_test,timeout: 10)
 
 attachment_load_ui=executable('test_attachment_load_ui',
-  'src/tests/test_attachment_load_ui.c','src/ui_compose.c','src/attachment_work.c',
+  'src/tests/test_attachment_load_ui.c','src/ui_compose.c','src/attachment_work.c',contact_sources,
   'src/config.c','src/draft.c','src/draft_work.c','src/store.c',submission_sources,
   'src/google.c','src/oauth.c','src/secrets.c',
   dependencies: [dep_imap_tls,dep_sqlite,dep_threads,dep_xml,dep_gio,dep_json,dep_elementary,dep_curl,dep_secret],

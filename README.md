@@ -116,9 +116,10 @@ configuration requires restarting the application.
   click. **Check Sent** opens the discovered Sent folder for the same account;
   Gmail stores that copy, so the app does not upload another. Local validation
   uses fixtures; real-provider delivery acceptance remains separate.
-- The recovered [contact foundation](docs/contacts.md) provides tested Unicode
-  matching and isolated SQLite storage. Contacts and autocomplete have no UI yet;
-  existing contact data is never imported automatically.
+- **Contacts** opens the local contact manager. Choose an account-specific or
+  shared book; the composer uses the original account's book. Type two characters
+  in To/Cc/Bcc, select a suggestion and choose **Use contact** or Enter.
+  Existing contact data is never imported automatically. See [contacts](docs/contacts.md).
 - Calendar opens the local ICS list/editor. New event, Save event and Delete
   event save atomically. Use `YYYYMMDD` for all-day events (end is exclusive),
   `YYYYMMDDTHHMMSSZ` for UTC or `YYYYMMDDTHHMMSS` for floating local time. Start
