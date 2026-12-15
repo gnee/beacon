@@ -15,7 +15,7 @@ static pthread_cond_t ready=PTHREAD_COND_INITIALIZER;
 static atomic_int entered;
 static pthread_t main_thread;
 static Eflmail_Compose *profile_editor;
-static char *saved_to,*saved_cc;
+static char *saved_to,*saved_cc,*clicked_email;
 static char long_name[500];
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"Contacts UI %s phase %d line %d: %s\n",mode,phase,__LINE__,#x);abort(); } } while (0)
 Eflmail_ContactBookStatus __real_eflmail_contact_book_open(const char *,const char *,Eflmail_Contact_Book **);
@@ -157,14 +157,21 @@ static Eina_Bool exercise(void *data)
       CHECK(w>0 && h>=2*ih && h<=168 && iw>0 && ih>0 && evas_object_visible_get(row));
       int window_width=0;evas_object_geometry_get(c->win,NULL,NULL,&window_width,NULL);CHECK(window_width<=1280 && w<=window_width);
       CHECK(is_text(c->to,"Al") && !c->smtp);
-      Elm_Object_Item *item=elm_list_first_item_get(c->completion->list);
-      for (size_t i=0;i<c->completion->count;i++,item=elm_list_item_next(item)) if (!strcmp(c->completion->rows[i].email,"first-contact@example.invalid")) { click_visible(elm_list_item_object_get(item),c->completion->list);break; }
+      /* Click the bottom visible row: it is the one a horizontal-scrollbar
+       * overlay used to cover, and completion order is not guaranteed. */
+      Elm_Object_Item *item=elm_list_first_item_get(c->completion->list),*bottom=item;
+      int bottom_y=0;
+      for (size_t i=0;i<c->completion->count;i++,item=elm_list_item_next(item)) {
+         Evas_Object *row=elm_list_item_object_get(item);int y=0;evas_object_geometry_get(row,NULL,&y,NULL,NULL);
+         if (y>=bottom_y) { bottom_y=y;bottom=item;free(clicked_email);clicked_email=strdup(c->completion->rows[i].email); }
+      }
+      CHECK(clicked_email);click_visible(elm_list_item_object_get(bottom),c->completion->list);
       phase=141;
    } else if (phase==141 && c->completion->selected>=0) {
       CHECK(is_text(c->to,"Al") && !elm_object_disabled_get(c->completion->use));click(c->completion->use);
       phase=142;
    } else if (phase==142 && !is_text(c->to,"Al")) {
-      saved_to=elm_entry_markup_to_utf8(elm_entry_entry_get(c->to));CHECK(strstr(saved_to,"first-contact@example.invalid"));CHECK(is_text(c->cc,"") && is_text(c->bcc,""));
+      saved_to=elm_entry_markup_to_utf8(elm_entry_entry_get(c->to));CHECK(strstr(saved_to,clicked_email));CHECK(is_text(c->cc,"") && is_text(c->bcc,""));
       focus_query(c->cc,"other@example.invalid, Al, end@example.invalid");elm_entry_cursor_pos_set(c->cc,(int)strlen("other@example.invalid, Al"));evas_object_smart_callback_call(c->cc,"cursor,changed",NULL);phase=15;
    } else if (phase==15 && c->completion->count==2) {
       select_completion_email("second-contact@example.invalid",1);saved_cc=elm_entry_markup_to_utf8(elm_entry_entry_get(c->cc));
@@ -206,5 +213,5 @@ int main(int argc,char **argv)
    CHECK(!bind(listener,(struct sockaddr *)&bound,sizeof bound) && !listen(listener,1));
    setenv("EFLMAIL_CONTACTS","1",1);setenv("EFLMAIL_RESTORE_ACCOUNTS","0",1);app.history_directory=directory;
    elm_init(1,argv);ecore_timer_add(.01,exercise,NULL);char *args[]={argv[0],"--demo",NULL};int rc=eflmail_ui_run(2,args);
-   CHECK(finished && !app.contacts && !app.compose && !eflmail_contact_work_active());elm_shutdown();close(listener);free(saved_to);free(saved_cc);return rc;
+   CHECK(finished && !app.contacts && !app.compose && !eflmail_contact_work_active());elm_shutdown();close(listener);free(saved_to);free(saved_cc);free(clicked_email);return rc;
 }

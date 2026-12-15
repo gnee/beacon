@@ -35,7 +35,9 @@ provided; a caller that provides only a plain body gets its markup derived.
 Loading accepts versions 1-3 by deriving the markup from the plain body (every
 line ending maps to `<br>`), and requires version 4 markup to be already
 canonical and to derive back to the stored plain body modulo line endings (CRLF
-and lone CR both normalize to LF). The derived markup is bounded independently
+and lone CR both normalize to LF). Markup written before the `<em>`/`<link>`
+rename (`<i>`/`<u>`) is accepted on load when it derives to the same plain body
+and is canonicalized on the next save. The derived markup is bounded independently
 from the plain fields so that escaping expansion (at most five bytes per byte
 for `&amp;`) never makes a previously valid draft unloadable or unsavable;
 content whose markup expansion exceeds this bound is rejected explicitly. Signature-bearing drafts use version 5: an additional strict versioned signature

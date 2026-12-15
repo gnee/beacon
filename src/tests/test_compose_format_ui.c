@@ -20,12 +20,12 @@ static Eina_Bool exercise(void *data)
    elm_entry_select_all(c->body);
    CHECK(!eflmail_compose_format(c,"b") && !strcmp(elm_entry_entry_get(c->body),"Hello world"));
    elm_entry_select_all(c->body);
-   CHECK(!eflmail_compose_format(c,"i") && !strcmp(elm_entry_entry_get(c->body),"<i>Hello world</i>"));
+   CHECK(!eflmail_compose_format(c,"i") && !strcmp(elm_entry_entry_get(c->body),"<em>Hello world</em>"));
    elm_entry_select_all(c->body);
-   CHECK(!eflmail_compose_format(c,"u") && !strcmp(elm_entry_entry_get(c->body),"<u><i>Hello world</i></u>"));
+   CHECK(!eflmail_compose_format(c,"u") && !strcmp(elm_entry_entry_get(c->body),"<link><em>Hello world</em></link>"));
    elm_entry_select_all(c->body);
    CHECK(!eflmail_compose_link(c,"https://example.invalid/?a=1&b=2") &&
-      !strcmp(elm_entry_entry_get(c->body),"<a href=\"https://example.invalid/?a=1&amp;b=2\"><u><i>Hello world</i></u></a>"));
+      !strcmp(elm_entry_entry_get(c->body),"<a href=\"https://example.invalid/?a=1&amp;b=2\"><link><em>Hello world</em></link></a>"));
    char *text=elm_entry_markup_to_utf8(elm_entry_entry_get(c->body));
    CHECK(text && !strcmp(text,"Hello world"));free(text);
    int failed=9;
@@ -34,7 +34,7 @@ static Eina_Bool exercise(void *data)
       strstr(html,"href=\"https://example.invalid/?a=1&amp;b=2\""));
    free(html);
    elm_entry_select_all(c->body);
-   CHECK(!eflmail_compose_link(c,NULL) && !strcmp(elm_entry_entry_get(c->body),"<u><i>Hello world</i></u>"));
+   CHECK(!eflmail_compose_link(c,NULL) && !strcmp(elm_entry_entry_get(c->body),"<link><em>Hello world</em></link>"));
    CHECK(eflmail_compose_link(c,"javascript:alert(1)")<0 && strstr(elm_object_text_get(c->status),"http"));
    CHECK(eflmail_compose_link(c,"https://")<0);
    elm_entry_select_none(c->body);
@@ -42,7 +42,7 @@ static Eina_Bool exercise(void *data)
    CHECK(eflmail_compose_link(c,NULL)<0 && strstr(elm_object_text_get(c->status),"Select exactly one link"));
    /* Without a selection a link inserts the address as its own text. */
    CHECK(!eflmail_compose_link(c,"mailto:user@example.invalid") &&
-      !strcmp(elm_entry_entry_get(c->body),"<u><i>Hello world</i></u><a href=\"mailto:user@example.invalid\">mailto:user@example.invalid</a>"));
+      !strcmp(elm_entry_entry_get(c->body),"<link><em>Hello world</em></link><a href=\"mailto:user@example.invalid\">mailto:user@example.invalid</a>"));
    /* The native dialog applies a trimmed address or leaves the editor unchanged. */
    elm_entry_select_all(c->body);
    evas_object_smart_callback_call(c->link_button,"clicked",NULL);CHECK(c->link_dialog);

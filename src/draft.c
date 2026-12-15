@@ -153,9 +153,13 @@ int eflmail_draft_load(Eflmail_Store *store,const char *account,const char *id,E
          size_t n=valid ? (size_t)json_object_get_string_len(value) : 0;
          valid=valid && n<=EFLMAIL_RICH_TEXT_MAX && strlen(text)==n;
          if (valid) {
+            /* Drafts written before the <em>/<link> canonical renames carry the
+             * older <i>/<u> tags; any markup that derives back to the plain body
+             * is accepted as stored and canonicalized on the next save. */
             char *normal=eflmail_rich_normalize(text),*plain=normal ? eflmail_rich_to_plain(normal) : NULL;
-            valid=normal && plain && strlen(normal)==n && !strcmp(normal,text) && plain_matches(d.body,plain);
-            free(plain); if (!valid) free(normal); else d.body_markup=normal;
+            valid=normal && plain && plain_matches(d.body,plain);
+            free(plain);free(normal);
+            if (valid && !(d.body_markup=strdup(text))) { result=EFLMAIL_STORE_ERROR;valid=0; }
          }
       } else {
          d.body_markup=eflmail_rich_from_plain(d.body);

@@ -142,7 +142,9 @@ unverified. This increment does not complete daily-use or provider acceptance.
 ## Suggestion viewport
 
 The suggestion list reserves vertical space from its rows, with a 168px maximum
-viewport. Its width follows the composer; long names and addresses scroll within
-that viewport. The native regression types through Evas keyboard events, checks
-visible list/row geometry after layout, then clicks a visible row and Use contact.
-It includes a long display name, field/account/book isolation and restart checks.
+viewport. Its width follows the composer. Long labels are clipped rather than
+widening it, and horizontal scrollbars are disabled so their overlay cannot
+swallow a click on the last visible row. The native regression types through
+Evas keyboard events, checks visible list/row geometry after layout, then clicks
+the bottom visible row and Use contact. It includes a long display name,
+field/account/book isolation and restart checks.

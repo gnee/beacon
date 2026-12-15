@@ -194,7 +194,7 @@ int main(void)
    /* Version 4 stores the canonical rich markup next to the exact plain body. */
    Eflmail_Draft rich={.from="Rich <rich@example.invalid>",.to="to@example.invalid",.cc="",.bcc="",
       .subject="Rich café & <markup>",.body="Bold café & more\nSecond line",
-      .body_markup="<b>Bold</b> café &amp; more<br>Second <i>line</i>"};
+      .body_markup="<b>Bold</b> café &amp; more<br>Second <em>line</em>"};
    assert(!eflmail_draft_id_new(rich.id));
    assert(!eflmail_draft_save(s,a,&rich,NULL));
    void *rich_raw=NULL; size_t rich_length=0;
@@ -207,6 +207,18 @@ int main(void)
    eflmail_draft_clear(&rich_read);
    Eflmail_Draft mismatch=rich; mismatch.body="Different plain";
    assert(eflmail_draft_save(s,a,&mismatch,NULL)==EFLMAIL_STORE_INVALID);
+   /* Drafts written before the <em>/<link> canonical renames stay readable and
+    * are canonicalized on the next save. */
+   const char legacy_markup[]="{\"version\":4,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"Legacy markup\",\"body\":\"Bold old\",\"body_markup\":\"<b>Bold</b> <i>old</i>\",\"in_reply_to\":\"\",\"references\":\"\",\"attachments\":[]}";
+   assert(!eflmail_store_local_put(s,a,second,EFLMAIL_LOCAL_DRAFT,legacy_markup,sizeof legacy_markup-1,NULL));
+   assert(!eflmail_draft_load(s,a,second,&read));
+   assert(!strcmp(read.body,"Bold old") && !strcmp(read.body_markup,"<b>Bold</b> <i>old</i>"));
+   markup_roundtrip(&read);
+   assert(!eflmail_draft_save(s,a,&read,NULL));
+   eflmail_draft_clear(&read);
+   assert(!eflmail_draft_load(s,a,second,&read));
+   assert(!strcmp(read.body_markup,"<b>Bold</b> <em>old</em>"));
+   markup_roundtrip(&read);eflmail_draft_clear(&read);
    /* Legacy compatibility: lone CR, CRLF and LF all map to <br> markup, the
     * plain body is preserved exactly, and large plain bodies keep their
     * v1-v3 budget with the derived markup bounded separately. */
