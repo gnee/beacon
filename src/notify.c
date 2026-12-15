@@ -18,6 +18,7 @@ typedef struct {
    Eflmail_Notify *notify;
    unsigned id;
    int claimed;
+   Eldbus_Pending *sent;      /* live request; cancelled when freed */
    char *account_id, *mailbox, *uid;
 } Pending;
 
@@ -35,6 +36,7 @@ struct _Eflmail_Notify {
    Eldbus_Signal_Handler *action_handler, *closed_handler;
    GHashTable *pending;       /* notification id -> Pending, owned by table */
    GList *inflight;           /* Pending waiting for a Notify reply */
+   int dirty;                 /* recorded events not yet saved to disk */
 };
 
 static int fail(char **error,const char *message)
@@ -211,9 +213,15 @@ static void action_signal(void *data,const Eldbus_Message *message)
    if (!eldbus_message_arguments_get(message,"us",&id,&action) || !action) return;
    Pending *pending=g_hash_table_lookup(notify->pending,GUINT_TO_POINTER(id));
    if (!pending || strcmp(action,"default")) return;
-   if (notify->open) notify->open(notify->open_data,pending->account_id,
-      pending->mailbox,pending->uid);
-   g_hash_table_remove(notify->pending,GUINT_TO_POINTER(id));
+   /* Steal and free the entry before the external callback: open() may
+    * destroy the whole notifier, so nothing owned by it may be touched
+    * afterwards. */
+   char *account_id=pending->account_id,*mailbox=pending->mailbox,*uid=pending->uid;
+   pending->account_id=pending->mailbox=pending->uid=NULL;
+   g_hash_table_steal(notify->pending,GUINT_TO_POINTER(id));
+   pending_free(pending);
+   if (notify->open) notify->open(notify->open_data,account_id,mailbox,uid);
+   g_free(account_id); g_free(mailbox); g_free(uid);
 }
 
 static void closed_signal(void *data,const Eldbus_Message *message)
@@ -232,6 +240,7 @@ static void reply_callback(void *data,const Eldbus_Message *message,Eldbus_Pendi
    if (!entry) return;
    entry->notify->inflight=g_list_remove(entry->notify->inflight,entry);
    entry->claimed=1;
+   entry->sent=NULL; /* the reply was dispatched; the handle must not be cancelled */
    const char *name=NULL,*text=NULL;
    unsigned id=0;
    if (eldbus_message_error_get(message,&name,&text) ||
@@ -280,7 +289,15 @@ static int default_deliver(void *data,const Eflmail_Notify_Message *message,unsi
    char *subject=display_text(message->subject,"(no subject)",1024);
    char *account=display_text(message->account_label ? message->account_label :
       message->account_id,message->account_id,256);
-   char *body=g_strdup_printf("%s\n%s",subject ? subject : "",account ? account : "");
+   /* Notification daemons commonly render pango/HTML markup: escape every
+    * untrusted fragment so a subject cannot inject formatting or links. */
+   char *summary_markup=g_markup_escape_text(summary ? summary : "",-1);
+   char *subject_markup=g_markup_escape_text(subject ? subject : "",-1);
+   char *account_markup=g_markup_escape_text(account ? account : "",-1);
+   g_free(summary); g_free(subject); g_free(account);
+   char *body=g_strdup_printf("%s\n%s",subject_markup ? subject_markup : "",
+      account_markup ? account_markup : "");
+   summary=summary_markup; subject=subject_markup; account=account_markup;
    Eldbus_Message *msg=eldbus_message_method_call_new("org.freedesktop.Notifications",
       "/org/freedesktop/Notifications","org.freedesktop.Notifications","Notify");
    if (!msg) { g_free(summary); g_free(subject); g_free(account); g_free(body); return -1; }
@@ -338,7 +355,13 @@ static int default_deliver(void *data,const Eflmail_Notify_Message *message,unsi
    Eldbus_Pending *sent=eldbus_connection_send(notify->connection,msg,reply_callback,entry,-1);
    eldbus_message_unref(msg);
    if (!sent) { pending_free(entry); return -1; }
-   if (!entry->claimed) notify->inflight=g_list_prepend(notify->inflight,entry);
+   if (!entry->claimed) {
+      /* Keep the handle: eflmail_notify_free() must cancel a request whose
+       * reply has not arrived, because the shared session connection can
+       * outlive this object. */
+      entry->sent=sent;
+      notify->inflight=g_list_prepend(notify->inflight,entry);
+   }
    return 0;
 }
 
@@ -380,8 +403,15 @@ int eflmail_notify_arrival(Eflmail_Notify *notify,
    if (!key) return fail(error,"Notification identity could not be prepared.");
    if (g_hash_table_contains(notify->seen,key)) { g_free(key); return 0; }
    remember(notify,key);
+   if (initial_sync) {
+      /* A header backfill arrives in bulk on the main loop: record the batch
+       * in memory and let eflmail_notify_settle() persist it once, instead of
+       * rewriting and fsyncing the state file for every message. */
+      notify->dirty=1;
+      return 0;
+   }
    if (save_state(notify,error)) return -1;
-   if (initial_sync) return 0;
+   notify->dirty=0;
    if (deliver(notify,message)) {
       return fail(error,"Notification delivery failed. The message stays recorded.");
    }
@@ -396,6 +426,19 @@ void eflmail_notify_set_deliver(Eflmail_Notify *notify,
    notify->deliver_data=deliver ? data : NULL;
 }
 
+/* Persist the history recorded during an initial-sync backfill. Call once
+ * when the backfill ends: one atomic write and one fsync instead of one per
+ * message. Returns 0 when nothing was pending or the save succeeded. */
+int eflmail_notify_settle(Eflmail_Notify *notify,char **error)
+{
+   if (error) *error=NULL;
+   if (!notify) return fail(error,"No notification state to persist.");
+   if (!notify->dirty) return 0;
+   if (save_state(notify,error)) return -1;
+   notify->dirty=0;
+   return 0;
+}
+
 void eflmail_notify_free(Eflmail_Notify *notify)
 {
    if (!notify) return;
@@ -404,6 +447,18 @@ void eflmail_notify_free(Eflmail_Notify *notify)
    if (notify->proxy) eldbus_proxy_unref(notify->proxy);
    if (notify->object) eldbus_object_unref(notify->object);
    if (notify->connection) eldbus_connection_unref(notify->connection);
+   /* The shared session connection can outlive this object: cancel requests
+    * whose replies have not arrived so reply_callback never runs on freed
+    * data. Claimed entries were dispatched and hold no live handle. */
+   for (GList *node=notify->inflight;node;node=node->next) {
+      Pending *entry=node->data;
+      if (entry->sent) eldbus_pending_cancel(entry->sent);
+   }
+   if (notify->dirty) { /* best effort: keep the dedupe history across restarts */
+      char *ignored=NULL;
+      save_state(notify,&ignored);
+      g_free(ignored);
+   }
    if (notify->pending) g_hash_table_destroy(notify->pending);
    for (GList *node=notify->inflight;node;node=node->next) pending_free(node->data);
    g_list_free(notify->inflight);

@@ -7,9 +7,12 @@
  * The caller supplies stable message identity. A message is notified once per
  * account/mailbox/UIDVALIDITY/UID (or message id when UID is unavailable).
  * Initial synchronization and reconnection messages must be passed with
- * initial_sync != 0: they are remembered but never displayed. A short bounded
- * history is persisted atomically in the state directory, so a restart or
- * reconnect cannot notify the same message again.
+ * initial_sync != 0: they are remembered but never displayed, and they stay
+ * in memory so a header backfill does not rewrite the state file per message;
+ * call eflmail_notify_settle() once when the backfill ends to persist the
+ * batch (free() also performs a best-effort save). A short bounded history is
+ * persisted atomically in the state directory, so a restart or reconnect
+ * cannot notify the same message again.
  *
  * Delivery is the freedesktop.org notification service. The default display is
  * silent, identifies the account, sender and subject, and opens the message via
@@ -65,5 +68,9 @@ int eflmail_notify_arrival(Eflmail_Notify *notify,
  * NULL to restore the default transport. */
 void eflmail_notify_set_deliver(Eflmail_Notify *notify,
    Eflmail_Notify_Deliver deliver, void *data);
+
+/* Persist the history recorded by initial-sync arrivals, once per backfill.
+ * Returns 0 when nothing was pending or the save succeeded, -1 otherwise. */
+int eflmail_notify_settle(Eflmail_Notify *notify, char **error);
 
 #endif

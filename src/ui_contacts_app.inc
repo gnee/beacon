@@ -20,8 +20,9 @@ static void contacts_changed(void *data,const char *book)
 }
 static void contacts_save_failed(void *data,Evas_Object *obj,void *event)
 {
-   (void)obj;(void)event;Eflmail_App *a=data;a->close_after_contacts=0;
-   conn_on_status(a,"Contact save failed; the window remains open with your edits.");
+   (void)obj;Eflmail_App *a=data;a->close_after_contacts=0;a->quitting=0;
+   conn_on_status(a,event && *(const char *)event ? (const char *)event :
+      "Contact operation failed; the window remains open with your edits.");
 }
 static void open_contacts(Eflmail_App *a,const char *directory,const char *account,const char *label,int shared)
 {

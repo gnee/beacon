@@ -28,20 +28,24 @@ def reexec_in_session():
 
 def check(record, output):
     failures = []
-    if record.get("count") != 1:
-        failures.append(f"notification count is {record.get('count')!r}, want 1")
+    if record.get("count") != 2:
+        failures.append(f"notification count is {record.get('count')!r}, want 2")
     notifications = record.get("notifications") or []
-    if not notifications:
-        failures.append("no notification was delivered")
+    if len(notifications) < 2:
+        failures.append(f"only {len(notifications)} notifications were delivered")
         return failures
     item = notifications[0]
     if item.get("app_name") != "eflmail":
         failures.append(f"app_name is {item.get('app_name')!r}")
-    if item.get("summary") != "Alice <alice@example.invalid>":
-        failures.append(f"summary is {item.get('summary')!r}")
+    if item.get("summary") != "Alice &lt;alice@example.invalid&gt;":
+        failures.append(f"summary is not markup-escaped: {item.get('summary')!r}")
     body = item.get("body") or ""
-    if "Hello from C3" not in body or "Work" not in body:
-        failures.append(f"body does not identify subject and account: {body!r}")
+    for fragment in ("&lt;b&gt;Hello&lt;/b&gt; from C3", "&amp;", "&lt;a href="):
+        if fragment not in body:
+            failures.append(f"body is not markup-escaped: {body!r}")
+            break
+    if "Work" not in body:
+        failures.append(f"body does not identify the account: {body!r}")
     actions = item.get("actions") or []
     if "default" not in actions:
         failures.append(f"default action is missing: {actions!r}")
@@ -52,8 +56,13 @@ def check(record, output):
         failures.append(f"desktop-entry is {hints.get('desktop-entry')!r}")
     if item.get("timeout") != -1:
         failures.append(f"timeout is {item.get('timeout')!r}")
+    late = notifications[1]
+    if late.get("summary") != "Alice" or "Late" not in (late.get("body") or ""):
+        failures.append(f"late notification is wrong: {late!r}")
     if "OPENED=1" not in output or "UID=7" not in output:
         failures.append("the C test did not report the activation callback")
+    if "LATE=1" not in output:
+        failures.append("the C test did not report the late delivery")
     return failures
 
 
