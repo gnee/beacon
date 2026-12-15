@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include "../notify.h"
 #include <assert.h>
+#include <errno.h>
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <stdio.h>
@@ -105,6 +106,47 @@ static void basic(void)
    clear_directory(dir);
 }
 
+static void batching(void)
+{
+   char *dir=directory(); char *error=NULL; Delivery delivery={0};
+   Eflmail_Notify *notify=eflmail_notify_new(dir,NULL,NULL,&error);
+   assert(notify && !error);
+   eflmail_notify_set_deliver(notify,deliver,&delivery);
+   Eflmail_Notify_Message m=message("21",NULL);
+   /* Backfill events stay in memory: no delivery and no state file yet. */
+   assert(eflmail_notify_arrival(notify,&m,1,&error)==0 && !error);
+   m.uid="22";
+   assert(eflmail_notify_arrival(notify,&m,1,&error)==0 && !error);
+   assert(delivery.count==0);
+   char *path=g_build_filename(dir,"notifications.seen",NULL);
+   struct stat st;
+   assert(stat(path,&st)==-1 && errno==ENOENT);
+   /* settle persists the batch once and is a no-op while clean. */
+   assert(eflmail_notify_settle(notify,&error)==0 && !error);
+   assert(!stat(path,&st) && (st.st_mode&0777)==0600);
+   assert(eflmail_notify_settle(notify,&error)==0 && !error);
+   eflmail_notify_free(notify);
+   Delivery restarted={0};
+   notify=eflmail_notify_new(dir,NULL,NULL,&error); assert(notify && !error);
+   eflmail_notify_set_deliver(notify,deliver,&restarted);
+   m.uid="21";
+   assert(eflmail_notify_arrival(notify,&m,0,&error)==0 && restarted.count==0);
+   eflmail_notify_free(notify);
+
+   /* free() performs a best-effort save of an unsettled batch. */
+   notify=eflmail_notify_new(dir,NULL,NULL,&error); assert(notify && !error);
+   m.uid="23";
+   assert(eflmail_notify_arrival(notify,&m,1,&error)==0);
+   eflmail_notify_free(notify);
+   Delivery restarted2={0};
+   notify=eflmail_notify_new(dir,NULL,NULL,&error); assert(notify && !error);
+   eflmail_notify_set_deliver(notify,deliver,&restarted2);
+   assert(eflmail_notify_arrival(notify,&m,0,&error)==0 && restarted2.count==0);
+   assert(-1==eflmail_notify_settle(NULL,&error) && error); g_free(error); error=NULL;
+   eflmail_notify_free(notify);
+   g_free(path); clear_directory(dir);
+}
+
 static void persistence(void)
 {
    char *dir=directory(); char *error=NULL; Delivery delivery={0};
@@ -187,6 +229,7 @@ static void failures(void)
 int main(void)
 {
    basic();
+   batching();
    persistence();
    failures();
    return 0;

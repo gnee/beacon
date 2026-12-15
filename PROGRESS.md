@@ -4615,3 +4615,35 @@ lifecycle checks were confirmed to fail without the two fixes above. Files:
 `src/ui.c`, `src/ui.h`, `src/ui_contacts_app.inc`, `meson.build`,
 `docs/lifecycle.md` and tests. No push; real Enlightenment tray/relaunch
 acceptance remains open.
+
+### C3 hardening from cross-review and contacts fixes (2026-12-15)
+
+Review of `src/notify.c` before wiring it into the connection/UI hooks found
+four real defects, all fixed. (1) `Notify` requests kept no `Eldbus_Pending`
+handle and `eflmail_notify_free()` freed in-flight entries without cancelling
+them; the shared session connection can outlive the notifier, so a late reply
+dispatched `reply_callback` into freed memory. Handles are now stored and
+cancelled on free. (2) `action_signal` called the open callback first and then
+removed the pending entry; an open callback that destroys the notifier used
+freed state. The entry is now detached and freed before the callback runs.
+(3) Sender, subject and account label reached the D-Bus notification unescaped
+while daemons commonly render pango/HTML markup; every untrusted fragment is
+now escaped with `g_markup_escape_text`, and the D-Bus test asserts a subject
+containing `<b>`/`<a>` arrives escaped. (4) Every arrival rewrote and fsynced
+the history file, including a whole header backfill on the main loop;
+initial-sync events now stay in memory and `eflmail_notify_settle()` persists
+the batch once per backfill (free() saves best-effort).
+
+Two contacts one-line fixes were applied after the agreed review: the contacts
+window list now sets the same horizontal OFF/vertical AUTO scroller policy as
+the composer suggestion list, closing the click-swallowing class of defect
+already proven in phase 141; and `contacts,save,error` now carries the real
+failure text (load/save/delete) so the main window no longer claims a failed
+save after a failed delete or load.
+
+Validation: `notify`, `notify-bounded` (batch contract, settle idempotence,
+best-effort save, restart dedupe), `notify-dbus` (markup escaping, late reply
+after free under ASan) and the five contacts suites are green; full suite
+97/97. ASan/UBSan green for the notify suites (leak detection off where EFL
+itself allocates). Files: `src/notify.[ch]`, `src/tests/test_notify*.c/py`,
+`src/ui_contacts.c`, `src/ui_contacts_app.inc`, docs. No push.
