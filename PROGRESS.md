@@ -4476,3 +4476,49 @@ feature hash, fast-forward the original tree (identical validated source), compi
 and rerun its whole suite, then tell the user to relaunch manually. It explicitly
 retains ownership of root/build; Codex does not edit that tree/build or terminate
 the user's GUI. Next: commit this coherent fix and send hash for that delivery.
+
+### Desktop defects — formatting tags and signature data URIs (2026-12-15)
+
+User-reported desktop defects after accepting the To suggestion fix:
+Underline did not render and links were not clickable in Thunderbird. The
+former was caused by emitting `<i>`/`<u>`; Elementary's default theme styles
+`<em>` and `<link>` instead. Canonical markup now uses `<b>`, `<em>`, `<link>`,
+the parser still accepts the legacy spellings (and `<strong>`/`<underline>`),
+generated HTML still emits standard `<em>`/`<u>`, and draft load accepts
+pre-rename v4/v5 markup that derives to the stored plain body, canonicalizing
+it on the next save. Links are valid HTML (also confirmed clickable on the
+user's Android client); Thunderbird display prefs remain a possible client-side
+factor, not a change in this tree.
+
+The signature import failure "Signature image reference is too long" came from
+professional templates embedding base64 data URIs. `signature_import.c` now
+accepts `data:image/...;base64,...` references, strictly decodes them and
+applies the existing 2 MiB per-asset, four-image/4 MiB bounds and SHA-256/CID
+deduplication; `file:` URIs, traversal and symlinks remain refused.
+
+Validation: `meson compile -C build` exit 0; targeted `signature`, `drafts`,
+`rich-text`, `compose-format-ui` pass; complete `meson test -C build` **89/89**,
+0 failures. Branch `feature/opencode-markup-tags` based on 37aa883; no push and
+no real template/account used. Physical desktop verification of the new tags
+and the user's actual template remains an acceptance step.
+
+
+### Contacts-ui phase 141 gate — deterministic bottom-row click (2026-12-15)
+
+The intermittent contacts-ui phase-141 timeout was reproduced deterministically.
+Completion order can put the target contact in either visible row. Suggestion
+rows with a long name are 3211px wide, wider than the 760px viewport, so the
+scroller showed an AUTO horizontal scrollbar over the last visible row. A click
+at that row's visible centre hit the scrollbar, the Elm list never emitted
+`selected`, and the test waited until its tick bound. Clicks on the top row were
+unaffected, which made the failure look random.
+
+Fix: the suggestion list keeps horizontal scrollbars off
+(`ELM_SCROLLER_POLICY_OFF`) while vertical policy remains automatic. Long labels
+are clipped instead of widening the composer and no bar covers a row. The
+regression now selects the bottom visible row, records its actual email and
+asserts that Use contact inserts that address, so completion-order changes cannot
+hide the case. With the policy line temporarily removed, contacts-ui failed 3/3
+runs at phase 141; with the fix it passed 6/6 targeted runs. No retry, exclusion
+or programmatic item selection was added. Full-suite and sanitizer results for
+the resulting commits are recorded with those commits.

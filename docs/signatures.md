@@ -11,8 +11,11 @@ withholds the signature. SMTP independently refuses a signature for another From
 
 Open **Signature settings…** in the composer, then **Import HTML signature…**.
 The selected regular HTML file can reference relative local PNG/JPEG/GIF files
-inside its directory. Parent traversal, symlinks, absolute paths and file/data
-URIs are refused. For an HTML file that references HTTPS images, explicitly
+inside its directory, or inline base64 data URIs (`data:image/...;base64,...`).
+Data URIs are decoded with the same strict validation and 2 MiB per-image bound
+(4 images/4 MiB total) as other assets, and identical sources are stored once.
+Parent traversal, symlinks, absolute paths and `file:` URIs are refused. For an
+HTML file that references HTTPS images, explicitly
 select **Download HTTPS images once during this import** before choosing the
 file. That option is off by default. Import and storage run on a worker; no
 signature resources are fetched when composing, restoring a draft or sending.
@@ -90,7 +93,8 @@ OAuth reconstruction also retains an ordinary formatted body's HTML alternative.
 ## Validation
 
 The `signature` suite uses temporary files to cover layout/dimensions,
-mailbox normalization, active-content removal, local/remote resource refusal,
+mailbox normalization, active-content removal, inline base64 data URI import
+and deduplication, local/remote resource refusal,
 profile restart/account/identity isolation, unsupported-format byte preservation,
 private permissions and cancelled saves. `signature-https` uses a local TLS
 server and a test-only trust wrapper: explicit acquisition succeeds, a wrong CA,

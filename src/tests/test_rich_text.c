@@ -34,11 +34,11 @@ static void contains(const char *haystack, const char *needle)
 
 int main(void)
 {
-   same("<b>bold</b> <i>it</i> <u>u</u>",
-        "<b>bold</b> <i>it</i> <u>u</u>");
+   same("<b>bold</b> <em>it</em> <link>l</link>",
+        "<b>bold</b> <em>it</em> <link>l</link>");
    same("<strong>s</strong><em>e</em><link>l</link>",
-        "<b>s</b><i>e</i><u>l</u>");
-   same("<b><i>x</b>y</i>", "<b><i>x</i></b>y");
+        "<b>s</b><em>e</em><link>l</link>");
+   same("<b><i>x</b>y</i>", "<b><em>x</em></b>y");
    same("<b>a<b>b</b>c</b>", "<b>abc</b>");
    same("<b>x", "<b>x</b>");
    same("a & b < c > d", "a &amp; b &lt; c &gt; d");

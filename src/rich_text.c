@@ -444,8 +444,8 @@ static int parse_tag(const char *s, size_t n, size_t *used, Tag *t)
    else if (!strcmp(name, "ps")) { t->recognized = t->empty = 1; t->tag = 'p'; }
    else if (!strcmp(name, "tab")) { t->recognized = t->empty = 1; t->tag = 't'; }
    else if (!strcmp(name, "b") || !strcmp(name, "strong")) { t->recognized = 1; t->tag = 'b'; }
-   else if (!strcmp(name, "i") || !strcmp(name, "em")) { t->recognized = 1; t->tag = 'i'; }
-   else if (!strcmp(name, "u") || !strcmp(name, "link") || !strcmp(name, "underline")) { t->recognized = 1; t->tag = 'u'; }
+   else if (!strcmp(name, "i") || !strcmp(name, "em")) { t->recognized = 1; t->tag = 'e'; }
+   else if (!strcmp(name, "u") || !strcmp(name, "link") || !strcmp(name, "underline")) { t->recognized = 1; t->tag = 'l'; }
    else if (!strcmp(name, "a")) {
       t->recognized = 1; t->tag = 'a';
       if (!t->closing && !href_value(rest, rest_len, t->href)) t->recognized = 0;
@@ -458,8 +458,8 @@ static int emit_open(Buf *b, const Tag *t)
 {
    switch (t->tag) {
       case 'b': return buf_puts(b, "<b>");
-      case 'i': return buf_puts(b, "<i>");
-      case 'u': return buf_puts(b, "<u>");
+      case 'e': return buf_puts(b, "<em>");
+      case 'l': return buf_puts(b, "<link>");
       case 'a': {
          if (buf_puts(b, "<a href=\"")) return -1;
          for (const char *p = t->href; *p; p++) {
@@ -481,8 +481,8 @@ static int emit_close(Buf *b, char tag)
 {
    switch (tag) {
       case 'b': return buf_puts(b, "</b>");
-      case 'i': return buf_puts(b, "</i>");
-      case 'u': return buf_puts(b, "</u>");
+      case 'e': return buf_puts(b, "</em>");
+      case 'l': return buf_puts(b, "</link>");
       case 'a': return buf_puts(b, "</a>");
    }
    return 0;
@@ -576,7 +576,7 @@ int eflmail_rich_has_formatting(const char *markup)
 {
    char *normal = eflmail_rich_normalize(markup);
    if (!normal) return 0;
-   int found = strstr(normal,"<b>") || strstr(normal,"<i>") || strstr(normal,"<u>") || strstr(normal,"<a ");
+   int found = strstr(normal,"<b>") || strstr(normal,"<em>") || strstr(normal,"<link>") || strstr(normal,"<a ");
    free(normal);
    return !!found;
 }
@@ -592,14 +592,14 @@ static int html_tag(Buf *out, const Tag *t)
    }
    if (t->closing) {
       if (t->tag == 'b') return buf_puts(out, "</strong>");
-      if (t->tag == 'i') return buf_puts(out, "</em>");
-      if (t->tag == 'u') return buf_puts(out, "</u>");
+      if (t->tag == 'e') return buf_puts(out, "</em>");
+      if (t->tag == 'l') return buf_puts(out, "</u>");
       if (t->tag == 'a') return buf_puts(out, "</a>");
       return 0;
    }
    if (t->tag == 'b') return buf_puts(out, "<strong>");
-   if (t->tag == 'i') return buf_puts(out, "<em>");
-   if (t->tag == 'u') return buf_puts(out, "<u>");
+   if (t->tag == 'e') return buf_puts(out, "<em>");
+   if (t->tag == 'l') return buf_puts(out, "<u>");
    if (t->tag == 'a') {
       if (buf_puts(out, "<a href=\"")) return -1;
       for (const char *p = t->href; *p; p++) {

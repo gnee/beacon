@@ -385,11 +385,16 @@ static char *attribute_escape(const char *text)
 }
 int eflmail_compose_format(Eflmail_Compose *c,const char *tag)
 {
-   if (!c || !tag || (strcmp(tag,"b") && strcmp(tag,"i") && strcmp(tag,"u"))) return -1;
+   /* Elementary's default theme styles <b>, <em> and <link>; the canonical
+    * markup form therefore uses exactly these tags. */
+   static const char *const names[]={"b","i","u"},*const open[]={"<b>","<em>","<link>"},
+      *const close[]={"</b>","</em>","</link>"};
+   if (!c || !tag) return -1;
+   int which=-1;
+   for (unsigned i=0;i<sizeof names / sizeof *names;i++) if (!strcmp(tag,names[i])) which=(int)i;
+   if (which<0) return -1;
    if (format_locked(c)) { show_status(c,"Formatting cannot be changed now.");return -1; }
-   char open[4],close[5];
-   snprintf(open,sizeof open,"<%s>",tag);snprintf(close,sizeof close,"</%s>",tag);
-   return wrap_selection(c,open,close);
+   return wrap_selection(c,open[which],close[which]);
 }
 int eflmail_compose_link(Eflmail_Compose *c,const char *url)
 {

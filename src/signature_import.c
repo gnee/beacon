@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "signature_internal.h"
+#include "encoding.h"
 #include <curl/curl.h>
 #include <glib.h>
 #include <fcntl.h>
@@ -52,15 +53,35 @@ static int local_image(Import *in,const char *src,Eflmail_Attachment *file,char 
    if (dir>=0) close(dir);
    g_strfreev(parts);return rc ? fail(error,"Local signature images must be regular files inside the HTML directory, without parent traversal or symlinks.") : 0;
 }
+/* Professional templates embed their images as inline base64 data URIs; the
+ * decoded bytes obey the same per-asset bound as every other source. */
+static int data_uri_image(const char *src,Eflmail_Attachment *file,char **error)
+{
+   static const char header[]=";base64,";
+   const char *comma=strchr(src,',');
+   if (!comma || (size_t)(comma-src)<strlen("data:image/")+strlen(header)-1 ||
+       memcmp(comma-(strlen(header)-1),header,strlen(header)))
+      return fail(error,"Signature data URIs must be base64-encoded PNG, JPEG or GIF images.");
+   size_t encoded_n=strlen(comma+1);
+   if (encoded_n>4u*((EFLMAIL_SIGNATURE_ASSET_MAX+2u)/3u)+4u)
+      return fail(error,"Signature images are limited to 2 MiB each.");
+   unsigned char *bytes=NULL;size_t length=0;
+   if (eflmail_base64_decode(comma+1,encoded_n,&bytes,&length))
+      return fail(error,"Signature data URI is not valid base64.");
+   file->data=bytes;file->length=length;return 0;
+}
 static int resolve(void *data,const char *src,const char *alt,char **error)
 {
    (void)alt;Import *in=data;Eflmail_Signature *s=in->signature;
    if (stopped(in->cancel)) return fail(error,"Signature import cancelled.");
    gpointer found=g_hash_table_lookup(in->resolved,src);if (found) return GPOINTER_TO_INT(found)-1;
-   if (strlen(src)>4096) return fail(error,"Signature image reference is too long.");
    if (s->count==EFLMAIL_SIGNATURE_ASSETS_MAX) return fail(error,"A signature can contain at most four images.");
    Eflmail_Attachment file={0};
-   if (!g_ascii_strncasecmp(src,"https://",8)) {
+   if (!g_ascii_strncasecmp(src,"data:image/",11)) {
+      if (data_uri_image(src,&file,error)) return -1;
+   } else if (strlen(src)>4096) {
+      return fail(error,"Signature image reference is too long.");
+   } else if (!g_ascii_strncasecmp(src,"https://",8)) {
       if (!in->download) return fail(error,"This signature uses HTTPS images. Enable the explicit download option to acquire them once during import.");
       /* Credentials in an imported URL must never become HTTP authentication. */
       const char *host=src+8,*end=strpbrk(host,"/?#");size_t n=end ? (size_t)(end-host) : strlen(host);

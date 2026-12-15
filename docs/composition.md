@@ -10,10 +10,13 @@ user-selected identity; it does not establish provider authorization to send.
 ## Rich text
 
 The body editor uses Elementary entry markup restricted by
-`eflmail_rich_normalize`: bold `<b>`, italic `<i>` or `<em>`, underline `<u>` or
-`<link>`, paragraph `<ps>` and line `<br>` breaks, tabs `<tab>`, and links
+`eflmail_rich_normalize`: bold `<b>`, italic `<em>`, underline `<link>`,
+paragraph `<ps>` and line `<br>` breaks, tabs `<tab>`, and links
 `<a href="...">` whose target must be an `http://`, `https://` or `mailto:` URL
-without controls or quotes. Both `<ps>` and `<br>` become a single newline in
+without controls or quotes. `<em>` and `<link>` are the tags styled by
+Elementary's default theme; the input spellings `<i>`/`<strong>` and
+`<u>`/`<underline>` are accepted and canonicalized to them, and generated HTML
+still uses standard `<em>`/`<u>`. Both `<ps>` and `<br>` become a single newline in
 the plain form stored in drafts and sent by SMTP. Unknown tags are dropped
 while their text is kept; entities are canonicalized and text is always
 entity-escaped, so pasted HTML or scripts never survive into the message.
@@ -25,7 +28,9 @@ text becomes the link label, and without a selection the address is inserted as
 its own label. Remove link unwraps a selected link. Formatting and links are
 refused while the editor is saving, sending or loading a draft. Every change
 marks the draft dirty and survives save and restore through draft version 4 (see
-[draft storage](drafts.md)).
+[draft storage](drafts.md)). Drafts saved before the `<em>`/`<link>` rename
+still load with their older `<i>`/`<u>` spelling and are canonicalized on the
+next save.
 
 A body carrying emphasis or links is submitted as `multipart/alternative` with
 the plain text first and a generated HTML document second (see
