@@ -27,6 +27,8 @@ dep_secret = dependency('libsecret-1', version: '>=0.20')
 dep_json = dependency('json-c', version: '>=0.15')
 dep_gio = dependency('gio-2.0')
 dep_xml = dependency('libxml-2.0', version: '>=2.10')
+dep_eldbus = dependency('eldbus')
+dep_ecore = dependency('ecore')
 
 signature_sources=files('src/signature.c','src/signature_html.c','src/rich_text.c')
 signature_io_sources=files('src/signature_import.c','src/signature_profile.c','src/signature_work.c')
@@ -194,6 +196,21 @@ test('mime', test_mime)
 test_attachment_preview = executable('test_attachment_preview', 'src/tests/test_attachment_preview.c',
   'src/attachment_preview.c', 'src/message.c', dependencies: dep_gio)
 test('attachment-preview', test_attachment_preview)
+
+# Persistent new-mail notification gate. Synthetic delivery only: no real
+# account, message or desktop notification is involved in these tests.
+notify_sources = files('src/notify.c')
+test_notify = executable('test_notify', 'src/tests/test_notify.c', notify_sources,
+  dependencies: [dep_gio, dep_eldbus])
+test('notify', test_notify)
+test_notify_bounded = executable('test_notify_bounded', 'src/tests/test_notify_bounded.c',
+  notify_sources, c_args: ['-DEFLMAIL_NOTIFY_SEEN_MAX=4'],
+  dependencies: [dep_gio, dep_eldbus])
+test('notify-bounded', test_notify_bounded)
+test_notify_dbus = executable('test_notify_dbus', 'src/tests/test_notify_dbus.c',
+  notify_sources, dependencies: [dep_gio, dep_eldbus, dep_ecore])
+test('notify-dbus', python, args: [files('src/tests/test_notify.py'), test_notify_dbus],
+  timeout: 40, is_parallel: false)
 
 test_mime_ui = executable('test_mime_ui', 'src/tests/test_mime_ui.c',
   'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources,

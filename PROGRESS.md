@@ -4551,3 +4551,30 @@ non-referenced image and checks the preview selection. `meson test -C build`
 `feature/opencode-inline-attachments` based on `f1e345b`; no push, no real
 account or message used. Physical desktop inspection with real image
 attachments remains an acceptance step.
+
+### C3 foundation — persistent new-mail notification gate (2026-12-15)
+
+Resumed C3 with a self-contained module, without touching the connection or UI
+hooks owned by the ongoing coordination with Codex. `src/notify.[ch]` records
+each message once per account/mailbox/UIDVALIDITY/UID (Message-ID fallback),
+persists a bounded SHA-256 history atomically in the private state directory and
+suppresses initial synchronization, reconnects and restarts. Delivery is the
+freedesktop.org notification service over Eldbus: sender summary, subject and
+account body, one `default` Open action, silent, no body/network/image; the
+activation callback receives account, mailbox and UID. A replaceable transport
+supports tests and embedding. Unsafe state directories, symlinks, hard links,
+permissions, size or format errors are rejected; a delivery failure stays
+recorded to avoid retry storms. Concurrent callers and the Ecore main loop are
+documented; the module is not yet built into the application executable.
+
+Validation: new `notify` (identity, initial-sync, persistence, corruption and
+permission rejection), `notify-bounded` (oldest-first eviction at the history
+limit, also after restart) and `notify-dbus` (mock service on a private
+`dbus-run-session` bus: exact Notify arguments/hints/timeout, ActionInvoked and
+Open callback, duplicate suppression; never the real session bus). Full suite
+**93/93**, 0 failures. ASan/UBSan: `notify`, `notify-bounded` and `notify-dbus`
+green with leak detection; the D-Bus test runs in a private bus through the
+wrapper. Files: `src/notify.[ch]`, `src/tests/test_notify*.c`,
+`src/tests/test_notify.py`, `src/tests/mock_notifications.py`, `meson.build`,
+`docs/notifications.md`. Raccordement to the mailbox flow and physical
+Enlightenment acceptance remain open.
