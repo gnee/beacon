@@ -24,6 +24,11 @@ configuration, agent settings, build output and local test logs out of commits.
   minimal compose/draft-resolution/app hooks. OpenCode was notified of these
   shared-file changes; merge them explicitly with its rich-text/HTML work.
 
+Codex subsequently owns `feature/codex-signatures` (B5) from merged checkpoint
+`5d9e3f8`: signature model/import/profiles/workers, composer settings, draft v5
+and CID MIME hooks. OpenCode was notified of draft/composer/SMTP ownership and
+the OAuth HTML reconstruction fix. Actual signature import remains user-driven.
+
 Each working copy has its own build directory. Never run two Meson/Ninja writers
 in one build directory. Do not copy binaries, build trees or `.git` directories
 between working copies. Do not edit the other developer's working tree.

@@ -1,9 +1,11 @@
 #define _GNU_SOURCE
 #include "smtp.h"
+#include "signature_internal.h"
 #include "attachment.h"
 #include "encoding.h"
 #include "recipients.h"
 #include "threading.h"
+#include <glib.h>
 #include <Ecore.h>
 #include <Ecore_Con.h>
 #include <Eina.h>
@@ -329,6 +331,18 @@ static Eflmail_Smtp *new_message(const Eflmail_Account *a,const char *token,cons
       if ((*p < 32 && *p != '\n' && *p != '\r' && *p != '\t') || *p == 127) {
          *error = strdup("HTML body contains a control character"); return NULL;
       }
+   const Eflmail_Signature *signature=message->signature;
+   if (!eflmail_signature_valid(signature) || (signature && signature->count && !html)) { *error=strdup("Invalid signature snapshot or missing HTML body");return NULL; }
+   if (signature && signature->identity && signature->html && *signature->html) {
+      char *identity=eflmail_signature_identity(message->from);
+      int same=identity && !strcmp(identity,signature->identity);free(identity);
+      if (!same) { *error=strdup("Signature belongs to another sender identity");return NULL; }
+      for (size_t i=0;i<signature->count;i++) {
+         char *reference=g_strdup_printf("cid:%s",signature->assets[i].cid);
+         int present=html && strstr(html,reference);free(reference);
+         if (!present) { *error=strdup("Signature image is missing from HTML");return NULL; }
+      }
+   }
    if (!eflmail_attachment_list_valid(message->attachments,message->attachment_count)) {
       *error = strdup("Invalid attachment data or size"); return NULL;
    }
@@ -398,7 +412,17 @@ static Eflmail_Smtp *new_message(const Eflmail_Account *a,const char *token,cons
          eina_strbuf_append_printf(msg,"Content-Type: multipart/alternative; boundary=\"%s\"\r\n\r\n--%s\r\n",alternative,alternative);
          if (append_text_part(msg,"text/plain",body)) goto failed;
          eina_strbuf_append_printf(msg,"--%s\r\n",alternative);
-         if (append_text_part(msg,"text/html",html)) goto failed;
+         if (signature && signature->count) {
+            char related[112];snprintf(related,sizeof related,"%s_related",alternative);
+            eina_strbuf_append_printf(msg,"Content-Type: multipart/related; type=\"text/html\"; boundary=\"%s\"\r\n\r\n--%s\r\n",related,related);
+            if (append_text_part(msg,"text/html",html)) goto failed;
+            for (size_t i=0;i<signature->count;i++) {
+               const Eflmail_Signature_Asset *asset=&signature->assets[i];
+               eina_strbuf_append_printf(msg,"--%s\r\nContent-Type: %s\r\nContent-ID: <%s>\r\nContent-Disposition: inline\r\nContent-Transfer-Encoding: base64\r\n\r\n",related,asset->file.type,asset->cid);
+               if (append_base64_lines(msg,asset->file.data,asset->file.length)) goto failed;
+            }
+            eina_strbuf_append_printf(msg,"--%s--\r\n",related);
+         } else if (append_text_part(msg,"text/html",html)) goto failed;
          eina_strbuf_append_printf(msg,"--%s--\r\n",alternative);
       } else {
          eina_strbuf_append(msg,"Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n");

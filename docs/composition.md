@@ -114,6 +114,18 @@ reference is placed in the message. An empty attachment is represented by an
 empty base64 body. Drag and drop and clipboard attachment creation remain B8
 conveniences; this increment only uses the native file selector.
 
+## Signatures
+
+Signature settings imports a local HTML file for the original draft account and
+current From identity. Relative local images are copied once; HTTPS images need
+explicit download opt-in. The native dialog previews text and images; the table
+HTML, links and declared image dimensions are retained for sending. Inclusion is
+per message. Signature state stays separate from body edits, and draft v5 saves
+its immutable snapshot. Identity changes never rewrite body text or duplicate
+signatures. Generic SMTP and Google OAuth carry embedded CID images, including
+with regular attachments. See [signatures](signatures.md) for setup, constraints,
+restore behavior and the remaining physical-desktop/template acceptance.
+
 ## Saving and submission
 
 Save draft, Restore and New use account-isolated durable storage. Normal close

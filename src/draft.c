@@ -1,4 +1,5 @@
 #include "draft.h"
+#include "signature_internal.h"
 #include "attachment.h"
 #include "encoding.h"
 #include "rich_text.h"
@@ -25,6 +26,7 @@ void eflmail_draft_clear(Eflmail_Draft *d)
    if (!d) return;
    free(d->from); free(d->to); free(d->cc); free(d->bcc); free(d->subject); free(d->body);free(d->body_markup);free(d->in_reply_to);free(d->references);
    eflmail_attachment_list_clear(d->attachments,d->attachment_count);
+   eflmail_signature_clear(&d->signature);
    memset(d,0,sizeof *d);
 }
 /* The plain body and its canonical markup form describe the same text; both
@@ -47,7 +49,11 @@ static int draft_write(Eflmail_Store *store,const char *account,const Eflmail_Dr
    const char *attempt,Eflmail_Delivery *delivery,const atomic_bool *cancel)
 {
    if (!valid_id(account) || !d || !valid_id(d->id) ||
-       !eflmail_attachment_list_valid(d->attachments,d->attachment_count)) return EFLMAIL_STORE_INVALID;
+       !eflmail_attachment_list_valid(d->attachments,d->attachment_count) || !eflmail_signature_valid(&d->signature)) return EFLMAIL_STORE_INVALID;
+   if (d->signature.identity) {
+      char *identity=eflmail_signature_identity(d->from);int same=identity && !strcmp(identity,d->signature.identity);free(identity);
+      if (!same) return EFLMAIL_STORE_INVALID;
+   }
    char *markup = d->body_markup ? eflmail_rich_normalize(d->body_markup) :
       eflmail_rich_from_plain(d->body ? d->body : "");
    char *derived = markup ? eflmail_rich_to_plain(markup) : NULL;
@@ -74,7 +80,7 @@ static int draft_write(Eflmail_Store *store,const char *account,const Eflmail_Dr
    }
    struct json_object *root=json_object_new_object();
    if (!root) { free(markup);free(derived);return EFLMAIL_STORE_ERROR; }
-   json_object_object_add(root,"version",json_object_new_int(4));
+   json_object_object_add(root,"version",json_object_new_int(d->signature.identity ? 5 : 4));
    for (unsigned i=0;i<G_N_ELEMENTS(fields);i++) json_object_object_add(root,names[i],json_object_new_string(fields[i] ? fields[i] : ""));
    json_object_object_add(root,"body_markup",json_object_new_string(markup));
    struct json_object *attachments=json_object_new_array();
@@ -92,6 +98,11 @@ static int draft_write(Eflmail_Store *store,const char *account,const Eflmail_Dr
       if (json_object_array_add(attachments,entry)) { json_object_put(entry); json_object_put(attachments); json_object_put(root); free(markup);free(derived);return EFLMAIL_STORE_ERROR; }
    }
    json_object_object_add(root,"attachments",attachments);
+   if (d->signature.identity) {
+      char *signature=eflmail_signature_encode(&d->signature);
+      if (!signature) { json_object_put(root);free(markup);free(derived);return EFLMAIL_STORE_INVALID; }
+      json_object_object_add(root,"signature",json_object_new_string(signature));free(signature);
+   }
    size_t n=0; const char *raw=json_object_to_json_string_length(root,JSON_C_TO_STRING_PLAIN,&n);
    int result=raw && n<=EFLMAIL_LOCAL_PAYLOAD_MAX ? (attempt ? eflmail_store_submission_begin(store,account,d->id,attempt,raw,n,delivery,cancel) :
       eflmail_store_local_put(store,account,d->id,EFLMAIL_LOCAL_DRAFT,raw,n,cancel)) : EFLMAIL_STORE_ERROR;
@@ -120,8 +131,8 @@ int eflmail_draft_load(Eflmail_Store *store,const char *account,const char *id,E
    struct json_object *version=NULL;
    valid=valid && json_object_object_get_ex(root,"version",&version) && json_object_is_type(version,json_type_int);
    int64_t format=valid ? json_object_get_int64(version) : 0;
-   valid=valid && (format==1 || format==2 || format==3 || format==4) &&
-      json_object_object_length(root)==(format==1 ? 7 : format==2 ? 9 : format==3 ? 10 : 11);
+   valid=valid && (format==1 || format==2 || format==3 || format==4 || format==5) &&
+      json_object_object_length(root)==(format==1 ? 7 : format==2 ? 9 : format==3 ? 10 : format==4 ? 11 : 12);
    Eflmail_Draft d={0}; char **fields[]={&d.from,&d.to,&d.cc,&d.bcc,&d.subject,&d.body,&d.in_reply_to,&d.references}; size_t total=0;
    for (unsigned i=0;valid && i<G_N_ELEMENTS(fields);i++) {
       if (format==1 && i>=6) { *fields[i]=strdup("");if (!*fields[i]) { result=EFLMAIL_STORE_ERROR;valid=0; }continue; }
@@ -135,7 +146,7 @@ int eflmail_draft_load(Eflmail_Store *store,const char *account,const char *id,E
       if (!*fields[i]) { result=EFLMAIL_STORE_ERROR; valid=0; }
    }
    if (valid) {
-      if (format==4) {
+      if (format>=4) {
          struct json_object *value=NULL;
          valid=json_object_object_get_ex(root,"body_markup",&value) && json_object_is_type(value,json_type_string);
          const char *text=valid ? json_object_get_string(value) : NULL;
@@ -188,6 +199,15 @@ int eflmail_draft_load(Eflmail_Store *store,const char *account,const char *id,E
          if (!a->name || !a->type) { result=EFLMAIL_STORE_ERROR; valid=0; break; }
       }
       if (valid && !eflmail_attachment_list_valid(d.attachments,d.attachment_count)) valid=0;
+   }
+   if (valid && format==5) {
+      struct json_object *value=NULL;
+      valid=json_object_object_get_ex(root,"signature",&value) && json_object_is_type(value,json_type_string);
+      const char *text=valid ? json_object_get_string(value) : NULL;
+      valid=valid && strlen(text)==(size_t)json_object_get_string_len(value) && !eflmail_signature_decode(text,&d.signature);
+   }
+   if (valid && d.signature.identity) {
+      char *identity=eflmail_signature_identity(d.from);valid=identity && !strcmp(identity,d.signature.identity);free(identity);
    }
    json_object_put(root);
    if (valid && (!eflmail_thread_ids_valid(d.in_reply_to,1) || !eflmail_thread_ids_valid(d.references,EFLMAIL_THREAD_IDS))) valid=0;

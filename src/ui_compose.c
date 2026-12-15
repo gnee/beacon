@@ -8,6 +8,7 @@
 #include "recipients.h"
 #include "rich_text.h"
 #include "recipient_completion.h"
+#include "signature_internal.h"
 
 static void show_status(void *data, const char *text)
 {
@@ -24,8 +25,14 @@ static void attachment_remove_clicked(void *,Evas_Object *,void *);
 static void attachment_refresh(Eflmail_Compose *);
 static void format_controls(Eflmail_Compose *);
 static void compose_contacts_ready(Eflmail_Compose *);
+static void signature_ready(Eflmail_Compose *);
+static void signature_controls(Eflmail_Compose *);
+static void signature_refresh(Eflmail_Compose *);
+static void signature_display(Eflmail_Compose *);
+static const Eflmail_Signature *active_signature(Eflmail_Compose *);
 #include "ui_compose_drafts.inc"
 #include "ui_compose_google.inc"
+#include "ui_compose_signature.inc"
 
 static void done(void *data, int ok, const char *text)
 {
@@ -48,7 +55,8 @@ static void send_clicked(void *data, Evas_Object *obj, void *event)
 {
    Eflmail_Compose *c = data;
    (void)obj; (void)event;
-   if (c->result == 1 || c->result == 2 || c->result == -2 || c->draft_busy || c->attachment_load || !c->send_allowed) return;
+   signature_refresh(c);
+   if (c->result == 1 || c->result == 2 || c->result == -2 || c->draft_busy || c->attachment_load || c->signature_busy || c->signature_timer || c->signature_error || !c->send_allowed) return;
    if (!c->account.smtp_host) { show_status(c, "Configure an account before sending"); return; }
    if (!c->drafts) { show_status(c,"Local draft storage is required before sending.");return; }
    if (eflmail_draft_id_new(c->attempt)) { show_status(c,"Could not prepare submission identity.");return; }
@@ -58,7 +66,8 @@ static void send_clicked(void *data, Evas_Object *obj, void *event)
    char *from = elm_entry_markup_to_utf8(elm_entry_entry_get(c->from));
    char *to = elm_entry_markup_to_utf8(elm_entry_entry_get(c->to));
    char *subject = elm_entry_markup_to_utf8(elm_entry_entry_get(c->subject));
-   char *body = body_plain_capture(c);
+   char *unsigned_body=body_plain_capture(c);
+   char *body=unsigned_body ? eflmail_signature_plain(active_signature(c),unsigned_body) : NULL;free(unsigned_body);
    char *cc=elm_entry_markup_to_utf8(elm_entry_entry_get(c->cc)),*bcc=elm_entry_markup_to_utf8(elm_entry_entry_get(c->bcc));
    int html_failed=0;
    char *html=body ? eflmail_compose_body_html(c,&html_failed) : NULL;
@@ -69,7 +78,7 @@ static void send_clicked(void *data, Evas_Object *obj, void *event)
    char *error = NULL;
    Eflmail_Smtp_Cbs cbs = {.data = c, .status = show_status, .done = done};
    char message_id[64];snprintf(message_id,sizeof message_id,"<%s@eflmail.local>",c->attempt);
-   Eflmail_Submission message={.from=from,.to=to,.cc=cc,.bcc=bcc,.subject=subject,.body=body,.html_body=html,.in_reply_to=c->in_reply_to,.references=c->thread_references,.message_id=message_id,.attachments=c->attachments,.attachment_count=c->attachment_count};
+   Eflmail_Submission message={.from=from,.to=to,.cc=cc,.bcc=bcc,.subject=subject,.body=body,.html_body=html,.signature=active_signature(c),.in_reply_to=c->in_reply_to,.references=c->thread_references,.message_id=message_id,.attachments=c->attachments,.attachment_count=c->attachment_count};
    int identity_ok=1;
    if (c->google_enabled) {
       Eflmail_Recipients recipients={0};
@@ -150,6 +159,9 @@ static void destroyed(void *data, Evas *evas, Evas_Object *obj, void *event)
 {
    Eflmail_Compose *c = data;
    (void)evas; (void)obj; (void)event;
+   if (c->signature_dialog) evas_object_del(c->signature_dialog);
+   if (c->signature_timer) ecore_timer_del(c->signature_timer);
+   eflmail_signature_work_free(c->signature_work);eflmail_signature_clear(&c->signature);free(c->signature_directory);free(c->signature_identity);
    eflmail_contact_completion_free(c->completion);c->completion=NULL;free(c->contacts_directory);
    if (c->draft_popup) evas_object_del(c->draft_popup);
    if (c->link_dialog) evas_object_del(c->link_dialog);
@@ -496,6 +508,7 @@ Eflmail_Compose *eflmail_compose_open(Evas_Object *parent, const Eflmail_Account
    c->underline_button=format_button(c->format_box,"Underline",underline_clicked,c);
    c->link_button=format_button(c->format_box,"Link…",link_clicked,c);
    c->unlink_button=format_button(c->format_box,"Remove link",unlink_clicked,c);
+   c->signature_box=elm_box_add(box);evas_object_size_hint_align_set(c->signature_box,EVAS_HINT_FILL,.5);elm_box_pack_end(box,c->signature_box);
    Evas_Object *attach_label=elm_label_add(box);
    elm_object_text_set(attach_label,"Attachments (10 files maximum, 10 MiB total)");
    evas_object_size_hint_align_set(attach_label,EVAS_HINT_FILL,.5);

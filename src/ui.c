@@ -658,6 +658,12 @@ static void on_compose_clicked(void *data, Evas_Object *obj, void *event)
          if (eflmail_compose_contacts_set(a->compose,contacts_path,*a->storage_id ? a->storage_id : NULL)) conn_on_status(a,"Contact suggestions are unavailable; you can type addresses.");
          free(contacts_path);
       }
+      const char *signatures=getenv("EFLMAIL_SIGNATURES");
+      if (!rc && (!signatures || strcmp(signatures,"0"))) {
+         char *signature_path=contacts_directory(a);
+         if (eflmail_compose_signatures_set(a->compose,signature_path)) conn_on_status(a,"Signature configuration is unavailable.");
+         free(signature_path);
+      }
       if (!rc && a->google_email) {
          Eflmail_Google_Options options=a->google_options;options.directory=directory;
          rc=eflmail_compose_google_set(a->compose,&options);
@@ -1348,7 +1354,7 @@ eflmail_ui_run(int argc, char **argv)
 
    elm_run();
    /* Finish cancelled renderer workers while Ecore still owns child events. */
-   while (html_workers || eflmail_search_active() || eflmail_drafts_active() || eflmail_reply_work_active() || eflmail_google_active() || eflmail_accounts_active() || eflmail_attachment_load_active() || eflmail_contact_work_active()) ecore_main_loop_iterate_may_block(EINA_TRUE);
+   while (html_workers || eflmail_search_active() || eflmail_drafts_active() || eflmail_reply_work_active() || eflmail_google_active() || eflmail_accounts_active() || eflmail_attachment_load_active() || eflmail_contact_work_active() || eflmail_signature_work_active()) ecore_main_loop_iterate_may_block(EINA_TRUE);
    eflmail_content_unref(app.content); app.content=NULL;
    eflmail_history_free(app.history); app.history=NULL;
    eflmail_connection_free(app.conn);

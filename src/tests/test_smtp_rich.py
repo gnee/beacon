@@ -30,7 +30,7 @@ def check_alternative(part):
 
 def serve(listener, sink):
     try:
-        for index in range(3):
+        for index in range(5):
             conn, _ = listener.accept()
             with conn, conn.makefile('rb') as stream:
                 conn.settimeout(5)
@@ -75,7 +75,7 @@ with socket.socket() as listener:
     assert not worker.is_alive()
     assert not errors, errors
     assert result.returncode == 0, (result.stdout, result.stderr)
-    assert len(sink) == 3, len(sink)
+    assert len(sink) == 5, len(sink)
 
     message = email.message_from_bytes(sink[0], policy=email.policy.default)
     assert not message.defects, message.defects
@@ -102,3 +102,23 @@ with socket.socket() as listener:
     assert message.get_content() == PLAIN
     assert b'multipart' not in sink[2]
 print('smtp rich multipart/alternative: passed')
+
+for index in (3, 4):
+    message = email.message_from_bytes(sink[index], policy=email.policy.default)
+    alternative = list(message.iter_parts())[0] if index == 4 else message
+    assert alternative.get_content_type() == 'multipart/alternative'
+    plain, related = list(alternative.iter_parts())
+    assert 'Company' in plain.get_content()
+    assert related.get_content_type() == 'multipart/related'
+    html, image = list(related.iter_parts())
+    assert html.get_content_type() == 'text/html'
+    assert image.get_content_type() == 'image/png'
+    assert image.get_content_disposition() == 'inline'
+    cid = str(image['Content-ID']).strip('<>')
+    assert 'src="cid:' + cid + '"' in html.get_content()
+    assert 'width="174"' in html.get_content() and 'height="65"' in html.get_content()
+    assert image.get_payload(decode=True) == base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=')
+    assert 'file:' not in html.get_content() and '/tmp/' not in html.get_content()
+    if index == 4:
+        assert message.get_content_type() == 'multipart/mixed'
+        assert list(message.iter_parts())[1].get_payload(decode=True) == b'rich'

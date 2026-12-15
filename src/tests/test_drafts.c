@@ -238,5 +238,17 @@ int main(void)
    markup_roundtrip(&escaped_read);
    assert(!eflmail_draft_save(s,a,&escaped_read,NULL));
    eflmail_draft_clear(&escaped_read);free(ands);
+   /* v5 keeps a separate immutable signature snapshot; body edits and legacy
+    * v1-v4 compatibility are unchanged. Sender mismatch never overwrites it. */
+   Eflmail_Draft signed_draft={.from="draft-one@example.invalid",.to="unfinished",.body="Own text",.body_markup="Own text"};
+   assert(!eflmail_draft_id_new(signed_draft.id));
+   signed_draft.signature.identity=strdup("draft-one@example.invalid");signed_draft.signature.html=strdup("<div>Signature</div>");signed_draft.signature.plain=strdup("Signature");
+   assert(eflmail_signature_valid(&signed_draft.signature));assert(!eflmail_draft_save(s,a,&signed_draft,NULL));
+   Eflmail_Draft signed_read={0};assert(!eflmail_draft_load(s,a,signed_draft.id,&signed_read));
+   assert(!strcmp(signed_read.body,"Own text") && eflmail_signature_equal(&signed_read.signature,&signed_draft.signature));eflmail_draft_clear(&signed_read);
+   signed_draft.from="draft-two@example.invalid";assert(eflmail_draft_save(s,a,&signed_draft,NULL)==EFLMAIL_STORE_INVALID);
+   assert(!eflmail_store_close(s));s=NULL;assert(!eflmail_store_open(path,&s));
+   assert(!eflmail_draft_load(s,a,signed_draft.id,&signed_read) && !strcmp(signed_read.signature.plain,"Signature"));eflmail_draft_clear(&signed_read);
+   eflmail_signature_clear(&signed_draft.signature);
    assert(!eflmail_store_close(s));unlink(path);rmdir(dir);return 0;
 }

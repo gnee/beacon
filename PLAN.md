@@ -412,6 +412,17 @@ claiming the daily-use delivery ready; they are not search dependencies.
   import plus draft/send round-trips show no local paths or remote signature
   image dependencies; identity changes do not duplicate signatures or lose edits.
   Use the actual signature assets only during explicitly requested import.
+  Implementation checkpoint (2026-12-15, isolated Codex branch): native per-From
+  settings and inclusion, worker HTML/image import with explicit HTTPS opt-in,
+  atomic account/identity profiles, separate signature state, draft v5 snapshots,
+  and related CID MIME for generic and refreshed OAuth SMTP are implemented.
+  Normal targeted suites pass; extended Google end-to-end formatted reply/CID/
+  attachment/Sent route passes. Final full regression passes **89/89**,
+  zero failures, exit 0. ASan/UBSan native/TLS/MIME **3/3**, leak-enabled model/
+  drafts **2/2**, final native UI ASan recheck **1/1** pass. Native preview shows
+  text/images rather than exact HTML tables. Keep B5 open only for actual
+  professional-template import and exact desktop layout acceptance; the
+  implementation is locally accepted. No real assets were read.
 - [ ] **B6 Complete sending and Sent behavior (B6a then B6b).** Support selected Gmail auth,
   recipients and MIME payloads; determine whether the provider already stores
   Sent before appending, to avoid duplicates. Acceptance: sink tests for accepted,
@@ -420,6 +431,12 @@ claiming the daily-use delivery ready; they are not search dependencies.
   B6a precedes B4/B5: plain-text Gmail OAuth and dependable delivery/Sent state.
   B6b follows them: rich MIME/attachments/signature payload integration and
   draft/send round-trips. Preserve B3's generic SMTP and never replay uncertain sends.
+  B6b signature payload checkpoint (2026-12-15): generic SMTP and refreshed
+  Google OAuth now carry the saved rich body, HTML signature and CID images
+  alongside regular attachments. The extended Google end-to-end fixture covers
+  receive/reply/token refresh/SMTP/Sent and compares image bytes to the journal
+  snapshot. Local full regression is **89/89**; actual provider/template and
+  physical-desktop acceptance remain open.
   B6a transport foundation is implemented: explicit verified-TLS XOAUTH2,
   account-bound From, advertised-mechanism gating, bounded failure-challenge
   exchange and no password fallback. Typed accepted/rejected/uncertain outcomes

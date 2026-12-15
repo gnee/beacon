@@ -49,13 +49,19 @@ static void google_refreshed(void *data,const Eflmail_Google_Result *result,cons
          "Submission cancelled before connecting. Review the saved draft before sending again.");
       draft_controls(c);return;
    }
+   const Eflmail_Signature *signature=&c->baseline.signature;
+   char *plain=eflmail_signature_plain(signature,c->baseline.body),*unsigned_html=eflmail_rich_has_formatting(c->baseline.body_markup) ? eflmail_rich_to_html(c->baseline.body_markup) : NULL;
+   if (eflmail_rich_has_formatting(c->baseline.body_markup) && !unsigned_html) { free(plain);c->result=0;show_status(c,"Could not prepare formatted OAuth submission.");draft_controls(c);return; }
+   char *html=eflmail_signature_html(signature,unsigned_html,c->baseline.body_markup);free(unsigned_html);
+   if (!plain || (signature->identity && *signature->html && !html)) { free(plain);free(html);c->result=0;show_status(c,"Could not prepare signature for OAuth submission.");draft_controls(c);return; }
    Eflmail_Submission message={.from=c->baseline.from,.to=c->baseline.to,.cc=c->baseline.cc,.bcc=c->baseline.bcc,
-      .subject=c->baseline.subject,.body=c->baseline.body,.in_reply_to=c->baseline.in_reply_to,.references=c->baseline.references,
+      .subject=c->baseline.subject,.body=plain,.html_body=html,.signature=signature,.in_reply_to=c->baseline.in_reply_to,.references=c->baseline.references,
       .attachments=c->baseline.attachments,.attachment_count=c->baseline.attachment_count};
    char id[64];snprintf(id,sizeof id,"<%s@eflmail.local>",c->attempt);message.message_id=id;
    Eflmail_Smtp_Cbs cb={.data=c,.status=show_status,.done=done};char *failure=NULL;
    eflmail_smtp_free(c->smtp);
    c->smtp=eflmail_smtp_new_oauth_message(&c->account,result->access_token,&message,&cb,&failure);
+   free(plain);free(html);
    if (!c->smtp) {
       c->result=0;show_status(c,failure ? failure : "Could not prepare OAuth submission");free(failure);draft_controls(c);return;
    }

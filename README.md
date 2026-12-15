@@ -116,6 +116,10 @@ configuration requires restarting the application.
   click. **Check Sent** opens the discovered Sent folder for the same account;
   Gmail stores that copy, so the app does not upload another. Local validation
   uses fixtures; real-provider delivery acceptance remains separate.
+- **Signature settings…** configures a signature for the draft account and From
+  identity. Import HTML with local images, or explicitly opt in to one-time HTTPS
+  image acquisition. Signatures survive draft restore and send as embedded CID
+  assets alongside formatted text and attachments. See [signatures](docs/signatures.md).
 - **Contacts** opens the local contact manager. Choose an account-specific or
   shared book; the composer uses the original account's book. Type two characters
   in To/Cc/Bcc, select a suggestion and choose **Use contact** or Enter.

@@ -4299,3 +4299,94 @@ Validation on the merged tree: `meson compile -C build` exit 0; complete suite
 `meson test -C build` passes **86/86** (84 + `recipient-completion` +
 `contacts-ui`), exit 0. `git diff --check` passes. Not exercised: physical
 desktop, real address books and a formatted Gmail body end to end.
+
+
+### B5 signatures started in isolated clone (2026-12-15)
+
+User authorized signatures while OpenCode performs integration/build/tests.
+OpenCode has since committed5d9e3f8 (contacts + rich composition) with86/86.
+Fetched that immutable local integration branch and created
+feature/codex-signatures in /home/gnee/sources/eflmail-codex. Original working
+copy remains untouched. Sent ownership/scope to OpenCode, including draft/MIME
+hooks. Plan: bounded sanitized HTML signature snapshot with embedded image CID
+assets, atomic per-account/From profiles on workers, separate compose signature
+state to preserve user text, draft snapshot persistence and MIME-related delivery.
+Actual professional assets are not accessed: development uses synthetic fixtures;
+local import and any HTTPS image acquisition require explicit UI setup actions.
+No live send, arbitrary profile access or system change is part of this task.
+
+
+B5 implementation now includes signature.c/html/import/profile/work, separate
+compose state and settings, draft v5 snapshots (v1-v4 retained), and related CID
+MIME nested inside alternatives/mixed. Normal targeted signature/HTTPS/native/
+drafts/SMTP-rich passes5/5. Expanded Google receive/reply/OAuth/SMTP/Sent matrix
+passes1/1 (86.64s), including formatted body and imported image compared to the
+journal snapshot. Initial signature worker heartbeat fixture timed out because
+_FILE_OFFSET_BITS=64 calls openat64, not openat; nm confirmed that symbol and the
+wrapper now intercepts openat64. Blocked read and close/save barriers then pass.
+ASan/UBSan targeted5/5 passes with documented EFL global leak exclusion.
+
+Final whole-build attempts exposed omitted signature dependency wiring in the
+standalone attachment UI fixture, then in both reply model fixtures. An attempted
+executable-level propagation did not fix the latter because draft.c is in the
+shared reply_model_sources alias. Directly added signature_sources to that alias
+and signature IO to standalone compose targets. These were build/link failures,
+not a completed global test run. No full-suite acceptance/commit yet. Remaining
+step: compile all targets and run89 registered suites, memory reruns, docs/review.
+No actual signature or assets have been imported; fixtures remain disposable.
+
+
+B5 final source now compiles all targets, exit0. Full89-suite regression is
+running (log /tmp/eflmail-signature-full.log); no failure through62/89. Signature,
+signature-ui, signature-https, drafts and smtp-rich normal targeted5/5 pass. The
+extended14-scenario Google receive/reply/token-refresh/SMTP/Sent route passed;
+its success now includes bold body, imported signature CID and a regular binary
+attachment, with image bytes compared to the journaled v5 snapshot. OAuth rebuild
+uses only baseline.body_markup and baseline.signature. OpenCode confirmed the
+prior omission and keeps its working copy frozen at77bfb3b for later merging.
+No peer tree was edited.
+
+Final targeted strict ASan/UBSan native/TLS/MIME3/3 pass with the established EFL
+global leak exclusion; signature and drafts LSan2/2 pass with leak detection
+ENABLED. Final native UI recheck on current source passes1/1 under ASan/UBSan.
+Logs: /tmp/eflmail-signature-native-asan.log,
+/tmp/eflmail-signature-core-lsan.log, /tmp/eflmail-signature-final-ui-asan.log.
+Source manifest for final C/headers/includes/Python/Meson (226files) is stored
+at /tmp/eflmail-signature-final-source.json; compare before committing. Local
+EFL1.29 memfile lifetime was checked: Elementary delegates to Evas, which
+virtualizes the provided image buffer with copying enabled, so replacing the
+signature does not leave preview decoders referencing freed model bytes.
+
+Settings present an EFL text/image thumbnail overview; sanitized table HTML and
+declared dimensions are preserved in payloads, but exact HTML preview/physical
+Enlightenment acceptance remains open. Actual professional template/assets were
+not read/imported. Native import setup is explicit; HTTPS opt-in is off by default.
+B5 stays open for the final full result and actual template/desktop acceptance.
+Next: collect89/89, compare manifest, finalize docs, commit coherent B5 increment,
+send immutable hash for OpenCode review/integration. No new unrelated development.
+
+
+### B5 signature implementation locally accepted (2026-12-15)
+
+Final `meson compile -C build` and `meson test -C build --print-errorlogs`
+exit0: **89/89**, zero failures. New signature/native/HTTPS suites pass in
+0.03/4.71/0.85s; the expanded Google end-to-end matrix and all existing contact,
+attachment, account, draft, mailbox and renderer regressions are green. Verified
+that all226 C/header/include/Python/Meson source hashes match the frozen manifest.
+Full logs preserved as /tmp/eflmail-signature-full-89-testlog.txt and matching JSON.
+Strict ASan/UBSan native/TLS/MIME3/3 and final native recheck1/1 pass (EFL global
+leak exclusion); signature/drafts LSan2/2 pass with leak detection enabled.
+`git diff --check` passes. No implementation/test source changed after validation.
+
+This completes the local signature implementation: explicit import and asset
+acquisition, private per-account/From profiles, separate compose state, immutable
+draft5 snapshots, correct generic and token-refreshed OAuth MIME with CID images,
+replay/privacy guards and tested save-before-close. B5's overall checkbox remains
+open specifically for importing the actual professional template and verifying
+its exact HTML layout on the desktop. Native preview is text/image thumbnails;
+actual file/assets, live provider delivery and physical desktop remain unverified.
+No actual signature or assets were read/downloaded, no live mail sent, no push.
+
+Next: commit this coherent feature with tests/docs, send immutable hash for
+OpenCode review, then integrate only after combined-tree validation against its
+frozen77bfb3b checkpoint. Continue preserving its existing attachment-status fix.

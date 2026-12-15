@@ -1,4 +1,7 @@
 #include "../smtp.h"
+#include "../signature_internal.h"
+#include "../encoding.h"
+#include <glib.h>
 #include <Ecore.h>
 #include <Ecore_Con.h>
 #include <assert.h>
@@ -41,6 +44,8 @@ static void send_one(Eflmail_Account *account, const Eflmail_Smtp_Cbs *cbs,
    eflmail_smtp_free(smtp);
 }
 
+static int resolve(void *data,const char *src,const char *alt,char **error)
+{ (void)alt;(void)error;Eflmail_Signature *s=data;return !strncmp(src,"cid:",4) && !strcmp(src+4,s->assets[0].cid) ? 0 : -1; }
 int main(int argc, char **argv)
 {
    if (argc != 3) return 2;
@@ -74,6 +79,22 @@ int main(int argc, char **argv)
    Eflmail_Submission legacy = message;
    legacy.html_body = NULL;
    send_one(&account, &cbs, &legacy);
+   Eflmail_Signature signature={.identity=g_strdup("from@example.invalid"),.count=1};
+   Eflmail_Signature_Asset *asset=&signature.assets[0];
+   asset->file.name=g_strdup("signature-0.png");asset->file.type=g_strdup("image/png");
+   const char *encoded="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
+   assert(!eflmail_base64_decode(encoded,strlen(encoded),&asset->file.data,&asset->file.length));
+   char *hash=g_compute_checksum_for_data(G_CHECKSUM_SHA256,asset->file.data,asset->file.length);
+   asset->cid=g_strdup_printf("signature-%s@eflmail.invalid",hash);free(hash);
+   char *input=g_strdup_printf("<table><tr><td>Company</td><td><img width='174' height='65' src='cid:%s'></td></tr></table>",asset->cid);
+   assert(!eflmail_signature_normalize(input,&signature,resolve,&signature,NULL));free(input);assert(eflmail_signature_valid(&signature));
+   char *signed_html=eflmail_signature_html(&signature,html,NULL),*signed_plain=eflmail_signature_plain(&signature,message.body);
+   Eflmail_Submission signed_message=message;signed_message.signature=&signature;signed_message.html_body=signed_html;signed_message.body=signed_plain;
+   send_one(&account,&cbs,&signed_message);
+   signed_message.attachments=attachments;signed_message.attachment_count=1;send_one(&account,&cbs,&signed_message);
+   signed_message.from="other@example.invalid";
+   assert(!eflmail_smtp_new_message(&account,&signed_message,&cbs,&error) && error);free(error);
+   free(signed_html);free(signed_plain);eflmail_signature_clear(&signature);
    ecore_con_shutdown();
    return 0;
 }
