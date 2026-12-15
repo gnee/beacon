@@ -484,3 +484,9 @@ test('sessions',python,args:[files('src/tests/test_sessions.py'),test_sessions],
 
 test_folder_directory=executable('test_folder_directory','src/tests/test_folder_directory.c',dependencies:[dep_sqlite,dep_threads,dep_xml,dep_gio])
 test('folder-directory',test_folder_directory)
+
+autoconfig_sources=files('src/autoconfig.c','src/autoconfig_parse.c','src/autoconfig_thunderbird.c')
+test_autoconfig=executable('test_autoconfig','src/tests/test_autoconfig.c','src/config.c',autoconfig_sources,
+  dependencies:[dep_elementary,dep_gio,dep_curl,dep_xml,dep_json])
+test('autoconfig',test_autoconfig,timeout:20)
+test('autoconfig-network',python,args:[files('src/tests/test_autoconfig_network.py'),test_autoconfig],timeout:40)

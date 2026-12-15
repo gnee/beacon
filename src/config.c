@@ -58,6 +58,7 @@ eflmail_account_free(Eflmail_Account *acc)
    free(acc->imap_host);
    free(acc->smtp_host);
    free(acc->username);
+   if (acc->password) explicit_bzero(acc->password,strlen(acc->password));
    free(acc->password);
    memset(acc, 0, sizeof *acc);
 }
@@ -82,6 +83,34 @@ parse_bool(const char *v)
    if (!strcasecmp(v, "false") || !strcasecmp(v, "no") || !strcmp(v, "0"))
       return 0;
    return -1;
+}
+
+/* Managed profiles encode only to preserve literal #/whitespace. Protection
+ * comes from the existing private directory/file permissions, not base64. */
+static char *decode_password(const char *text)
+{
+   const char *alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+   size_t n=strlen(text),used=0;if (n%4 || n>87384) return NULL;
+   char *out=malloc(n/4*3+1);if (!out) return NULL;
+   for (size_t i=0;i<n;i+=4) {
+      unsigned value[4];
+      for (size_t k=0;k<4;k++) {
+         const char *p=strchr(alphabet,text[i+k]);
+         if (text[i+k]=='=') value[k]=64;
+         else if (p) value[k]=(unsigned)(p-alphabet);
+         else goto invalid;
+      }
+      if (value[0]>=64 || value[1]>=64 || (value[2]==64 && value[3]!=64) ||
+          ((value[2]==64 || value[3]==64) && i+4!=n) ||
+          (value[2]==64 && (value[1]&15)) || (value[3]==64 && value[2]!=64 && (value[2]&3))) goto invalid;
+      out[used++]=(char)((value[0]<<2)|(value[1]>>4));
+      if (value[2]!=64) out[used++]=(char)((value[1]<<4)|(value[2]>>2));
+      if (value[3]!=64) out[used++]=(char)((value[2]<<6)|value[3]);
+   }
+   if (memchr(out,0,used)) goto invalid;
+   out[used]=0;return out;
+invalid:
+   explicit_bzero(out,n/4*3+1);free(out);return NULL;
 }
 
 static int
@@ -112,8 +141,16 @@ set_field(Eflmail_Account *acc, const char *key, const char *val,
       free(acc->username);
       acc->username = xstrdup(val);
    }
+   else if (!strcmp(key,"password_base64"))
+   {
+      char *decoded=decode_password(val);
+      if (!decoded) { set_err(err,"Invalid encoded password","","");return -1; }
+      if (acc->password) explicit_bzero(acc->password,strlen(acc->password));
+      free(acc->password);acc->password=decoded;
+   }
    else if (!strcmp(key, "password"))
    {
+      if (acc->password) explicit_bzero(acc->password,strlen(acc->password));
       free(acc->password);
       acc->password = xstrdup(val);
    }

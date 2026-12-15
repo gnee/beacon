@@ -247,9 +247,25 @@ test_empty_text(void)
    free(err);
 }
 
+static void test_managed_password(void)
+{
+   Eflmail_Account account;char *error=NULL;
+   const char *prefix="name=x\nimap_host=h\nsmtp_host=h\nusername=u\npassword_base64=";
+   char text[512];snprintf(text,sizeof text,"%sICMgc2VjcmV0ID0gIA==\n",prefix);
+   CHECK(!eflmail_config_parse_text(text,&account,&error) && account.password && !strcmp(account.password," # secret =  "),"literal password roundtrip");
+   eflmail_account_free(&account);free(error);
+   const char *bad[]={"A===","AA=A","AB==","AAAA","AAB=","not_base64","===="};
+   for (size_t i=0;i<sizeof bad/sizeof bad[0];i++) {
+      error=NULL;snprintf(text,sizeof text,"%s%s\n",prefix,bad[i]);
+      CHECK(eflmail_config_parse_text(text,&account,&error)<0,"reject invalid encoded password");
+      CHECK(error && !strstr(error,bad[i]),"do not echo encoded secret");eflmail_account_free(&account);free(error);
+   }
+}
+
 int
 main(void)
 {
+   test_managed_password();
    test_valid_full();
    test_defaults();
    test_missing_required();
