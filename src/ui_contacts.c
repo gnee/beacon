@@ -60,7 +60,7 @@ static void controls(Eflmail_Contacts_UI *u)
 static void failed(Eflmail_Contacts_UI *u,const char *message)
 {
    u->busy=0;u->close_after_save=0;status(u,message);controls(u);
-   evas_object_smart_callback_call(u->win,"contacts,save,error",NULL);
+   evas_object_smart_callback_call(u->win,"contacts,save,error",(void *)message);
 }
 static void selected(void *data,Evas_Object *obj,void *event)
 {
@@ -201,7 +201,7 @@ Eflmail_Contacts_UI *eflmail_contacts_ui_open(Evas_Object *parent,const char *di
    evas_object_smart_callback_add(u->shared,"changed",book_changed,u);elm_box_pack_end(box,u->shared);evas_object_show(u->shared);
    u->query=entry(box,"Search by name or email; Enter to search");evas_object_smart_callback_add(u->query,"activated",search,u);
    Evas_Object *button=elm_button_add(box);elm_object_text_set(button,"Search");evas_object_smart_callback_add(button,"clicked",search,u);elm_box_pack_end(box,button);evas_object_show(button);
-   u->list=elm_list_add(box);fill(u->list);evas_object_data_set(u->list,"contacts-owner",u);elm_box_pack_end(box,u->list);
+   u->list=elm_list_add(box);fill(u->list);elm_scroller_policy_set(u->list,ELM_SCROLLER_POLICY_OFF,ELM_SCROLLER_POLICY_AUTO);evas_object_data_set(u->list,"contacts-owner",u);elm_box_pack_end(box,u->list);
    Evas_Object *pages=elm_box_add(box);elm_box_horizontal_set(pages,EINA_TRUE);elm_box_pack_end(box,pages);evas_object_show(pages);
    u->first=elm_button_add(pages);elm_object_text_set(u->first,"First");evas_object_smart_callback_add(u->first,"clicked",search,u);elm_box_pack_end(pages,u->first);evas_object_show(u->first);
    u->more=elm_button_add(pages);elm_object_text_set(u->more,"More");evas_object_smart_callback_add(u->more,"clicked",next_page,u);elm_box_pack_end(pages,u->more);evas_object_show(u->more);
