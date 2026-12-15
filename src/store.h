@@ -110,6 +110,13 @@ int eflmail_store_account_profile(Eflmail_Store *,const char *id,const char *abs
 int eflmail_store_account_choose(Eflmail_Store *,const char *id,int online,const atomic_bool *);
 int eflmail_store_account_selected(Eflmail_Store *,char id[33]);
 void eflmail_account_preferences_clear(Eflmail_Account_Preferences *);
+#define EFLMAIL_FOLDER_DIRECTORY_MAX 512u
+typedef struct { char **names;size_t count; } Eflmail_Folder_Directory;
+/* Account-scoped LIST inventory. Independent from cached mailbox epochs/content;
+ * bounded and atomically replaced, with rollback on cancellation/invalid input. */
+int eflmail_store_folder_directory_set(Eflmail_Store *,const char *id,const char *const *,size_t,const atomic_bool *);
+int eflmail_store_folder_directory_get(Eflmail_Store *,const char *id,Eflmail_Folder_Directory *);
+void eflmail_folder_directory_clear(Eflmail_Folder_Directory *);
 /* Observing a new UIDVALIDITY invalidates memberships/checkpoints atomically,
  * increments generation and retains detached local messages. Unknown/zero
  * UIDVALIDITY cannot be persisted. Only INBOX is case-normalized. */

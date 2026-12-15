@@ -9,9 +9,10 @@ typedef struct {
 } Eflmail_Offline_Config;
 typedef enum { EFLMAIL_CACHE_OPEN,EFLMAIL_CACHE_SELECT,EFLMAIL_CACHE_PAGE,EFLMAIL_CACHE_GET,
    EFLMAIL_CACHE_PUT,EFLMAIL_CACHE_ERROR,EFLMAIL_CACHE_STATS,EFLMAIL_CACHE_POLICY,EFLMAIL_CACHE_BUDGET,
-   EFLMAIL_CACHE_PIN,EFLMAIL_CACHE_RETRY,EFLMAIL_CACHE_CLEAR,EFLMAIL_CACHE_SEEN,EFLMAIL_CACHE_LABEL,EFLMAIL_CACHE_OBSERVED_SEEN } Eflmail_Cache_Operation;
+   EFLMAIL_CACHE_PIN,EFLMAIL_CACHE_RETRY,EFLMAIL_CACHE_CLEAR,EFLMAIL_CACHE_SEEN,EFLMAIL_CACHE_LABEL,EFLMAIL_CACHE_OBSERVED_SEEN,EFLMAIL_CACHE_DIRECTORY } Eflmail_Cache_Operation;
 typedef struct {
    Eflmail_Cache_Operation op;
+   const char *const *directory_names;size_t directory_count;uint64_t directory_revision;
    Eflmail_Store_Scope scope; uint64_t serial,scan_revision;
    const char *mailbox,*after_folder;
    uint32_t uid,cursor; int newer,account_policy,pin,seen;
@@ -20,7 +21,8 @@ typedef struct {
    const void *raw; size_t length; const char *error;
 } Eflmail_Offline_Request;
 typedef struct {
-   Eflmail_Cache_Operation op; uint64_t serial;
+   Eflmail_Cache_Operation op; uint64_t serial,directory_revision;
+   Eflmail_Folder_Directory directory;
    uint32_t uid,next_uid;
    int status,missing,seen;
    Eflmail_Stored_Account account;

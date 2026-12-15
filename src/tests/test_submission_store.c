@@ -23,7 +23,7 @@ static void migration(const char *path)
    Eflmail_Store *s=NULL;assert(!eflmail_store_open(path,&s));
    char a[33];assert(!eflmail_store_google_account(s,"journal@example.invalid","journal-fixture",a));
    Eflmail_Draft d={.subject="Preserve migration",.body="Synthetic draft"};assert(!eflmail_draft_id_new(d.id));assert(!eflmail_draft_save(s,a,&d,NULL));
-   assert(!execute(s,"DROP TABLE startup_selection; DROP TABLE account_preferences; DROP TABLE submissions; PRAGMA user_version=6; CREATE TABLE submissions(conflict TEXT)"));
+   assert(!execute(s,"DROP TABLE folder_directory; DROP TABLE startup_selection; DROP TABLE account_preferences; DROP TABLE submissions; PRAGMA user_version=6; CREATE TABLE submissions(conflict TEXT)"));
    assert(!eflmail_store_close(s));assert(eflmail_store_open(path,&s)!=0 && !s);
    sqlite3 *db=NULL;assert(sqlite3_open(path,&db)==SQLITE_OK);sqlite3_stmt *st=NULL;
    assert(sqlite3_prepare_v2(db,"PRAGMA user_version",-1,&st,NULL)==SQLITE_OK);
@@ -33,7 +33,7 @@ static void migration(const char *path)
    assert(sqlite3_exec(db,"DROP TABLE submissions",NULL,NULL,NULL)==SQLITE_OK);sqlite3_close(db);
    assert(!eflmail_store_open(path,&s));Eflmail_Draft loaded={0};assert(!eflmail_draft_load(s,a,d.id,&loaded));
    assert(!strcmp(loaded.body,d.body));eflmail_draft_clear(&loaded);check_state(s,a,d.id,EFLMAIL_DELIVERY_NONE,NULL);
-   int version=0;assert(!scalar(s,"PRAGMA user_version",&version) && version==8);assert(!eflmail_store_close(s));unlink(path);
+   int version=0;assert(!scalar(s,"PRAGMA user_version",&version) && version==STORE_SCHEMA_VERSION);assert(!eflmail_store_close(s));unlink(path);
 }
 int main(void)
 {

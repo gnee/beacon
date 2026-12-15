@@ -16,7 +16,7 @@
 #include <glib.h>
 
 #define STORE_APPLICATION_ID 1162235212 /* EFML */
-#define STORE_SCHEMA_VERSION 8
+#define STORE_SCHEMA_VERSION 9
 struct Eflmail_Store {
    sqlite3 *db;
    pthread_t owner;
@@ -196,6 +196,12 @@ static int upgrade_v8(Eflmail_Store *s)
       "CREATE TABLE startup_selection(singleton INTEGER PRIMARY KEY CHECK(singleton=1),account_id TEXT NOT NULL REFERENCES accounts(id)) STRICT;"
       "PRAGMA user_version=8;");
 }
+static int upgrade_v9(Eflmail_Store *s)
+{
+   return execute(s,"CREATE TABLE folder_directory(account_id TEXT NOT NULL REFERENCES accounts(id),"
+      "position INTEGER NOT NULL CHECK(position BETWEEN 0 AND 511),name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 4096),"
+      "PRIMARY KEY(account_id,position),UNIQUE(account_id,name)) STRICT;PRAGMA user_version=9;");
+}
 static int retain_drafts(Eflmail_Store *s,const char *account)
 {
    sqlite3_stmt *st=NULL; int rc=sqlite3_prepare_v2(s->db,
@@ -246,6 +252,7 @@ static int schema(Eflmail_Store *s)
    if (!rc && version<6) rc=upgrade_v6(s);
    if (!rc && version<7) rc=upgrade_v7(s);
    if (!rc && version<8) rc=upgrade_v8(s);
+   if (!rc && version<9) rc=upgrade_v9(s);
    if (!rc) rc=execute(s,"COMMIT");
    if (rc) execute(s,"ROLLBACK");
    return rc;
@@ -1277,3 +1284,5 @@ int eflmail_store_local_get(Eflmail_Store *s,const char *account,const char *id,
 #include "store_labels.inc"
 
 #include "store_drafts.inc"
+
+#include "store_directory.inc"

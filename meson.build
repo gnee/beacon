@@ -481,3 +481,6 @@ test_sessions=executable('test_sessions','src/tests/test_sessions.c','src/sessio
   'src/config.c','src/connection.c','src/imap.c','src/message.c',
   dependencies:[dep_imap_tls,dep_elementary,dep_gio])
 test('sessions',python,args:[files('src/tests/test_sessions.py'),test_sessions],timeout:80)
+
+test_folder_directory=executable('test_folder_directory','src/tests/test_folder_directory.c',dependencies:[dep_sqlite,dep_threads,dep_xml,dep_gio])
+test('folder-directory',test_folder_directory)

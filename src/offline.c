@@ -20,6 +20,7 @@ struct Job {
    char *directory,*profile_key,*email; int explicit_directory;
    Eflmail_Stored_Account metadata;
    Eflmail_Offline_Request request; Eflmail_Offline_Result result;
+   Eflmail_Folder_Directory folder_names;
    char *label_provider,*label_removed,*label_destination;
    char *mailbox,*after,*error,*text,*decode_error; void *raw;
 };
@@ -38,8 +39,13 @@ static void work(void *data,Ecore_Thread *thread)
    if (!*id) r->status=j->email ? eflmail_store_google_account(store,j->email,NULL,id) : eflmail_store_imap_account(store,j->profile_key,&j->metadata,id);
    if (!r->status) r->status=eflmail_store_account_get(store,id,&r->account);
    if (r->status) goto done;
+   if (q->op==EFLMAIL_CACHE_DIRECTORY) {
+      r->status=eflmail_store_folder_directory_set(store,id,q->directory_names,q->directory_count,&j->cancelled);goto done;
+   }
    if (q->op==EFLMAIL_CACHE_OPEN) {
-      r->status=eflmail_store_mailboxes_page(store,id,j->after,&r->folders); goto done;
+      r->status=eflmail_store_folder_directory_get(store,id,&r->directory);
+      if (!r->status) r->status=eflmail_store_mailboxes_page(store,id,j->after,&r->folders);
+      goto done;
    }
    if (q->op==EFLMAIL_CACHE_SELECT) {
       r->status=eflmail_store_mailbox_find(store,id,j->mailbox,&r->state);
@@ -101,6 +107,7 @@ static void complete(void *data,Ecore_Thread *thread)
       if (o->done) o->done(o->data,&j->result,j->result.status ? eflmail_store_result_string(j->result.status) : NULL);
    }
    eflmail_stored_account_clear(&j->metadata); eflmail_stored_account_clear(&j->result.account);
+   eflmail_folder_directory_clear(&j->folder_names);eflmail_folder_directory_clear(&j->result.directory);
    eflmail_message_page_clear(&j->result.page); eflmail_mailbox_page_clear(&j->result.folders);
    g_free(j->label_provider); g_free(j->label_removed); g_free(j->label_destination);
    g_free(j->directory); g_free(j->profile_key); g_free(j->email); g_free(j->mailbox); g_free(j->after); g_free(j->error);
@@ -126,15 +133,30 @@ int eflmail_offline_submit(Eflmail_Offline *o,const Eflmail_Offline_Request *q)
 {
    int writing=q && (q->op==EFLMAIL_CACHE_PUT || q->op==EFLMAIL_CACHE_ERROR);
    if (!o || !q || o->pending || (o->job && !writing) || q->length>EFLMAIL_CACHE_BODY_MAX || (q->length && !q->raw)) return -1;
+   if (q->op==EFLMAIL_CACHE_DIRECTORY) {
+      if (q->directory_count>EFLMAIL_FOLDER_DIRECTORY_MAX || (q->directory_count && !q->directory_names)) return -1;
+      for (size_t i=0;i<q->directory_count;i++) if (!q->directory_names[i] || !*q->directory_names[i] || strnlen(q->directory_names[i],4097)>4096) return -1;
+   }
    Job *j=calloc(1,sizeof *j); if (!j) return -1;
    j->owner=o; atomic_init(&j->cancelled,0); j->directory=g_strdup(o->directory); j->explicit_directory=o->explicit_directory;
    j->profile_key=g_strdup(o->profile_key); j->email=g_strdup(o->email); metadata_copy(&j->metadata,&o->metadata); memcpy(j->metadata.id,o->account_id,33);
    j->request=*q;
+   if (q->op==EFLMAIL_CACHE_DIRECTORY && q->directory_count) {
+      j->folder_names.names=calloc(q->directory_count,sizeof *j->folder_names.names);
+      if (!j->folder_names.names) { j->owner=NULL;complete(j,NULL);return -1; }
+      for (size_t i=0;i<q->directory_count;i++) {
+         char *copy=strdup(q->directory_names[i]);
+         if (!copy) { j->owner=NULL;complete(j,NULL);return -1; }
+         j->folder_names.names[j->folder_names.count++]=copy;
+      }
+      j->request.directory_names=(const char *const *)j->folder_names.names;
+   }
    if (q->op==EFLMAIL_CACHE_LABEL) {
       j->label_provider=g_strdup(q->labels.provider_id); j->label_removed=g_strdup(q->labels.removed_folder); j->label_destination=g_strdup(q->labels.destination);
       j->request.labels.provider_id=j->label_provider; j->request.labels.removed_folder=j->label_removed; j->request.labels.destination=j->label_destination;
    } j->mailbox=g_strdup(q->mailbox); j->after=g_strdup(q->after_folder); j->error=g_strdup(q->error);
    if (q->length) { j->raw=malloc(q->length); if (!j->raw) { j->owner=NULL; complete(j,NULL); return -1; } memcpy(j->raw,q->raw,q->length); }
+   j->result.directory_revision=q->directory_revision;
    j->result.op=q->op; j->result.uid=q->uid; j->result.serial=q->serial; j->result.seen=q->seen;
    if (o->job) { o->pending=j; return 0; }
    return launch(o,j);
