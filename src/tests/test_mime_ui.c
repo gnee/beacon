@@ -80,12 +80,19 @@ static Eina_Bool exercise(void *data)
    if (!phase) {
       on_account_clicked(&app,NULL,NULL); elm_entry_entry_set(app.google_email_entry,"fixture@example.invalid");
       on_google_offline(NULL,NULL,NULL); phase=1;
-   } else if (phase==1 && app.content && app.content->count==2 && !app.requested_uid) {
+   } else if (phase==1 && app.content && app.content->count==3 && !app.requested_uid) {
       CHECK(app.offline_mode && !app.conn && !app.google);
       CHECK(app.content->html && strstr(app.content->html,"<table>"));
       CHECK(!strcmp(app.content->attachments[1].name,"binary.bin"));
+      CHECK(!strcmp(app.content->attachments[2].name,"preview.png") &&
+         !app.content->attachments[2].cid && !strcmp(app.content->attachments[2].type,"image/png"));
+      Eflmail_Preview preview={0};
+      CHECK(!eflmail_attachment_preview_build(app.content,app.content->html,&preview,NULL));
+      CHECK(preview.count==1 && preview.images[0].attachment==2 && preview.html &&
+         strstr(preview.html,"cid:eflmail-preview-"));
+      eflmail_attachment_preview_clear(&preview);
       CHECK(app.attachment_list && app.attachments_visible && !app.attachment_window);
-      CHECK(elm_genlist_items_count(app.attachment_list)==2);
+      CHECK(elm_genlist_items_count(app.attachment_list)==3);
       on_attachments(NULL,NULL,NULL); CHECK(!app.attachments_visible && elm_panes_fixed_get(app.reader_panes));
       on_attachments(NULL,NULL,NULL); CHECK(app.attachments_visible && !elm_panes_fixed_get(app.reader_panes));
       CHECK(!evas_object_visible_get(app.reader_advanced));
@@ -182,9 +189,10 @@ int main(int argc,char **argv)
    const char raw[]="Content-Type: multipart/mixed; boundary=x\r\n\r\n"
       "--x\r\nContent-Type: multipart/alternative; boundary=y\r\n\r\n"
       "--y\r\nContent-Type: text/plain\r\n\r\nSynthetic MIME text\r\n"
-      "--y\r\nContent-Type: text/html\r\n\r\n<table><tr><td>Synthetic HTML</td></tr></table>\r\n--y--\r\n"
+      "--y\r\nContent-Type: text/html\r\n\r\n<table><tr><td>Synthetic HTML</td><td><img src='cid:image'></td></tr></table>\r\n--y--\r\n"
       "--x\r\nContent-Type: image/png\r\nContent-ID: <image>\r\nContent-Transfer-Encoding: base64\r\n\r\nAAEC/w==\r\n"
-      "--x\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=../../binary.bin\r\nContent-Transfer-Encoding: base64\r\n\r\nAAEC/w==\r\n--x--";
+      "--x\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=../../binary.bin\r\nContent-Transfer-Encoding: base64\r\n\r\nAAEC/w==\r\n"
+      "--x\r\nContent-Type: image/png\r\nContent-Disposition: attachment; filename=preview.png\r\nContent-Transfer-Encoding: base64\r\n\r\nAAEC/w==\r\n--x--";
    char path[512],id[33]; snprintf(path,sizeof path,"%s/accounts.sqlite",directory); Eflmail_Store *store=NULL;
    CHECK(!eflmail_store_open(path,&store)); CHECK(!eflmail_store_google_account(store,"fixture@example.invalid","synthetic-mime",id));
    Eflmail_Mailbox_State box={0}; CHECK(!eflmail_store_mailbox_observe(store,id,"INBOX",1,&box));

@@ -40,6 +40,30 @@ title explains that the external application is outside mail protections. The
 system handler is launched asynchronously only after a successful complete save.
 Nothing is auto-opened or executed when selecting a message or attachment.
 
+## Inline previews for ordinary image attachments
+
+Referenced `multipart/related` images (`Content-ID`) were already rendered by
+the protected HTML surface. The reader now also appends ordinary raster image
+attachments that are not referenced by the message HTML: PNG, JPEG, GIF, WebP
+and AVIF, at most 16 images, 8 MiB each and 32 MiB in total. The generated
+section is built locally from the decoded MIME bytes, uses a safe synthetic
+`cid:` when the part has no Content-ID, escapes the filename and keeps the
+existing sandbox/CSP. No URL, external application or active content is
+introduced.
+
+Plain-text (or attachment-only) messages with a previewable image get the same
+protected HTML view; ordinary text without images keeps the native EFL reader.
+SVG is deliberately excluded because it can contain active content. PDF and
+office documents are not embedded: they still require the explicit save/open
+path and its external-application warning. Images with sender-supplied,
+HTML-unsafe Content-IDs are shown through a generated local CID.
+
+Tests cover the selection limits, referenced-image suppression, filename
+escaping, unsafe CIDs, empty/oversized images, end-to-end MIME parsing and the
+existing MIME reader UI with a non-referenced image attachment. This is a
+synthetic/tested increment; physical desktop inspection of a real message with
+many image attachments remains part of the acceptance checklist.
+
 Synthetic tests cover parser bounds/malformed inputs, binary bytes, CID resources,
 encoding/filename decoding, private exclusive saves and symlink refusal. The UI
 fixture opens cached MIME without a connection, interacts with the attachment

@@ -32,7 +32,7 @@ signature_sources=files('src/signature.c','src/signature_html.c','src/rich_text.
 signature_io_sources=files('src/signature_import.c','src/signature_profile.c','src/signature_work.c')
 contact_sources=files('src/contact_work.c','src/contact_book.c','src/contacts.c',
   'src/recipient_completion.c','src/ui_contacts.c','src/ui_contact_completion.c')
-compose_sources=files('src/attachment_work.c','src/ui_compose.c','src/draft.c','src/draft_work.c','src/reply.c','src/reply_work.c','src/accounts.c') + contact_sources + signature_io_sources
+compose_sources=files('src/attachment_work.c','src/attachment_preview.c','src/ui_compose.c','src/draft.c','src/draft_work.c','src/reply.c','src/reply_work.c','src/accounts.c') + contact_sources + signature_io_sources
 submission_sources=files('src/smtp.c','src/recipients.c','src/threading.c','src/encoding.c','src/attachment.c') + signature_sources
 
 executable('eflmail',
@@ -191,6 +191,9 @@ test('offline-ui', python, args: [files('src/tests/test_offline_ui.py'), test_of
 
 test_mime = executable('test_mime', 'src/tests/test_mime.c', 'src/message.c')
 test('mime', test_mime)
+test_attachment_preview = executable('test_attachment_preview', 'src/tests/test_attachment_preview.c',
+  'src/attachment_preview.c', 'src/message.c', dependencies: dep_gio)
+test('attachment-preview', test_attachment_preview)
 
 test_mime_ui = executable('test_mime_ui', 'src/tests/test_mime_ui.c',
   'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources,
