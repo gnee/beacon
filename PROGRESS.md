@@ -4522,3 +4522,32 @@ hide the case. With the policy line temporarily removed, contacts-ui failed 3/3
 runs at phase 141; with the fix it passed 6/6 targeted runs. No retry, exclusion
 or programmatic item selection was added. Full-suite and sanitizer results for
 the resulting commits are recorded with those commits.
+
+### Inline previews for ordinary image attachments (2026-12-15)
+
+User asked whether displayable attachments can appear in the message body.
+CID-referenced images already did; ordinary image attachments (for example a
+PNG sent with `Content-Disposition: attachment` and no Content-ID) only appeared
+in the attachment list. A new `attachment_preview` module selects unreferenced
+PNG/JPEG/GIF/WebP/AVIF attachments and appends a local, escaped section to the
+protected HTML surface, with safe synthetic CIDs when needed. Limits are 16
+images, 8 MiB per image and 32 MiB total. Filenames are HTML-escaped; unsafe
+sender CIDs are replaced; referenced images are not duplicated. SVG (active
+content) and PDF/office documents are deliberately excluded; the latter still
+use explicit save/open and its external-application warning.
+
+Plain-text or attachment-only messages with a previewable image now enable the
+same HTML view with an escaped text wrapper; text without images keeps the
+native EFL reader. The existing attachment list, cancellation, save/open and
+HTML security policy are unchanged. Files: `src/attachment_preview.[ch]`,
+`src/ui_message.inc`, `src/ui_html.inc`, `meson.build`, docs/mime.md and tests.
+
+Validation: new `attachment-preview` unit suite covers referenced-image
+suppression, filename escaping, unsafe CIDs, empty/oversized images, count and
+total limits and end-to-end MIME parsing; `mime-ui` now contains an ordinary
+non-referenced image and checks the preview selection. `meson test -C build`
+**90/90**, 0 failures. ASan/UBSan: `attachment-preview` 1/1 with leak detection;
+`mime-ui` 1/1 with leak detection disabled for the EFL UI. Branch
+`feature/opencode-inline-attachments` based on `f1e345b`; no push, no real
+account or message used. Physical desktop inspection with real image
+attachments remains an acceptance step.
