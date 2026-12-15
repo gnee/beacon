@@ -4578,3 +4578,40 @@ wrapper. Files: `src/notify.[ch]`, `src/tests/test_notify*.c`,
 `src/tests/test_notify.py`, `src/tests/mock_notifications.py`, `meson.build`,
 `docs/notifications.md`. Raccordement to the mailbox flow and physical
 Enlightenment acceptance remain open.
+
+### C4 foundation — background lifecycle, tray icon and relaunch (2026-12-15)
+
+Closing the main window now keeps reception running instead of ending the
+process. `src/single_instance.[ch]` claims one abstract Unix socket per user and
+display before any window is created: a later launcher writes one activation
+request and exits, and the owner raises the existing window through
+`eflmail_ui_activate()`. Ownership disappears with the owner, so a crash leaves
+no stale lock; the gate lives in `src/main.c`, leaving the UI test binaries
+unaffected. `src/tray.[ch]` docks a locally drawn 22x22 envelope into the
+freedesktop.org XEmbed tray from an Ecore fd handler, with no theme, icon file,
+network, image or sound. A missing manager returns an error and the previous
+close-then-quit behaviour remains the fallback. `src/ui_tray.inc` adds the
+Show/Hide and Quit menu, hides on close when a tray exists, and re-shows the
+window if the tray manager disappears so a hidden process stays reachable. The
+existing close barriers run first, so drafts are saved before hiding or quitting.
+
+Two defects found while tracing the contacts barriers were fixed: a Quit
+aborted by a failed contact or draft save left `quitting` set, so a later close
+quitted instead of hiding and a relaunch could not raise the window; and
+`window_deleted()` now prevents any activation from touching a deleted window.
+A real leak found by ASan was fixed in `src/tray.c`: Xlib keeps a GC record
+until `XFreeGC`, which `XCloseDisplay` does not release.
+
+Validation: `single-instance` (ownership, activation, separate display, release,
+invalid arguments), `tray` (dock request, `_XEMBED_INFO`, embedding, click
+coordinates, manager loss, missing manager) and `lifecycle-ui` /
+`lifecycle-fallback-ui` (hide, activation, menu, aborted quit, manager loss,
+explicit quit, no-tray fallback). Full suite green with the new suites.
+ASan/UBSan green for all three; leak detection off for the two suites that start
+Ecore because EFL itself allocates at `ecore_init()`/first loop iteration, with
+no frame from `single_instance.c` or `tray.c` in any report. The new
+lifecycle checks were confirmed to fail without the two fixes above. Files:
+`src/single_instance.[ch]`, `src/tray.[ch]`, `src/ui_tray.inc`, `src/main.c`,
+`src/ui.c`, `src/ui.h`, `src/ui_contacts_app.inc`, `meson.build`,
+`docs/lifecycle.md` and tests. No push; real Enlightenment tray/relaunch
+acceptance remains open.

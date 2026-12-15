@@ -20,6 +20,7 @@ typedef struct Html_Job Html_Job;
 #include "reply_work.h"
 #include "recipients.h"
 #include "ui_calendar.h"
+#include "tray.h"
 #include <Ecore_File.h>
 
 #include <Elementary.h>
@@ -169,6 +170,9 @@ typedef struct
    Eflmail_Reply_Work *reply_job;Eflmail_Content *reply_source;Eflmail_Reply_Mode reply_mode;
    char reply_account[33],reply_profile[65],*reply_identity;
    Eflmail_Calendar_Ui *calendar;
+   Eflmail_Tray *tray;
+   Evas_Object *tray_menu;
+   int quitting,tray_lost;
 } Eflmail_App;
 
 static Eflmail_App app;
@@ -615,7 +619,7 @@ on_account_clicked(void *data, Evas_Object *obj, void *sig)
 static void compose_closed(void *data)
 { Eflmail_App *a=data;a->compose=NULL;if (a->close_after_compose) { a->close_after_compose=0;main_close_requested(a,NULL,NULL); } else reply_controls(); }
 static void compose_save_failed(void *data,Evas_Object *obj,void *event)
-{ Eflmail_App *a=data;(void)obj;(void)event;a->close_after_compose=0;conn_on_status(a,"Draft save failed; window kept open with your text"); }
+{ Eflmail_App *a=data;(void)obj;(void)event;a->close_after_compose=0;a->quitting=0;conn_on_status(a,"Draft save failed; window kept open with your text"); }
 static void compose_view_sent(void *data,Evas_Object *obj,void *event)
 {
    Eflmail_App *a=data;(void)obj;(void)event;
@@ -680,8 +684,21 @@ static void main_close_requested(void *data,Evas_Object *obj,void *event)
    Eflmail_App *a=data;(void)obj;(void)event;
    if (a->contacts) { a->close_after_contacts=1;eflmail_contacts_ui_request_close(a->contacts);return; }
    if (a->compose) { a->close_after_compose=1;eflmail_compose_request_close(a->compose);return; }
+   if (!a->quitting && a->tray && !a->tray_lost) { evas_object_hide(a->win); return; }
+   if (a->tray) { eflmail_tray_free(a->tray); a->tray=NULL; }
    evas_object_del(a->win);
 }
+
+void eflmail_ui_activate(void)
+{
+   if (!app.win || app.quitting) return;
+   evas_object_show(app.win);
+   elm_win_iconified_set(app.win,EINA_FALSE);
+   elm_win_raise(app.win);
+   elm_win_activate(app.win);
+}
+
+#include "ui_tray.inc"
 
 static void calendar_closed(void *data)
 { ((Eflmail_App *)data)->calendar = NULL; }
@@ -707,8 +724,11 @@ static void window_deleted(void *data, Evas *evas, Evas_Object *obj, void *event
 {
    Eflmail_App *a = data;
    (void)evas; (void)obj; (void)event;
+   /* Nothing may show or raise the main window after this point. */
+   a->quitting=1;
    a->close_after_compose=0;
    a->close_after_contacts=0;
+   tray_menu_close();
    if (a->contacts) evas_object_del(a->contacts->win);
    registry_shutdown();
    a->reply_button=a->reply_all_button=a->forward_button=NULL;reply_cancel();free(a->reply_identity);a->reply_identity=NULL;
@@ -1350,9 +1370,16 @@ eflmail_ui_run(int argc, char **argv)
 
    evas_object_resize(win, 1000, 600);
    evas_object_show(win);
+   {
+      char *tray_error=NULL;
+      app.tray=eflmail_tray_new(tray_activated,tray_lost,&app,&tray_error);
+      free(tray_error);
+   }
    if (saved_accounts) registry_start(argc==1 && !app.account_ready);
 
    elm_run();
+   eflmail_tray_free(app.tray); app.tray=NULL;
+   tray_menu_close();
    /* Finish cancelled renderer workers while Ecore still owns child events. */
    while (html_workers || eflmail_search_active() || eflmail_drafts_active() || eflmail_reply_work_active() || eflmail_google_active() || eflmail_accounts_active() || eflmail_attachment_load_active() || eflmail_contact_work_active() || eflmail_signature_work_active()) ecore_main_loop_iterate_may_block(EINA_TRUE);
    eflmail_content_unref(app.content); app.content=NULL;

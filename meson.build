@@ -36,9 +36,11 @@ contact_sources=files('src/contact_work.c','src/contact_book.c','src/contacts.c'
   'src/recipient_completion.c','src/ui_contacts.c','src/ui_contact_completion.c')
 compose_sources=files('src/attachment_work.c','src/attachment_preview.c','src/ui_compose.c','src/draft.c','src/draft_work.c','src/reply.c','src/reply_work.c','src/accounts.c') + contact_sources + signature_io_sources
 submission_sources=files('src/smtp.c','src/recipients.c','src/threading.c','src/encoding.c','src/attachment.c') + signature_sources
+tray_sources=files('src/tray.c')
 
 executable('eflmail',
   'src/main.c',
+  'src/single_instance.c', tray_sources,
   'src/ui.c',
   'src/config.c',
   'src/connection.c',
@@ -55,7 +57,7 @@ executable('eflmail',
   'src/oauth.c',
   'src/secrets.c',
   'src/google.c',
-  dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_sqlite, dep_threads, dep_xml,dep_gio, dep_json, dep_secret],
+  dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_sqlite, dep_threads, dep_xml,dep_gio, dep_json, dep_secret, dependency('x11')],
   install: true)
 
 test_config = executable('test_config',
@@ -82,7 +84,7 @@ python = import('python').find_installation('python3')
 find_program('openssl')
 test('tls', python, args: [files('src/tests/test_tls.py'), test_connection], timeout: 20)
 
-test_ui = executable('test_ui',
+test_ui = executable('test_ui', tray_sources,
   'src/tests/test_ui.c', 'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources, compose_sources, 'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c', 'src/google.c', 'src/oauth.c', 'src/secrets.c', 'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
   dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_xml,dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
 find_program('xvfb-run')
@@ -90,6 +92,11 @@ xvfb = find_program('src/tests/run_xvfb.py')
 test('ui', xvfb, args: ['-a', test_ui, '--demo'], timeout: 10, is_parallel: false)
 test('ui-loopback', python,
   args: [files('src/tests/test_ui_loopback.py'), test_ui, xvfb.full_path()], timeout: 20, is_parallel: false)
+test_lifecycle_ui = executable('test_lifecycle_ui', tray_sources,
+  'src/tests/test_lifecycle_ui.c', 'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources, compose_sources, 'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c', 'src/google.c', 'src/oauth.c', 'src/secrets.c', 'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
+  dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_xml,dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
+test('lifecycle-ui', xvfb, args: ['-a', test_lifecycle_ui], timeout: 20, is_parallel: false)
+test('lifecycle-fallback-ui', xvfb, args: ['-a', test_lifecycle_ui, '--fallback'], timeout: 20, is_parallel: false)
 
 test_message = executable('test_message', 'src/tests/test_message.c', 'src/message.c')
 test('message', test_message)
@@ -103,7 +110,7 @@ test('smtp', python, args: [files('src/tests/test_smtp.py'), test_smtp], timeout
 
 test('smtp-tls', python, args: [files('src/tests/test_tls.py'), test_smtp, 'smtp'], timeout: 20)
 
-test_features = executable('test_features', 'src/tests/test_features.c',
+test_features = executable('test_features', tray_sources, 'src/tests/test_features.c',
   'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources, compose_sources, 'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c', 'src/google.c', 'src/oauth.c', 'src/secrets.c', 'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
   dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_xml,dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
 test('compose-ui', python, args: [files('src/tests/test_compose.py'), test_features, xvfb.full_path()],
@@ -121,7 +128,7 @@ test('feed-ui', python, args: [files('src/tests/test_feed_ui.py'), test_features
 test('account-workflow', python, args: [files('src/tests/test_integrated.py'), test_features, xvfb.full_path()],
   timeout: 30, is_parallel: false)
 
-test_onboarding = executable('test_onboarding', 'src/tests/test_onboarding.c',
+test_onboarding = executable('test_onboarding', tray_sources, 'src/tests/test_onboarding.c',
   'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources,
   compose_sources, 'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c', 'src/google.c', 'src/oauth.c', 'src/secrets.c', 'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
   dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_xml,dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
@@ -155,7 +162,7 @@ test('google', python, args: [files('src/tests/test_google.py'), test_google], t
 test_xoauth = executable('test_xoauth', 'src/tests/test_xoauth.c', 'src/connection.c', 'src/imap.c', 'src/message.c', dependencies: [dep_elementary, dep_imap_tls])
 test('xoauth', python, args: [files('src/tests/test_xoauth.py'), test_xoauth], timeout: 30)
 
-test_google_ui = executable('test_google_ui', 'src/tests/test_google_ui.c',
+test_google_ui = executable('test_google_ui', tray_sources, 'src/tests/test_google_ui.c',
   'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources,
   compose_sources, 'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c',
   'src/google.c', 'src/oauth.c', 'src/secrets.c', 'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
@@ -168,7 +175,7 @@ test_history = executable('test_history', 'src/tests/test_history.c', 'src/histo
   'src/connection.c', 'src/imap.c', 'src/message.c', dependencies: [dep_imap_tls, dep_elementary, dep_xml,dep_gio, dep_sqlite, dep_threads])
 test('history', python, args: [files('src/tests/test_history.py'), test_history], timeout: 65)
 
-test_history_ui = executable('test_history_ui', 'src/tests/test_history_ui.c',
+test_history_ui = executable('test_history_ui', tray_sources, 'src/tests/test_history_ui.c',
   'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources,
   compose_sources, 'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c',
   'src/google.c', 'src/oauth.c', 'src/secrets.c', 'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
@@ -183,7 +190,7 @@ test_offline = executable('test_offline', 'src/tests/test_offline.c', 'src/offli
   dependencies: [dep_elementary, dep_xml,dep_gio, dep_sqlite, dep_threads])
 test('offline', test_offline)
 
-test_offline_ui = executable('test_offline_ui', 'src/tests/test_offline_ui.c',
+test_offline_ui = executable('test_offline_ui', tray_sources, 'src/tests/test_offline_ui.c',
   'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources,
   compose_sources, 'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c',
   'src/google.c', 'src/oauth.c', 'src/secrets.c', 'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
@@ -212,7 +219,16 @@ test_notify_dbus = executable('test_notify_dbus', 'src/tests/test_notify_dbus.c'
 test('notify-dbus', python, args: [files('src/tests/test_notify.py'), test_notify_dbus],
   timeout: 40, is_parallel: false)
 
-test_mime_ui = executable('test_mime_ui', 'src/tests/test_mime_ui.c',
+test_single_instance = executable('test_single_instance',
+  'src/tests/test_single_instance.c', 'src/single_instance.c',
+  dependencies: dep_ecore)
+test('single-instance', test_single_instance)
+
+test_tray = executable('test_tray', 'src/tests/test_tray.c', 'src/tray.c',
+  dependencies: [dep_ecore, dependency('x11')])
+test('tray', xvfb, args: ['-a', test_tray], timeout: 20)
+
+test_mime_ui = executable('test_mime_ui', tray_sources, 'src/tests/test_mime_ui.c',
   'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources,
   compose_sources, 'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c',
   'src/google.c', 'src/oauth.c', 'src/secrets.c', 'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
@@ -247,7 +263,7 @@ endif
 
 headless_wm = executable('headless_wm', 'src/tests/headless_wm.c', dependencies: dependency('x11'))
 if dep_webkit.found() and dep_webkit_extension.found() and dep_xembed.found()
-  test_embed_ui = executable('test_embed_ui', 'src/tests/test_embed_ui.c',
+  test_embed_ui = executable('test_embed_ui', tray_sources, 'src/tests/test_embed_ui.c',
     'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources,
     compose_sources, 'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c',
     'src/google.c', 'src/oauth.c', 'src/secrets.c', 'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
@@ -261,7 +277,7 @@ if dep_webkit.found() and dep_webkit_extension.found() and dep_xembed.found()
     timeout: 40, is_parallel: false, depends: [test_html, html_filter])
 endif
 
-test_actions_ui = executable('test_actions_ui', 'src/tests/test_actions_ui.c',
+test_actions_ui = executable('test_actions_ui', tray_sources, 'src/tests/test_actions_ui.c',
   'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources,
   compose_sources, 'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c',
   'src/google.c', 'src/oauth.c', 'src/secrets.c', 'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
@@ -269,7 +285,7 @@ test_actions_ui = executable('test_actions_ui', 'src/tests/test_actions_ui.c',
 test('actions-ui', python, args: [files('src/tests/test_actions.py'), test_actions_ui, xvfb.full_path(), headless_wm, '--ui'],
   timeout: 110, is_parallel: false)
 
-test_search_ui = executable('test_search_ui', 'src/tests/test_search_ui.c',
+test_search_ui = executable('test_search_ui', tray_sources, 'src/tests/test_search_ui.c',
   'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources,
   compose_sources, 'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c',
   'src/google.c', 'src/oauth.c', 'src/secrets.c', 'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
@@ -296,7 +312,7 @@ if dep_webkit.found() and dep_webkit_extension.found()
     timeout: 40, is_parallel: false, depends: html_test_dependencies)
 endif
 
-test_renderer_env = executable('test_renderer_env', 'src/tests/test_renderer_env.c',
+test_renderer_env = executable('test_renderer_env', tray_sources, 'src/tests/test_renderer_env.c',
   'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources,
   compose_sources, 'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c',
   'src/google.c', 'src/oauth.c', 'src/secrets.c', 'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
@@ -311,7 +327,7 @@ test('trash', python, args: [files('src/tests/test_trash.py'), test_labels], tim
 test_external_flags = executable('test_external_flags', 'src/tests/test_external_flags.c',
   'src/connection.c', 'src/imap.c', 'src/message.c', dependencies: [dep_imap_tls, dep_elementary])
 test('external-flags', python, args: [files('src/tests/test_external_flags.py'), test_external_flags], timeout: 45, is_parallel: false)
-test_external_flags_ui = executable('test_external_flags_ui', 'src/tests/test_external_flags_ui.c',
+test_external_flags_ui = executable('test_external_flags_ui', tray_sources, 'src/tests/test_external_flags_ui.c',
   'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources, compose_sources,
   'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c', 'src/google.c', 'src/oauth.c', 'src/secrets.c',
   'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
@@ -326,7 +342,7 @@ test_trash_store = executable('test_trash_store', 'src/tests/test_trash_store.c'
   dependencies: [dep_xml, dep_gio, dep_sqlite, dep_threads])
 test('trash-store', test_trash_store)
 
-test_labels_ui = executable('test_labels_ui', 'src/tests/test_labels_ui.c',
+test_labels_ui = executable('test_labels_ui', tray_sources, 'src/tests/test_labels_ui.c',
   'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources,
   compose_sources, 'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c',
   'src/google.c', 'src/oauth.c', 'src/secrets.c', 'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
@@ -355,7 +371,7 @@ test('accounts-store', test_accounts_store)
 test_accounts = executable('test_accounts', 'src/tests/test_accounts.c', 'src/accounts.c', 'src/store.c', 'src/config.c',
   dependencies: [dep_sqlite, dep_threads, dep_xml, dep_gio, dep_elementary])
 test('accounts', test_accounts)
-test_accounts_ui = executable('test_accounts_ui', 'src/tests/test_accounts_ui.c',
+test_accounts_ui = executable('test_accounts_ui', tray_sources, 'src/tests/test_accounts_ui.c',
   'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources, compose_sources,
   'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c', 'src/google.c', 'src/oauth.c', 'src/secrets.c',
   'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
@@ -366,7 +382,7 @@ test_submission_ui = executable('test_submission_ui', 'src/tests/test_submission
   'src/google.c', 'src/oauth.c', 'src/secrets.c',
   dependencies: [dep_imap_tls, dep_sqlite, dep_threads, dep_xml, dep_gio, dep_json, dep_elementary, dep_curl, dep_secret])
 test('submission-ui', python, args: [files('src/tests/test_submission_ui.py'), test_submission_ui, xvfb.full_path(), headless_wm], timeout: 100, is_parallel: false)
-test_google_submission_ui = executable('test_google_submission_ui', 'src/tests/test_google_submission_ui.c',
+test_google_submission_ui = executable('test_google_submission_ui', tray_sources, 'src/tests/test_google_submission_ui.c',
   'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources, compose_sources,
   'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c', 'src/google.c', 'src/oauth.c', 'src/secrets.c',
   'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
@@ -377,12 +393,12 @@ test_draft_work = executable('test_draft_work', 'src/tests/test_draft_work.c', '
   dependencies: [dep_sqlite, dep_threads, dep_xml,dep_gio, dep_json, dep_elementary])
 test('draft-work', test_draft_work)
 
-test_drafts_ui = executable('test_drafts_ui', 'src/tests/test_drafts_ui.c',
+test_drafts_ui = executable('test_drafts_ui', tray_sources, 'src/tests/test_drafts_ui.c',
   'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources, compose_sources, 'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c', 'src/google.c', 'src/oauth.c', 'src/secrets.c', 'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
   dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_xml,dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
 test('drafts-ui', xvfb, args: ['-a', '-s', '-screen 0 1280x1024x24', python.full_path(), files('src/tests/test_x11_ui.py'), headless_wm, test_drafts_ui], timeout: 40, is_parallel: false)
 
-test_compose_guards = executable('test_compose_guards', 'src/tests/test_compose_guards.c',
+test_compose_guards = executable('test_compose_guards', tray_sources, 'src/tests/test_compose_guards.c',
   'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources, compose_sources, 'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c', 'src/google.c', 'src/oauth.c', 'src/secrets.c', 'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
   dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_xml,dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
 test('compose-guards', xvfb, args: ['-a', '-s', '-screen 0 1280x1024x24', python.full_path(), files('src/tests/test_x11_ui.py'), headless_wm, test_compose_guards], timeout: 40, is_parallel: false)
@@ -415,7 +431,7 @@ test_reply_work = executable('test_reply_work', 'src/tests/test_reply_work.c', '
   dependencies: [dep_elementary,dep_gio,dep_xml,dep_json,dep_sqlite,dep_threads])
 test('reply-work', test_reply_work)
 
-test_reply_ui = executable('test_reply_ui', 'src/tests/test_reply_ui.c',
+test_reply_ui = executable('test_reply_ui', tray_sources, 'src/tests/test_reply_ui.c',
   'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources, compose_sources, 'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c', 'src/google.c', 'src/oauth.c', 'src/secrets.c', 'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
   dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_xml,dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
 test('reply-ui', xvfb, args: ['-a', '-s', '-screen 0 1280x1024x24', python.full_path(), files('src/tests/test_x11_ui.py'), headless_wm, test_reply_ui], timeout: 40, is_parallel: false)
@@ -440,7 +456,7 @@ test_completion=executable('test_recipient_completion', 'src/tests/test_recipien
   'src/recipient_completion.c','src/recipients.c', dependencies: dep_gio)
 test('recipient-completion',test_completion)
 
-test_contacts_ui=executable('test_contacts_ui', 'src/tests/test_contacts_ui.c',
+test_contacts_ui=executable('test_contacts_ui', tray_sources, 'src/tests/test_contacts_ui.c',
   'src/config.c','src/connection.c','src/imap.c','src/message.c',submission_sources,compose_sources,
   'src/calendar.c','src/ui_calendar.c','src/feed.c','src/google.c','src/oauth.c','src/secrets.c',
   'src/store.c','src/history.c','src/search.c','src/offline.c',
