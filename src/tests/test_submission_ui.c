@@ -50,6 +50,8 @@ static Eina_Bool exercise(void *data)
       open_composer();c=composer;
       input(c->to,"to@example.invalid");input(c->cc,"cc@example.invalid");input(c->bcc,"hidden@example.invalid");
       input(c->subject,"Durable attempt");input(c->body,"Synthetic durable submission\n.dot");
+      /* Formatted bodies are submitted as HTML plus a plain alternative. */
+      elm_entry_select_all(c->body);CHECK(!eflmail_compose_format(c,"b"));
       if (!strcmp(mode,"success")) {
          static const unsigned char bytes[]={'s','u','b','m','i','s','s','i','o','n',' ',0x00,0xff,'\n','.','d','o','t'};
          char path[512];snprintf(path,sizeof path,"%s/submission notes.txt",directory);

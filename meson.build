@@ -358,12 +358,19 @@ test_compose_guards = executable('test_compose_guards', 'src/tests/test_compose_
   dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_xml,dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
 test('compose-guards', xvfb, args: ['-a', '-s', '-screen 0 1280x1024x24', python.full_path(), files('src/tests/test_x11_ui.py'), headless_wm, test_compose_guards], timeout: 40, is_parallel: false)
 
+test_compose_format_ui = executable('test_compose_format_ui', 'src/tests/test_compose_format_ui.c',
+  'src/config.c', 'src/connection.c', 'src/imap.c', 'src/message.c', submission_sources, compose_sources, 'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c', 'src/google.c', 'src/oauth.c', 'src/secrets.c', 'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
+  dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_xml,dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
+test('compose-format-ui', xvfb, args: ['-a', '-s', '-screen 0 1280x1024x24', python.full_path(), files('src/tests/test_x11_ui.py'), headless_wm, test_compose_format_ui], timeout: 40, is_parallel: false)
+
 test_recipients = executable('test_recipients', 'src/tests/test_recipients.c', 'src/recipients.c', dependencies: [dep_xml,dep_gio])
 test('recipients', test_recipients)
 test_smtp_multi = executable('test_smtp_multi', 'src/tests/test_smtp_multi.c', submission_sources, dependencies: [dep_imap_tls,dep_elementary,dep_xml,dep_gio])
 test('smtp-multi', python, args: [files('src/tests/test_smtp_multi.py'), test_smtp_multi], timeout: 40)
 test_smtp_attachment = executable('test_smtp_attachment', 'src/tests/test_smtp_attachment.c', submission_sources, dependencies: [dep_imap_tls,dep_elementary,dep_xml,dep_gio])
 test('smtp-attachment', python, args: [files('src/tests/test_smtp_attachment.py'), test_smtp_attachment], timeout: 40)
+test_smtp_rich = executable('test_smtp_rich', 'src/tests/test_smtp_rich.c', submission_sources, dependencies: [dep_imap_tls,dep_elementary,dep_xml,dep_gio])
+test('smtp-rich', python, args: [files('src/tests/test_smtp_rich.py'), test_smtp_rich], timeout: 40)
 test_smtp_oauth = executable('test_smtp_oauth', 'src/tests/test_smtp_oauth.c', submission_sources, dependencies: [dep_imap_tls,dep_elementary,dep_xml,dep_gio])
 test('smtp-oauth', python, args: [files('src/tests/test_smtp_oauth.py'), test_smtp_oauth], timeout: 40)
 test_threading = executable('test_threading', 'src/tests/test_threading.c', 'src/threading.c', dependencies: [dep_xml,dep_gio])

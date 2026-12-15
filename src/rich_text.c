@@ -572,6 +572,15 @@ char *eflmail_rich_to_plain(const char *markup)
    return out.data;
 }
 
+int eflmail_rich_has_formatting(const char *markup)
+{
+   char *normal = eflmail_rich_normalize(markup);
+   if (!normal) return 0;
+   int found = strstr(normal,"<b>") || strstr(normal,"<i>") || strstr(normal,"<u>") || strstr(normal,"<a ");
+   free(normal);
+   return !!found;
+}
+
 static int html_tag(Buf *out, const Tag *t)
 {
    if (t->empty) {

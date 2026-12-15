@@ -79,6 +79,19 @@ base64 line bounds and the final terminator. Native `drafts-ui`, `compose-guards
 save/restore, busy rejection and real outbound multipart payloads through the
 existing send routes.
 
+## HTML alternative
+
+`Eflmail_Submission.html_body` is an optional complete UTF-8 HTML document. The
+composer supplies it only when the body carries emphasis or links; unformatted
+text keeps the single-part `text/plain` format above. With HTML the message
+becomes `multipart/alternative` holding the plain body first and the HTML second,
+and with attachments that alternative is the first part of the `multipart/mixed`
+message. Both bodies are base64 with canonical CRLF line endings. The HTML body
+is limited to 512 KiB, must be valid UTF-8 and may not contain control characters
+other than tab, carriage return and line feed; these checks run before any
+connection. `smtp-rich` reconstructs all three shapes from a loopback sink and
+confirms that invalid HTML is refused without a connection.
+
 ## Durable attempts and restart
 
 Generic Send requires working local draft storage. Every explicit click validates

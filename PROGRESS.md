@@ -4162,3 +4162,35 @@ documented EFL baseline (3940 bytes in 34 allocations from Ecore initialization,
 no application frame) and pass with leak detection disabled, as do draft-work,
 drafts-ui, compose-guards and attachment-load-ui. `git diff --check` passes. No
 real account, real send or push was involved.
+
+
+### Rich composition completed: formatting toolbar, links and HTML alternative (2026-12-15)
+
+Rich-text slice B4 on `feature/opencode-rich-compose`, based on
+`integration/daily-use` 84ec36e. A native Bold/Italic/Underline toolbar toggles
+its style on the current body selection. Link… opens a native dialog whose
+address is trimmed and restricted to http, https or mailto; the selected text
+becomes the label, and without a selection the address becomes its own label.
+Remove link unwraps a selected link. Formatting and links are refused while the
+editor is saving, sending, restoring or closing, and the link dialog is deleted
+with its editor. A body carrying emphasis or links is submitted as
+`multipart/alternative` (plain text first, generated HTML second; nested as the
+first part of `multipart/mixed` when attachments are present). Unformatted text
+keeps the single-part `text/plain` format, so earlier wire tests are unchanged.
+Both alternatives derive from the same canonical markup.
+
+Validation on this exact source: `meson compile -C build` exit 0; complete suite
+`meson test -C build` passes **84/84** (82 + `smtp-rich` + `compose-format-ui`),
+exit 0. `smtp-rich` rebuilds HTML only, HTML with an attachment, the unchanged
+legacy format and the refusal of invalid HTML without a connection from a
+loopback sink. `compose-format-ui` covers toggle, nesting, link insert/remove,
+the dialog, empty-selection and locked-editor refusals, HTML capture and dialog
+cleanup. `submission-ui` now formats its body in the editor and asserts the HTML
+alternative on the wire in every mode. Strict ASan/UBSan in /tmp/eflmail-asan:
+`rich-text`, `drafts` and `submission-store` pass with leak detection enabled;
+`compose-format-ui`, `submission-ui` and `smtp-rich` pass with leak detection
+disabled for the documented EFL baseline (`smtp-rich`: 4148 bytes in the
+libeina/libecore_con queue, no application frame). `git diff --check` passes.
+Not exercised: physical-desktop formatting, real sends, and a formatted Gmail
+body end to end (`google-submission-ui` still sends plain text through the same
+submission structure).

@@ -21,6 +21,7 @@ static void done(void *,int,const char *);
 static void google_cancel_refresh(Eflmail_Compose *);
 static void attachment_remove_clicked(void *,Evas_Object *,void *);
 static void attachment_refresh(Eflmail_Compose *);
+static void format_controls(Eflmail_Compose *);
 #include "ui_compose_drafts.inc"
 #include "ui_compose_google.inc"
 
@@ -57,10 +58,16 @@ static void send_clicked(void *data, Evas_Object *obj, void *event)
    char *subject = elm_entry_markup_to_utf8(elm_entry_entry_get(c->subject));
    char *body = body_plain_capture(c);
    char *cc=elm_entry_markup_to_utf8(elm_entry_entry_get(c->cc)),*bcc=elm_entry_markup_to_utf8(elm_entry_entry_get(c->bcc));
+   int html_failed=0;
+   char *html=body ? eflmail_compose_body_html(c,&html_failed) : NULL;
+   if (!body || html_failed) {
+      free(from);free(to);free(cc);free(bcc);free(subject);free(body);free(html);
+      show_status(c,body ? "Could not prepare the HTML alternative; nothing sent." : "Could not read the message body.");return;
+   }
    char *error = NULL;
    Eflmail_Smtp_Cbs cbs = {.data = c, .status = show_status, .done = done};
    char message_id[64];snprintf(message_id,sizeof message_id,"<%s@eflmail.local>",c->attempt);
-   Eflmail_Submission message={.from=from,.to=to,.cc=cc,.bcc=bcc,.subject=subject,.body=body,.in_reply_to=c->in_reply_to,.references=c->thread_references,.message_id=message_id,.attachments=c->attachments,.attachment_count=c->attachment_count};
+   Eflmail_Submission message={.from=from,.to=to,.cc=cc,.bcc=bcc,.subject=subject,.body=body,.html_body=html,.in_reply_to=c->in_reply_to,.references=c->thread_references,.message_id=message_id,.attachments=c->attachments,.attachment_count=c->attachment_count};
    int identity_ok=1;
    if (c->google_enabled) {
       Eflmail_Recipients recipients={0};
@@ -71,7 +78,7 @@ static void send_clicked(void *data, Evas_Object *obj, void *event)
       eflmail_recipients_clear(&recipients);
    }
    if (identity_ok) c->smtp = eflmail_smtp_new_message(&c->account,&message,&cbs,&error);
-   free(from); free(to);free(cc);free(bcc); free(subject); free(body);
+   free(from); free(to);free(cc);free(bcc); free(subject); free(body); free(html);
    if (!c->smtp) { show_status(c, error ? error : "Could not prepare message"); free(error); return; }
    c->send_cancelled=0;c->send_after_save=1;save_draft_clicked(c,NULL,NULL);
    if (c->draft_busy) { c->result=1;draft_controls(c); }
@@ -142,6 +149,7 @@ static void destroyed(void *data, Evas *evas, Evas_Object *obj, void *event)
    Eflmail_Compose *c = data;
    (void)evas; (void)obj; (void)event;
    if (c->draft_popup) evas_object_del(c->draft_popup);
+   if (c->link_dialog) evas_object_del(c->link_dialog);
    if (c->google_cleanup) ecore_job_del(c->google_cleanup);
    eflmail_google_free(c->google);google_settings_clear(c);
    eflmail_attachment_list_clear(c->attachments,c->attachment_count);
@@ -279,6 +287,142 @@ static void attachment_remove_clicked(void *data,Evas_Object *obj,void *event)
    uintptr_t encoded=(uintptr_t)evas_object_data_get(obj,"eflmail-attachment-index");
    if (encoded) eflmail_compose_attachment_remove(c,encoded-1);
 }
+static int format_locked(Eflmail_Compose *c)
+{
+   return c->draft_busy || c->loading || c->close_after_save || c->attachment_close_pending ||
+      c->attachment_load || c->result==1 || c->result==2 || c->result==-2;
+}
+static void format_controls(Eflmail_Compose *c)
+{
+   Evas_Object *buttons[]={c->bold_button,c->italic_button,c->underline_button,c->link_button,c->unlink_button};
+   for (unsigned i=0;i<sizeof buttons / sizeof *buttons;i++)
+      if (buttons[i]) elm_object_disabled_set(buttons[i],c->loading || c->close_after_save ||
+         c->attachment_close_pending || c->attachment_load || c->result==1 || c->result==2 || c->result==-2);
+}
+static char *selected_markup(Eflmail_Compose *c)
+{
+   const char *selection=elm_entry_selection_get(c->body);
+   return selection && *selection ? eflmail_rich_normalize(selection) : NULL;
+}
+/* Wrap the selection, or unwrap it when it already carries exactly this pair. */
+static int wrap_selection(Eflmail_Compose *c,const char *open,const char *close)
+{
+   char *selection=selected_markup(c);
+   if (!selection) { show_status(c,"Select text in the message first.");return -1; }
+   size_t n=strlen(selection),o=strlen(open),cl=strlen(close);
+   char *insert=NULL;
+   if (n>o+cl && !strncmp(selection,open,o) && !strcmp(selection+n-cl,close)) insert=strndup(selection+o,n-o-cl);
+   else if (asprintf(&insert,"%s%s%s",open,selection,close)<0) insert=NULL;
+   free(selection);
+   if (!insert) { show_status(c,"Out of memory applying formatting.");return -1; }
+   elm_entry_entry_insert(c->body,insert);
+   free(insert);
+   show_status(c,"Formatting applied.");return 0;
+}
+static char *attribute_escape(const char *text)
+{
+   char *out=malloc(strlen(text)*6+1);
+   if (!out) return NULL;
+   char *p=out;
+   for (;*text;text++) {
+      if (*text=='&') { memcpy(p,"&amp;",5);p+=5; }
+      else if (*text=='"') { memcpy(p,"&quot;",6);p+=6; }
+      else if (*text=='\'') { memcpy(p,"&apos;",6);p+=6; }
+      else *p++=*text;
+   }
+   *p=0;return out;
+}
+int eflmail_compose_format(Eflmail_Compose *c,const char *tag)
+{
+   if (!c || !tag || (strcmp(tag,"b") && strcmp(tag,"i") && strcmp(tag,"u"))) return -1;
+   if (format_locked(c)) { show_status(c,"Formatting cannot be changed now.");return -1; }
+   char open[4],close[5];
+   snprintf(open,sizeof open,"<%s>",tag);snprintf(close,sizeof close,"</%s>",tag);
+   return wrap_selection(c,open,close);
+}
+int eflmail_compose_link(Eflmail_Compose *c,const char *url)
+{
+   static const char open[]="<a href=\"";
+   if (!c) return -1;
+   if (format_locked(c)) { show_status(c,"Links cannot be changed now.");return -1; }
+   char *selection=selected_markup(c);
+   if (!url) {
+      size_t n=selection ? strlen(selection) : 0;
+      const char *label=selection ? strchr(selection+sizeof open-1,'>') : NULL;
+      if (!label || n<sizeof open-1+4 || (size_t)(label-selection)>=n-4 || strcmp(selection+n-4,"</a>")) {
+         free(selection);show_status(c,"Select exactly one link to remove it.");return -1;
+      }
+      char *inner=strndup(label+1,n-4-(size_t)(label-selection)-1);
+      elm_entry_entry_insert(c->body,inner ? inner : "");free(inner);free(selection);
+      show_status(c,"Link removed.");return 0;
+   }
+   if (!eflmail_rich_url_valid(url)) { free(selection);show_status(c,"Links accept http, https or mailto addresses only.");return -1; }
+   char *escaped=attribute_escape(url),*text=selection ? NULL : eflmail_rich_from_plain(url),*insert=NULL;
+   if (escaped && (selection || text)) asprintf(&insert,"<a href=\"%s\">%s</a>",escaped,selection ? selection : text);
+   free(escaped);free(text);free(selection);
+   if (!insert) { show_status(c,"Out of memory inserting the link.");return -1; }
+   elm_entry_entry_insert(c->body,insert);free(insert);
+   show_status(c,"Link inserted.");return 0;
+}
+static int format_space(char c)
+{ return c==' ' || c=='\t' || c=='\r' || c=='\n'; }
+static void link_dialog_deleted(void *data,Evas *evas,Evas_Object *obj,void *event)
+{ Eflmail_Compose *c=data;(void)evas;(void)obj;(void)event;c->link_dialog=NULL; }
+static void link_cancel(void *data,Evas_Object *obj,void *event)
+{ Eflmail_Compose *c=data;(void)obj;(void)event;if (c->link_dialog) evas_object_del(c->link_dialog); }
+static void link_apply(void *data,Evas_Object *obj,void *event)
+{
+   Eflmail_Compose *c=data;(void)obj;(void)event;
+   if (!c->link_dialog) return;
+   Evas_Object *entry=evas_object_data_get(c->link_dialog,"eflmail-link-entry");
+   char *url=elm_entry_markup_to_utf8(elm_entry_entry_get(entry));
+   char *end=url ? url+strlen(url) : NULL;
+   while (end && end>url && format_space(end[-1])) *--end=0;
+   char *start=url;
+   while (start && format_space(*start)) start++;
+   if (start && *start && !eflmail_compose_link(c,start) && c->link_dialog) evas_object_del(c->link_dialog);
+   free(url);
+}
+static void link_clicked(void *data,Evas_Object *obj,void *event)
+{
+   Eflmail_Compose *c=data;(void)obj;(void)event;
+   if (format_locked(c)) { show_status(c,"Links cannot be changed now.");return; }
+   if (c->link_dialog) { elm_win_raise(c->link_dialog);return; }
+   Evas_Object *dialog=elm_win_add(c->win,"compose-link",ELM_WIN_DIALOG_BASIC);
+   if (!dialog) { show_status(c,"Could not open the link dialog.");return; }
+   elm_win_title_set(dialog,"Insert link — Eflmail");elm_win_autodel_set(dialog,EINA_TRUE);
+   c->link_dialog=dialog;
+   evas_object_event_callback_add(dialog,EVAS_CALLBACK_DEL,link_dialog_deleted,c);
+   Evas_Object *box=elm_box_add(dialog);evas_object_size_hint_weight_set(box,EVAS_HINT_EXPAND,EVAS_HINT_EXPAND);
+   elm_win_resize_object_add(dialog,box);evas_object_show(box);
+   Evas_Object *label=elm_label_add(box);elm_object_text_set(label,"Link address (http, https or mailto)");
+   elm_box_pack_end(box,label);evas_object_show(label);
+   Evas_Object *entry=elm_entry_add(box);elm_entry_single_line_set(entry,EINA_TRUE);elm_entry_scrollable_set(entry,EINA_FALSE);
+   evas_object_size_hint_weight_set(entry,EVAS_HINT_EXPAND,0);evas_object_size_hint_align_set(entry,EVAS_HINT_FILL,0.5);
+   evas_object_data_set(dialog,"eflmail-link-entry",entry);elm_box_pack_end(box,entry);evas_object_show(entry);
+   Evas_Object *buttons=elm_box_add(box);elm_box_horizontal_set(buttons,EINA_TRUE);elm_box_pack_end(box,buttons);evas_object_show(buttons);
+   Evas_Object *ok=elm_button_add(buttons);elm_object_text_set(ok,"Insert link");
+   evas_object_smart_callback_add(ok,"clicked",link_apply,c);evas_object_data_set(dialog,"eflmail-link-ok",ok);
+   elm_box_pack_end(buttons,ok);evas_object_show(ok);
+   Evas_Object *cancel=elm_button_add(buttons);elm_object_text_set(cancel,"Cancel");
+   evas_object_smart_callback_add(cancel,"clicked",link_cancel,c);elm_box_pack_end(buttons,cancel);evas_object_show(cancel);
+   evas_object_resize(dialog,440,150);evas_object_show(dialog);elm_object_focus_set(entry,EINA_TRUE);
+}
+static void bold_clicked(void *data,Evas_Object *obj,void *event)
+{ (void)obj;(void)event;eflmail_compose_format(data,"b"); }
+static void italic_clicked(void *data,Evas_Object *obj,void *event)
+{ (void)obj;(void)event;eflmail_compose_format(data,"i"); }
+static void underline_clicked(void *data,Evas_Object *obj,void *event)
+{ (void)obj;(void)event;eflmail_compose_format(data,"u"); }
+static void unlink_clicked(void *data,Evas_Object *obj,void *event)
+{ (void)obj;(void)event;eflmail_compose_link(data,NULL); }
+static Evas_Object *format_button(Evas_Object *box,const char *text,Evas_Smart_Cb clicked,Eflmail_Compose *c)
+{
+   Evas_Object *button=elm_button_add(box);elm_object_text_set(button,text);
+   evas_object_smart_callback_add(button,"clicked",clicked,c);
+   evas_object_size_hint_weight_set(button,0,0);evas_object_size_hint_align_set(button,0,0.5);
+   evas_object_show(button);elm_box_pack_end(box,button);return button;
+}
 Eflmail_Compose *eflmail_compose_open(Evas_Object *parent, const Eflmail_Account *a,
                                       void (*closed)(void *), void *data)
 {
@@ -306,6 +450,14 @@ Eflmail_Compose *eflmail_compose_open(Evas_Object *parent, const Eflmail_Account
    c->cc=entry(box,"Cc",1);c->bcc=entry(box,"Bcc (hidden recipients)",1);
    c->subject = entry(box, "Subject", 1);
    c->body = entry(box, "Message (bold, italic, underline and links supported)", 0);
+   c->format_box=elm_box_add(box);elm_box_horizontal_set(c->format_box,EINA_TRUE);
+   evas_object_size_hint_weight_set(c->format_box,EVAS_HINT_EXPAND,0);evas_object_size_hint_align_set(c->format_box,EVAS_HINT_FILL,0);
+   evas_object_show(c->format_box);elm_box_pack_end(box,c->format_box);
+   c->bold_button=format_button(c->format_box,"Bold",bold_clicked,c);
+   c->italic_button=format_button(c->format_box,"Italic",italic_clicked,c);
+   c->underline_button=format_button(c->format_box,"Underline",underline_clicked,c);
+   c->link_button=format_button(c->format_box,"Link…",link_clicked,c);
+   c->unlink_button=format_button(c->format_box,"Remove link",unlink_clicked,c);
    Evas_Object *attach_label=elm_label_add(box);
    elm_object_text_set(attach_label,"Attachments (10 files maximum, 10 MiB total)");
    evas_object_size_hint_align_set(attach_label,EVAS_HINT_FILL,.5);
