@@ -159,7 +159,14 @@ with tempfile.TemporaryDirectory(prefix='eflmail-google-submit-ca-') as cert_dir
                             assert message.get_content_type() == 'multipart/mixed'
                             body = message.get_body(preferencelist=('plain',))
                             assert body and body.get_content_type() == 'text/plain'
-                            assert body.get_content().rstrip() == 'Synthetic Gmail reply\r\n.dot'
+                            assert body.get_content().rstrip().startswith('Synthetic Gmail reply\r\n.dot\r\n\r\n-- \r\nOAuth signature')
+                            html = message.get_body(preferencelist=('html',))
+                            assert html and '<strong>Synthetic Gmail reply</strong>' in html.get_content()
+                            images = [p for p in message.walk() if p.get_content_type() == 'image/png']
+                            assert len(images) == 1 and images[0].get_content_disposition() == 'inline'
+                            signature = json.loads(json.loads(snapshot)['signature'])
+                            assert 'cid:' + signature['assets'][0]['cid'] in html.get_content()
+                            assert images[0].get_payload(decode=True) == base64.b64decode(signature['assets'][0]['data'])
                             attachments = list(message.iter_attachments())
                             assert len(attachments) == 1
                             assert attachments[0].get_filename() == 'google attachment.txt'

@@ -38,8 +38,12 @@ canonical and to derive back to the stored plain body modulo line endings (CRLF
 and lone CR both normalize to LF). The derived markup is bounded independently
 from the plain fields so that escaping expansion (at most five bytes per byte
 for `&amp;`) never makes a previously valid draft unloadable or unsavable;
-content whose markup expansion exceeds this bound is rejected explicitly. HTML
-bodies, signatures and Content-ID assets still need later format versions.
+content whose markup expansion exceeds this bound is rejected explicitly. Signature-bearing drafts use version 5: an additional strict versioned signature
+snapshot stores the identity, sanitized HTML, derived plain text and exact CID
+image bytes. It is separate from the editable body and must match the saved From
+identity. Profiles updated after saving never replace this restored snapshot.
+Drafts without signatures remain version 4; versions 1–4 remain readable. See
+[signatures](signatures.md) for limits and MIME delivery.
 
 `eflmail_draft_list` returns at most 32 draft ids per page, ordered by id within
 one account, with an explicit continuation flag. It does not load payloads,

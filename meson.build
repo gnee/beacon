@@ -10,6 +10,7 @@ synthetic_env.unset('EFLMAIL_GOOGLE_CLIENT_ID')
 synthetic_env.unset('EFLMAIL_CALENDAR_FILE')
 synthetic_env.set('EFLMAIL_RESTORE_ACCOUNTS','0')
 synthetic_env.set('EFLMAIL_CONTACTS','0')
+synthetic_env.set('EFLMAIL_SIGNATURES','0')
 add_test_setup('synthetic', env: synthetic_env, is_default: true)
 
 dep_elementary = dependency('elementary', version: '>=1.22')
@@ -27,10 +28,12 @@ dep_json = dependency('json-c', version: '>=0.15')
 dep_gio = dependency('gio-2.0')
 dep_xml = dependency('libxml-2.0', version: '>=2.10')
 
+signature_sources=files('src/signature.c','src/signature_html.c','src/rich_text.c')
+signature_io_sources=files('src/signature_import.c','src/signature_profile.c','src/signature_work.c')
 contact_sources=files('src/contact_work.c','src/contact_book.c','src/contacts.c',
   'src/recipient_completion.c','src/ui_contacts.c','src/ui_contact_completion.c')
-compose_sources=files('src/attachment_work.c','src/ui_compose.c','src/draft.c','src/draft_work.c','src/reply.c','src/reply_work.c','src/accounts.c','src/rich_text.c') + contact_sources
-submission_sources=files('src/smtp.c','src/recipients.c','src/threading.c','src/encoding.c','src/attachment.c')
+compose_sources=files('src/attachment_work.c','src/ui_compose.c','src/draft.c','src/draft_work.c','src/reply.c','src/reply_work.c','src/accounts.c') + contact_sources + signature_io_sources
+submission_sources=files('src/smtp.c','src/recipients.c','src/threading.c','src/encoding.c','src/attachment.c') + signature_sources
 
 executable('eflmail',
   'src/main.c',
@@ -93,7 +96,7 @@ test('monitor', python,
 test('ui-monitor', python,
   args: [files('src/tests/test_ui_loopback.py'), test_ui, xvfb.full_path(), '--monitor'], timeout: 20, is_parallel: false)
 
-test_smtp = executable('test_smtp', 'src/tests/test_smtp.c', submission_sources, dependencies: [dep_imap_tls,dep_elementary,dep_xml,dep_gio])
+test_smtp = executable('test_smtp', 'src/tests/test_smtp.c', submission_sources, dependencies: [dep_imap_tls,dep_elementary,dep_xml,dep_gio,dep_json])
 test('smtp', python, args: [files('src/tests/test_smtp.py'), test_smtp], timeout: 30)
 
 test('smtp-tls', python, args: [files('src/tests/test_tls.py'), test_smtp, 'smtp'], timeout: 20)
@@ -318,10 +321,12 @@ test('attachment', test_attachment)
 test_rich_text = executable('test_rich_text', 'src/tests/test_rich_text.c', 'src/rich_text.c',
   dependencies: dep_gio)
 test('rich-text', test_rich_text)
-test_drafts = executable('test_drafts', 'src/tests/test_drafts.c', 'src/draft.c','src/threading.c', 'src/store.c', 'src/encoding.c', 'src/attachment.c', 'src/rich_text.c',
+test_drafts = executable('test_drafts', 'src/tests/test_drafts.c', 'src/draft.c','src/threading.c', 'src/store.c', 'src/encoding.c', 'src/attachment.c',
+  signature_sources,'src/recipients.c',
   dependencies: [dep_sqlite, dep_threads, dep_xml,dep_gio, dep_json])
 test('drafts', test_drafts)
-test_submission_store = executable('test_submission_store', 'src/tests/test_submission_store.c', 'src/draft.c', 'src/threading.c', 'src/encoding.c', 'src/attachment.c', 'src/rich_text.c',
+test_submission_store = executable('test_submission_store', 'src/tests/test_submission_store.c', 'src/draft.c', 'src/threading.c', 'src/encoding.c', 'src/attachment.c',
+  signature_sources,'src/recipients.c',
   dependencies: [dep_sqlite, dep_threads, dep_xml, dep_gio, dep_json])
 test('submission-store', test_submission_store)
 test_accounts_store = executable('test_accounts_store', 'src/tests/test_accounts_store.c',
@@ -337,7 +342,7 @@ test_accounts_ui = executable('test_accounts_ui', 'src/tests/test_accounts_ui.c'
   dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_xml, dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
 test('accounts-ui', python, args: [files('src/tests/test_accounts_ui.py'), test_accounts_ui, xvfb.full_path(), headless_wm], timeout: 110, is_parallel: false)
 test_submission_ui = executable('test_submission_ui', 'src/tests/test_submission_ui.c',
-  'src/ui_compose.c', 'src/attachment_work.c', 'src/config.c', 'src/draft.c', 'src/draft_work.c', 'src/store.c', 'src/rich_text.c', submission_sources, contact_sources,
+  'src/ui_compose.c', 'src/attachment_work.c', signature_io_sources, 'src/config.c', 'src/draft.c', 'src/draft_work.c', 'src/store.c', submission_sources, contact_sources,
   'src/google.c', 'src/oauth.c', 'src/secrets.c',
   dependencies: [dep_imap_tls, dep_sqlite, dep_threads, dep_xml, dep_gio, dep_json, dep_elementary, dep_curl, dep_secret])
 test('submission-ui', python, args: [files('src/tests/test_submission_ui.py'), test_submission_ui, xvfb.full_path(), headless_wm], timeout: 100, is_parallel: false)
@@ -347,7 +352,8 @@ test_google_submission_ui = executable('test_google_submission_ui', 'src/tests/t
   'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
   dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_xml, dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
 test('google-submission-ui', python, args: [files('src/tests/test_google_submission_ui.py'), test_google_submission_ui, xvfb.full_path(), headless_wm], timeout: 150, is_parallel: false)
-test_draft_work = executable('test_draft_work', 'src/tests/test_draft_work.c', 'src/draft.c','src/threading.c', 'src/draft_work.c', 'src/store.c', 'src/encoding.c', 'src/attachment.c', 'src/rich_text.c',
+test_draft_work = executable('test_draft_work', 'src/tests/test_draft_work.c', 'src/draft.c','src/threading.c', 'src/draft_work.c', 'src/store.c', 'src/encoding.c', 'src/attachment.c',
+  signature_sources,'src/recipients.c',
   dependencies: [dep_sqlite, dep_threads, dep_xml,dep_gio, dep_json, dep_elementary])
 test('draft-work', test_draft_work)
 
@@ -368,19 +374,19 @@ test('compose-format-ui', xvfb, args: ['-a', '-s', '-screen 0 1280x1024x24', pyt
 
 test_recipients = executable('test_recipients', 'src/tests/test_recipients.c', 'src/recipients.c', dependencies: [dep_xml,dep_gio])
 test('recipients', test_recipients)
-test_smtp_multi = executable('test_smtp_multi', 'src/tests/test_smtp_multi.c', submission_sources, dependencies: [dep_imap_tls,dep_elementary,dep_xml,dep_gio])
+test_smtp_multi = executable('test_smtp_multi', 'src/tests/test_smtp_multi.c', submission_sources, dependencies: [dep_imap_tls,dep_elementary,dep_xml,dep_gio,dep_json])
 test('smtp-multi', python, args: [files('src/tests/test_smtp_multi.py'), test_smtp_multi], timeout: 40)
-test_smtp_attachment = executable('test_smtp_attachment', 'src/tests/test_smtp_attachment.c', submission_sources, dependencies: [dep_imap_tls,dep_elementary,dep_xml,dep_gio])
+test_smtp_attachment = executable('test_smtp_attachment', 'src/tests/test_smtp_attachment.c', submission_sources, dependencies: [dep_imap_tls,dep_elementary,dep_xml,dep_gio,dep_json])
 test('smtp-attachment', python, args: [files('src/tests/test_smtp_attachment.py'), test_smtp_attachment], timeout: 40)
-test_smtp_rich = executable('test_smtp_rich', 'src/tests/test_smtp_rich.c', submission_sources, dependencies: [dep_imap_tls,dep_elementary,dep_xml,dep_gio])
+test_smtp_rich = executable('test_smtp_rich', 'src/tests/test_smtp_rich.c', submission_sources, dependencies: [dep_imap_tls,dep_elementary,dep_xml,dep_gio,dep_json])
 test('smtp-rich', python, args: [files('src/tests/test_smtp_rich.py'), test_smtp_rich], timeout: 40)
-test_smtp_oauth = executable('test_smtp_oauth', 'src/tests/test_smtp_oauth.c', submission_sources, dependencies: [dep_imap_tls,dep_elementary,dep_xml,dep_gio])
+test_smtp_oauth = executable('test_smtp_oauth', 'src/tests/test_smtp_oauth.c', submission_sources, dependencies: [dep_imap_tls,dep_elementary,dep_xml,dep_gio,dep_json])
 test('smtp-oauth', python, args: [files('src/tests/test_smtp_oauth.py'), test_smtp_oauth], timeout: 40)
 test_threading = executable('test_threading', 'src/tests/test_threading.c', 'src/threading.c', dependencies: [dep_xml,dep_gio])
 test('threading', test_threading)
 test_reply_headers = executable('test_reply_headers', 'src/tests/test_reply_headers.c', 'src/message.c', dependencies: dep_elementary)
 test('reply-headers', test_reply_headers)
-reply_model_sources=files('src/reply.c','src/recipients.c','src/message.c','src/draft.c','src/threading.c','src/store.c','src/encoding.c','src/attachment.c','src/rich_text.c')
+reply_model_sources=files('src/reply.c','src/recipients.c','src/message.c','src/draft.c','src/threading.c','src/store.c','src/encoding.c','src/attachment.c') + signature_sources
 test_reply = executable('test_reply', 'src/tests/test_reply.c', reply_model_sources,
   dependencies: [dep_xml,dep_gio,dep_json,dep_sqlite,dep_threads])
 test('reply', test_reply)
@@ -428,9 +434,24 @@ attachment_work_test=executable('test_attachment_work',
 test('attachment-work',attachment_work_test,timeout: 10)
 
 attachment_load_ui=executable('test_attachment_load_ui',
-  'src/tests/test_attachment_load_ui.c','src/ui_compose.c','src/attachment_work.c','src/rich_text.c',contact_sources,
+  'src/tests/test_attachment_load_ui.c','src/ui_compose.c','src/attachment_work.c',signature_io_sources,contact_sources,
   'src/config.c','src/draft.c','src/draft_work.c','src/store.c',submission_sources,
   'src/google.c','src/oauth.c','src/secrets.c',
   dependencies: [dep_imap_tls,dep_sqlite,dep_threads,dep_xml,dep_gio,dep_json,dep_elementary,dep_curl,dep_secret],
   link_args: ['-Wl,--wrap=read'])
 test('attachment-load-ui',xvfb,args: ['-a',attachment_load_ui],timeout: 15,is_parallel: false)
+
+# Signature profiles and imported CID snapshots use disposable fixtures only.
+test_signature=executable('test_signature','src/tests/test_signature.c',signature_sources,signature_io_sources,
+  'src/attachment.c','src/encoding.c','src/recipients.c',
+  dependencies: [dep_gio,dep_xml,dep_json,dep_curl,dep_elementary])
+test('signature',test_signature)
+test_signature_ui=executable('test_signature_ui','src/tests/test_signature_ui.c','src/message.c',
+  'src/config.c', 'src/store.c','src/google.c','src/oauth.c','src/secrets.c',
+  compose_sources,submission_sources,
+  dependencies: [dep_imap_tls,dep_elementary,dep_gio,dep_xml,dep_json,dep_curl,dep_secret,dep_sqlite,dep_threads],link_args:['-Wl,--wrap=openat64'])
+test('signature-ui',xvfb,args: ['-a','-s','-screen 0 1280x1024x24',python.full_path(),files('src/tests/test_x11_ui.py'),headless_wm,test_signature_ui],timeout:40,is_parallel:false)
+test_signature_https=executable('test_signature_https','src/tests/test_signature_https.c',
+  signature_sources,signature_io_sources,'src/attachment.c','src/encoding.c','src/recipients.c',
+  dependencies:[dep_gio,dep_xml,dep_json,dep_curl,dep_elementary],link_args:['-Wl,--wrap=curl_easy_perform'])
+test('signature-https',python,args:[files('src/tests/test_signature_https.py'),test_signature_https],timeout:40)

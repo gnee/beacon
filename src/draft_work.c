@@ -119,7 +119,7 @@ static int snapshot_request(Eflmail_Drafts *d,const Eflmail_Draft *draft,Eflmail
    out->from=g_strdup(draft->from);out->to=g_strdup(draft->to);out->cc=g_strdup(draft->cc);out->bcc=g_strdup(draft->bcc);
    out->subject=g_strdup(draft->subject);out->body=g_strdup(draft->body);out->body_markup=g_strdup(draft->body_markup);
    out->in_reply_to=g_strdup(draft->in_reply_to);out->references=g_strdup(draft->references);
-   if (eflmail_attachment_list_copy(&out->attachments,&out->attachment_count,draft->attachments,draft->attachment_count)) {
+   if (eflmail_signature_copy(&out->signature,&draft->signature) || eflmail_attachment_list_copy(&out->attachments,&out->attachment_count,draft->attachments,draft->attachment_count)) {
       eflmail_draft_clear(out);eflmail_stored_account_clear(&j->metadata);g_free(j->directory);free(j);return -1;
    }
    return launch(d,j);

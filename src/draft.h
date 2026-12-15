@@ -3,6 +3,7 @@
 #include "store.h"
 #include "message.h"
 #include "rich_text.h"
+#include "signature.h"
 /* Worker-only local drafts. No SMTP, IMAP, credential or body-cache access.
  * Recipient fields preserve unfinished input; sending validation is separate.
  * Attachments are bounded binary data persisted in the same atomic draft row. */
@@ -17,6 +18,7 @@ typedef struct {
    char *in_reply_to,*references;
    Eflmail_Attachment *attachments;
    size_t attachment_count;
+   Eflmail_Signature signature; /* Immutable signature snapshot, separate from body edits. */
 } Eflmail_Draft;
 typedef struct {
    char ids[EFLMAIL_DRAFT_PAGE_SIZE][EFLMAIL_STORE_ID_SIZE];

@@ -2,6 +2,7 @@
 #define EFLMAIL_SMTP_H
 #include "config.h"
 #include "message.h"
+#include "signature.h"
 typedef struct Eflmail_Smtp Eflmail_Smtp;
 typedef enum {
    EFLMAIL_SMTP_NOT_STARTED,
@@ -21,6 +22,7 @@ typedef struct {
    /* Optional complete UTF-8 HTML document. When present the message carries a
     * multipart/alternative with the plain body first and this HTML second. */
    const char *html_body;
+   const Eflmail_Signature *signature; /* Validated immutable CID assets. */
    /* Bounded outgoing attachments; copied while the message is built. The
     * plain-text body remains the first part of a multipart/mixed message. */
    const Eflmail_Attachment *attachments;

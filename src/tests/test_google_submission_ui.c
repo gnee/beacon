@@ -2,6 +2,7 @@
 #define EFLMAIL_TESTING
 #include "../ui.c"
 #include "../secrets.h"
+#include "../encoding.h"
 #include <assert.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -82,9 +83,16 @@ static Eina_Bool exercise(void *data)
             !memcmp(c->attachments[0].data,bytes,sizeof bytes));
       }
       if (!strcmp(mode,"wrong-from")) input(c->from,"other@example.invalid");
+      if (!strcmp(mode,"success")) {
+         elm_entry_entry_set(c->body,"<b>Synthetic Gmail reply</b><br>.dot");
+         CHECK(!eflmail_compose_signatures_set(c,directory));phase=201;return ECORE_CALLBACK_RENEW;
+      }
       evas_object_smart_callback_call(c->send,"clicked",NULL);
       if (!strcmp(mode,"wrong-from")) { CHECK(!c->smtp && !c->google_pending && !c->draft_busy);phase=7; }
       else { CHECK(c->draft_busy);phase=3; }
+   } else if (phase==201 && !c->signature_busy && !c->signature_timer) {
+      CHECK(c->signature.count==1 && strstr(c->signature.html,"OAuth signature"));
+      evas_object_smart_callback_call(c->send,"clicked",NULL);CHECK(c->draft_busy);phase=3;
    } else if (phase==3 && !c) {
       CHECK(!strcmp(mode,"close-refresh"));finished=1;evas_object_del(app.win);return ECORE_CALLBACK_CANCEL;
    } else if (phase==3 && c && !c->draft_busy && !c->google_pending && !c->google_cleanup && c->result!=1) {
@@ -125,6 +133,14 @@ int main(int argc,char **argv)
    char path[512];snprintf(path,sizeof path,"%s/accounts.sqlite",directory);Eflmail_Store *store=NULL;
    assert(!eflmail_store_open(path,&store));assert(!eflmail_store_google_account(store,"fixture@example.invalid","fixture-subject",identity));
    assert(!eflmail_store_google_account(store,"other@example.invalid","fixture-other",other_id));assert(!eflmail_store_close(store));
+   if (!strcmp(mode,"success")) {
+      const char *encoded="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
+      unsigned char *image=NULL;size_t n=0;assert(!eflmail_base64_decode(encoded,strlen(encoded),&image,&n));
+      snprintf(path,sizeof path,"%s/logo.png",directory);assert(g_file_set_contents(path,(const char *)image,n,NULL));free(image);
+      snprintf(path,sizeof path,"%s/signature.html",directory);assert(g_file_set_contents(path,"<table><tr><td>OAuth signature</td><td><img width='174' height='65' src='logo.png'></td></tr></table>",-1,NULL));
+      Eflmail_Signature signature={0};char *error=NULL;assert(!eflmail_signature_import(path,"fixture@example.invalid",0,NULL,&signature,&error));
+      assert(!eflmail_signature_profile_save(directory,identity,&signature,NULL,&error));eflmail_signature_clear(&signature);
+   }
    if (strcmp(mode,"missing-secret")) { pthread_t worker;assert(!pthread_create(&worker,NULL,seed,NULL));assert(!pthread_join(worker,NULL) && seed_ok); }
    elm_init(1,argv);ecore_con_init();
    int fd=socket(AF_UNIX,SOCK_STREAM,0);assert(fd>=0);struct sockaddr_un address={.sun_family=AF_UNIX};

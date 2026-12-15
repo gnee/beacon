@@ -17,6 +17,11 @@ char *eflmail_compose_body_html(Eflmail_Compose *c,int *failed)
    if (!markup) { if (failed) *failed=1;return NULL; }
    if (eflmail_rich_has_formatting(markup) && !(html=eflmail_rich_to_html(markup)) && failed) *failed=1;
    free(markup);
+   const Eflmail_Signature *signature=active_signature(c);
+   if (signature && signature->html && *signature->html) {
+      char *combined=eflmail_signature_html(signature,html,elm_entry_entry_get(c->body));free(html);html=combined;
+      if (!html && failed) *failed=1;
+   }
    return html;
 }
 static int draft_capture(Eflmail_Compose *c,Eflmail_Draft *d)
@@ -29,7 +34,7 @@ static int draft_capture(Eflmail_Compose *c,Eflmail_Draft *d)
    d->body=d->body_markup ? eflmail_rich_to_plain(d->body_markup) : NULL;
    d->in_reply_to=strdup(c->in_reply_to ? c->in_reply_to : "");d->references=strdup(c->thread_references ? c->thread_references : "");
    d->attachments=NULL;d->attachment_count=0;
-   if (!d->body || !d->body_markup || eflmail_attachment_list_copy(&d->attachments,&d->attachment_count,c->attachments,c->attachment_count)) {
+   if (!d->body || !d->body_markup || eflmail_signature_copy(&d->signature,active_signature(c)) || eflmail_attachment_list_copy(&d->attachments,&d->attachment_count,c->attachments,c->attachment_count)) {
       eflmail_draft_clear(d);return -1;
    }
    return 0;
@@ -41,6 +46,7 @@ static int draft_matches(Eflmail_Compose *c,const Eflmail_Draft *d)
    const char *b[]={d->from,d->to,d->cc,d->bcc,d->subject,d->body,d->body_markup,d->in_reply_to,d->references};int equal=1;
    for (unsigned i=0;i<sizeof a / sizeof *a;i++) if (!a[i] || strcmp(a[i],b[i] ? b[i] : "")) equal=0;
    if (!eflmail_attachment_list_equal(now.attachments,now.attachment_count,d->attachments,d->attachment_count)) equal=0;
+   if (!eflmail_signature_equal(&now.signature,&d->signature)) equal=0;
    eflmail_draft_clear(&now);return equal;
 }
 static void baseline_copy(Eflmail_Compose *c,const Eflmail_Draft *d)
@@ -51,6 +57,7 @@ static void baseline_copy(Eflmail_Compose *c,const Eflmail_Draft *d)
    c->baseline.subject=strdup(d->subject ? d->subject : "");c->baseline.body=strdup(d->body ? d->body : "");
    c->baseline.body_markup=strdup(d->body_markup ? d->body_markup : "");
    c->baseline.in_reply_to=strdup(d->in_reply_to ? d->in_reply_to : "");c->baseline.references=strdup(d->references ? d->references : "");
+   eflmail_signature_copy(&c->baseline.signature,&d->signature);
    eflmail_attachment_list_copy(&c->baseline.attachments,&c->baseline.attachment_count,d->attachments,d->attachment_count);
 }
 static void cancel_prepared_send(Eflmail_Compose *c)
@@ -75,6 +82,7 @@ static void draft_controls(Eflmail_Compose *c)
    Evas_Object *entries[]={c->from,c->to,c->cc,c->bcc,c->subject,c->body};
    for (unsigned i=0;i<6;i++) elm_object_disabled_set(entries[i],c->loading || c->attachment_close_pending || c->close_after_save || c->result==1 || c->result==2 || c->result==-2);
    if (c->attach_button) elm_object_disabled_set(c->attach_button,c->loading || c->attachment_close_pending || c->close_after_save || c->attachment_load || c->draft_busy || c->result==1 || c->result==2 || c->result==-2);
+   signature_controls(c);
    format_controls(c);
 }
 static void draft_changed(void *data,Evas_Object *obj,void *event)
@@ -136,7 +144,7 @@ static void draft_completed(void *data,const Eflmail_Draft_Result *r)
       show_status(c,text ? text : "Draft operation failed; text retained");free(text);draft_controls(c);
       evas_object_smart_callback_call(c->win,"draft,save,error",NULL);return;
    }
-   compose_contacts_ready(c);
+   compose_contacts_ready(c);signature_ready(c);
    if (r->op==EFLMAIL_DRAFT_RESOLVE && c->close_after_save) { eflmail_compose_request_close(c);return; }
    if (r->op==EFLMAIL_DRAFT_SAVE) {
       c->dirty=!draft_matches(c,&r->draft);baseline_copy(c,&r->draft);
@@ -161,6 +169,12 @@ static void draft_completed(void *data,const Eflmail_Draft_Result *r)
       eflmail_attachment_list_clear(c->attachments,c->attachment_count);c->attachments=NULL;c->attachment_count=0;
       eflmail_attachment_list_copy(&c->attachments,&c->attachment_count,d->attachments,d->attachment_count);
       attachment_refresh(c);
+      if (c->signature_timer) { ecore_timer_del(c->signature_timer);c->signature_timer=NULL; }
+      eflmail_signature_work_free(c->signature_work);c->signature_work=NULL;c->signature_busy=0;c->signature_error=0;
+      eflmail_signature_clear(&c->signature);eflmail_signature_copy(&c->signature,&d->signature);
+      free(c->signature_identity);c->signature_identity=eflmail_signature_identity(d->from);c->signature_keep_snapshot=1;
+      if (c->signature_include) elm_check_state_set(c->signature_include,!!d->signature.identity);
+      signature_display(c);
       memcpy(c->draft_id,d->id,33);baseline_copy(c,d);c->revision++;c->dirty=0;c->loading=0;c->result=0;
       memcpy(c->attempt,r->delivery.attempt,33);c->send_committed=0;
       if (r->delivery.state==EFLMAIL_DELIVERY_ACCEPTED) {
@@ -186,7 +200,8 @@ static void draft_completed(void *data,const Eflmail_Draft_Result *r)
 static void save_draft_clicked(void *data,Evas_Object *obj,void *event)
 {
    Eflmail_Compose *c=data;(void)obj;(void)event;
-   if (!c->drafts || c->attachment_load || c->draft_busy || c->result==1 || c->result==2) return;
+   signature_refresh(c);
+   if (!c->drafts || c->attachment_load || c->signature_busy || c->signature_timer || c->draft_busy || c->result==1 || c->result==2) return;
    Eflmail_Draft d={0};
    if (draft_capture(c,&d)) { show_status(c,"Could not copy attachments; draft not saved. Your text remains in this window.");return; }
    int rc=eflmail_drafts_save(c->drafts,&d);eflmail_draft_clear(&d);
@@ -215,7 +230,7 @@ static void new_draft_clicked(void *data,Evas_Object *obj,void *event)
    eflmail_attachment_list_clear(c->attachments,c->attachment_count);c->attachments=NULL;c->attachment_count=0;attachment_refresh(c);
    c->loading=0;
    free(c->in_reply_to);free(c->thread_references);c->in_reply_to=c->thread_references=NULL;
-   eflmail_draft_id_new(c->draft_id);eflmail_draft_clear(&c->baseline);draft_capture(c,&c->baseline);c->revision++;c->dirty=0;c->result=0;draft_controls(c);show_status(c,"New local draft. Previously saved drafts are retained.");
+   eflmail_draft_id_new(c->draft_id);eflmail_draft_clear(&c->baseline);draft_capture(c,&c->baseline);c->revision++;c->dirty=0;c->result=0;draft_controls(c);show_status(c,"New local draft. Previously saved drafts are retained.");c->signature_keep_snapshot=0;free(c->signature_identity);c->signature_identity=NULL;signature_refresh(c);
 }
 static int draft_attach(Eflmail_Compose *c,Eflmail_Drafts *d)
 {
@@ -249,7 +264,7 @@ int eflmail_compose_prefill(Eflmail_Compose *c,const Eflmail_Draft *d)
    free(c->in_reply_to);free(c->thread_references);c->in_reply_to=strdup(d->in_reply_to ? d->in_reply_to : "");c->thread_references=strdup(d->references ? d->references : "");
    eflmail_attachment_list_clear(c->attachments,c->attachment_count);
    c->attachments=attachments;c->attachment_count=attachment_count;attachment_refresh(c);
-   c->loading=0;c->revision++;c->dirty=1;draft_controls(c);show_status(c,"Reply/forward prepared locally. Review recipients and account before sending.");return 0;
+   c->loading=0;c->revision++;c->dirty=1;signature_refresh(c);draft_controls(c);show_status(c,"Reply/forward prepared locally. Review recipients and account before sending.");return 0;
 }
 void eflmail_compose_send_allowed(Eflmail_Compose *c,int allowed)
 {
@@ -264,6 +279,8 @@ void eflmail_compose_send_allowed(Eflmail_Compose *c,int allowed)
 void eflmail_compose_request_close(Eflmail_Compose *c)
 {
    if (!c) return;
+   signature_refresh(c);
+   if (c->signature_busy || c->signature_timer) { c->signature_close_pending=1;draft_controls(c);show_status(c,"Finishing signature preparation before saving and closing…");return; }
    if (c->attachment_load) {
       c->attachment_close_pending=1;draft_controls(c);
       show_status(c,"Finishing attachment loading before saving and closing…");return;

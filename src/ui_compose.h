@@ -6,6 +6,7 @@
 #include "google.h"
 #include "attachment_work.h"
 #include "ui_contact_completion.h"
+#include "signature_work.h"
 typedef struct {
    Evas_Object *win, *from, *to, *subject, *body, *status, *send;
    Evas_Object *cc,*bcc,*save_draft,*restore_draft,*new_draft,*close_button,*identity;
@@ -20,6 +21,13 @@ typedef struct {
    Evas_Object *contacts_box,*contacts_pending,*contacts_manage;
    Eflmail_Contact_Completion *completion;
    char *contacts_directory;char contacts_expected[33];
+   Eflmail_Signature signature;
+   Eflmail_Signature_Work *signature_work;
+   Ecore_Timer *signature_timer;
+   Evas_Object *signature_settings,*signature_dialog,*signature_context,*signature_images;
+   Evas_Object *signature_box,*signature_include,*signature_import,*signature_download,*signature_clear,*signature_preview,*signature_label;
+   char *signature_directory,*signature_identity;
+   int signature_importing,signature_busy,signature_error,signature_close_pending,signature_keep_snapshot;
    Eflmail_Draft baseline;
    char *in_reply_to,*thread_references;
    char draft_id[33],draft_after[33],draft_account[33];
@@ -47,6 +55,10 @@ int eflmail_compose_profile_drafts_set(Eflmail_Compose *,const char *directory,c
 /* Pinned draft account; NULL id waits for profile resolution. No account switch
  * can rebind this composer to another account's contacts. */
 int eflmail_compose_contacts_set(Eflmail_Compose *,const char *directory,const char *account_id);
+/* Import is explicit and asynchronous, including any opt-in HTTPS acquisition.
+ * Signatures stay separate from body edits, pinned to saved account and From. */
+int eflmail_compose_signatures_set(Eflmail_Compose *,const char *directory);
+int eflmail_compose_signature_import(Eflmail_Compose *,const char *html_file,int download,char **error);
 /* Bind before editing to this composer's explicit saved Google account. Copies
  * endpoint/directory settings; the protected grant supplies client credentials.
  * Every explicit Send refreshes its own token. Does not authorize a live send. */
