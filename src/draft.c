@@ -1,6 +1,7 @@
 #include "draft.h"
 #include "attachment.h"
 #include "encoding.h"
+#include "rich_text.h"
 #include "threading.h"
 #include <glib.h>
 #include <json-c/json.h>
@@ -22,46 +23,79 @@ int eflmail_draft_id_new(char id[EFLMAIL_STORE_ID_SIZE])
 void eflmail_draft_clear(Eflmail_Draft *d)
 {
    if (!d) return;
-   free(d->from); free(d->to); free(d->cc); free(d->bcc); free(d->subject); free(d->body);free(d->in_reply_to);free(d->references);
+   free(d->from); free(d->to); free(d->cc); free(d->bcc); free(d->subject); free(d->body);free(d->body_markup);free(d->in_reply_to);free(d->references);
    eflmail_attachment_list_clear(d->attachments,d->attachment_count);
    memset(d,0,sizeof *d);
+}
+/* The plain body and its canonical markup form describe the same text; both
+ * are compared with CRLF and lone CR normalized to LF, matching how
+ * eflmail_rich_from_plain maps every line ending to <br>. */
+static int plain_matches(const char *body,const char *plain)
+{
+   if (!body) body="";
+   if (!plain) plain="";
+   for (;;) {
+      char b=*body,t=*plain;
+      body++;plain++;
+      if (b=='\r') { b='\n'; if (*body=='\n') body++; }
+      if (t=='\r') { t='\n'; if (*plain=='\n') plain++; }
+      if (b!=t) return 0;
+      if (!b) return 1;
+   }
 }
 static int draft_write(Eflmail_Store *store,const char *account,const Eflmail_Draft *d,
    const char *attempt,Eflmail_Delivery *delivery,const atomic_bool *cancel)
 {
    if (!valid_id(account) || !d || !valid_id(d->id) ||
        !eflmail_attachment_list_valid(d->attachments,d->attachment_count)) return EFLMAIL_STORE_INVALID;
-   const char *fields[]={d->from,d->to,d->cc,d->bcc,d->subject,d->body,d->in_reply_to,d->references};
+   char *markup = d->body_markup ? eflmail_rich_normalize(d->body_markup) :
+      eflmail_rich_from_plain(d->body ? d->body : "");
+   char *derived = markup ? eflmail_rich_to_plain(markup) : NULL;
+   if (!markup || !derived || (d->body && !plain_matches(d->body,derived))) {
+      free(markup);free(derived);return EFLMAIL_STORE_INVALID;
+   }
+   /* The plain body is stored exactly as provided; a markup-only caller gets
+    * the text derived from its canonical markup. Plain fields keep the legacy
+    * v1-v3 budget; the derived markup is bounded on its own so resaving a
+    * legacy draft never fails on expansion. */
+   const char *plain = d->body ? d->body : derived;
+   const char *fields[]={d->from,d->to,d->cc,d->bcc,d->subject,plain,d->in_reply_to,d->references};
+   if (strlen(markup) > EFLMAIL_RICH_TEXT_MAX) { free(markup);free(derived);return EFLMAIL_STORE_INVALID; }
    size_t total=0;
    for (unsigned i=0;i<G_N_ELEMENTS(fields);i++) {
       size_t n=fields[i] ? strnlen(fields[i],EFLMAIL_DRAFT_TEXT_MAX+1u) : 0;
-      if (n>EFLMAIL_DRAFT_TEXT_MAX || n>EFLMAIL_DRAFT_TEXT_MAX-total || (fields[i] && !g_utf8_validate(fields[i],(gssize)n,NULL))) return EFLMAIL_STORE_INVALID;
+      if (n>EFLMAIL_DRAFT_TEXT_MAX || n>EFLMAIL_DRAFT_TEXT_MAX-total || (fields[i] && !g_utf8_validate(fields[i],(gssize)n,NULL))) {
+         free(markup);free(derived);return EFLMAIL_STORE_INVALID;
+      }
       total+=n;
    }
-   if (!eflmail_thread_ids_valid(d->in_reply_to,1) || !eflmail_thread_ids_valid(d->references,EFLMAIL_THREAD_IDS)) return EFLMAIL_STORE_INVALID;
+   if (!eflmail_thread_ids_valid(d->in_reply_to,1) || !eflmail_thread_ids_valid(d->references,EFLMAIL_THREAD_IDS)) {
+      free(markup);free(derived);return EFLMAIL_STORE_INVALID;
+   }
    struct json_object *root=json_object_new_object();
-   if (!root) return EFLMAIL_STORE_ERROR;
-   json_object_object_add(root,"version",json_object_new_int(3));
+   if (!root) { free(markup);free(derived);return EFLMAIL_STORE_ERROR; }
+   json_object_object_add(root,"version",json_object_new_int(4));
    for (unsigned i=0;i<G_N_ELEMENTS(fields);i++) json_object_object_add(root,names[i],json_object_new_string(fields[i] ? fields[i] : ""));
+   json_object_object_add(root,"body_markup",json_object_new_string(markup));
    struct json_object *attachments=json_object_new_array();
-   if (!attachments) { json_object_put(root); return EFLMAIL_STORE_ERROR; }
+   if (!attachments) { json_object_put(root);free(markup);free(derived);return EFLMAIL_STORE_ERROR; }
    for (size_t i=0;i<d->attachment_count;i++) {
       const Eflmail_Attachment *a=&d->attachments[i];
       char *encoded=eflmail_base64_encode(a->data,a->length);
       struct json_object *entry=encoded ? json_object_new_object() : NULL;
-      if (!entry) { free(encoded); json_object_put(attachments); json_object_put(root); return EFLMAIL_STORE_ERROR; }
+      if (!entry) { free(encoded); json_object_put(attachments); json_object_put(root); free(markup);free(derived);return EFLMAIL_STORE_ERROR; }
       json_object_object_add(entry,"name",json_object_new_string(a->name));
       json_object_object_add(entry,"type",json_object_new_string(a->type));
       json_object_object_add(entry,"size",json_object_new_int64((int64_t)a->length));
       json_object_object_add(entry,"data",json_object_new_string(encoded));
       free(encoded);
-      if (json_object_array_add(attachments,entry)) { json_object_put(entry); json_object_put(attachments); json_object_put(root); return EFLMAIL_STORE_ERROR; }
+      if (json_object_array_add(attachments,entry)) { json_object_put(entry); json_object_put(attachments); json_object_put(root); free(markup);free(derived);return EFLMAIL_STORE_ERROR; }
    }
    json_object_object_add(root,"attachments",attachments);
    size_t n=0; const char *raw=json_object_to_json_string_length(root,JSON_C_TO_STRING_PLAIN,&n);
    int result=raw && n<=EFLMAIL_LOCAL_PAYLOAD_MAX ? (attempt ? eflmail_store_submission_begin(store,account,d->id,attempt,raw,n,delivery,cancel) :
       eflmail_store_local_put(store,account,d->id,EFLMAIL_LOCAL_DRAFT,raw,n,cancel)) : EFLMAIL_STORE_ERROR;
-   json_object_put(root); return result;
+   json_object_put(root); free(markup);free(derived);return result;
 }
 int eflmail_draft_save(Eflmail_Store *store,const char *account,const Eflmail_Draft *d,const atomic_bool *cancel)
 { return draft_write(store,account,d,NULL,NULL,cancel); }
@@ -86,8 +120,8 @@ int eflmail_draft_load(Eflmail_Store *store,const char *account,const char *id,E
    struct json_object *version=NULL;
    valid=valid && json_object_object_get_ex(root,"version",&version) && json_object_is_type(version,json_type_int);
    int64_t format=valid ? json_object_get_int64(version) : 0;
-   valid=valid && (format==1 || format==2 || format==3) &&
-      json_object_object_length(root)==(format==1 ? 7 : format==2 ? 9 : 10);
+   valid=valid && (format==1 || format==2 || format==3 || format==4) &&
+      json_object_object_length(root)==(format==1 ? 7 : format==2 ? 9 : format==3 ? 10 : 11);
    Eflmail_Draft d={0}; char **fields[]={&d.from,&d.to,&d.cc,&d.bcc,&d.subject,&d.body,&d.in_reply_to,&d.references}; size_t total=0;
    for (unsigned i=0;valid && i<G_N_ELEMENTS(fields);i++) {
       if (format==1 && i>=6) { *fields[i]=strdup("");if (!*fields[i]) { result=EFLMAIL_STORE_ERROR;valid=0; }continue; }
@@ -100,7 +134,24 @@ int eflmail_draft_load(Eflmail_Store *store,const char *account,const char *id,E
       total+=n; *fields[i]=strdup(text);
       if (!*fields[i]) { result=EFLMAIL_STORE_ERROR; valid=0; }
    }
-   if (valid && format==3) {
+   if (valid) {
+      if (format==4) {
+         struct json_object *value=NULL;
+         valid=json_object_object_get_ex(root,"body_markup",&value) && json_object_is_type(value,json_type_string);
+         const char *text=valid ? json_object_get_string(value) : NULL;
+         size_t n=valid ? (size_t)json_object_get_string_len(value) : 0;
+         valid=valid && n<=EFLMAIL_RICH_TEXT_MAX && strlen(text)==n;
+         if (valid) {
+            char *normal=eflmail_rich_normalize(text),*plain=normal ? eflmail_rich_to_plain(normal) : NULL;
+            valid=normal && plain && strlen(normal)==n && !strcmp(normal,text) && plain_matches(d.body,plain);
+            free(plain); if (!valid) free(normal); else d.body_markup=normal;
+         }
+      } else {
+         d.body_markup=eflmail_rich_from_plain(d.body);
+         if (!d.body_markup) { result=EFLMAIL_STORE_ERROR; valid=0; }
+      }
+   }
+   if (valid && format>=3) {
       struct json_object *attachments=NULL;
       valid=json_object_object_get_ex(root,"attachments",&attachments) &&
          json_object_is_type(attachments,json_type_array);

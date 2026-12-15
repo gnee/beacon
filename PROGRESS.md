@@ -4099,3 +4099,66 @@ controller only. B7's native manager, To/Cc/Bcc selection/autocomplete and
 account-sharing decision remain unimplemented; no actual contacts were read.
 Sent the completed branch/hash to OpenCode for review and later integration;
 merge acceptance still requires tests on the final combined tree.
+
+
+### Rich composition model, version-4 drafts and editor round-trip (2026-12-15)
+
+Rich-text slice B4, delivered on `feature/opencode-rich-text` over the common
+base `f5491da` (`baseline/attachments`). This is the model/storage part only:
+no formatting buttons, no link insertion UI and no HTML/plain alternative
+submission yet; B4 stays open. `src/rich_text.c` normalizes Elementary entry
+markup to a canonical form (bold, italic, underline, http/https/mailto anchors,
+`<br>`/`<ps>`/`<tab>`), decoding the HTML 4 named entities Elementary emits
+(`&eacute;`, `<br/>`, `<tab/>`) and numeric references, dropping unknown tags
+while keeping their text. `<ps>` and `<br>` both map to one plain newline; the
+send path now derives the body from this canonical plain form instead of
+`elm_entry_markup_to_utf8`, which encodes `<ps>` as U+2029.
+
+Drafts version 4 stores `body_markup` beside the exact plain body. Versions 1-3
+stay readable with markup derived from the plain body. Saving keeps the plain
+body as provided; loading requires version-4 markup to be canonical and to
+derive back to the body modulo line endings (lone CR, CRLF and LF normalized).
+Plain fields keep their legacy 8 MiB aggregate budget and the markup is bounded
+separately at 40 MiB, so escaping expansion (`&amp;`) never makes a previously
+valid draft unloadable or unsavable. The worker snapshot copies and validates
+`body_markup` with the same bound.
+
+Validation on this exact source: `meson compile -C build` exit 0; complete suite
+`meson test -C build` passes **79/79** (78 + `rich-text`), exit 0. Strict
+ASan/UBSan in /tmp/eflmail-asan: `rich-text`, `drafts` and `submission-store`
+pass with leak detection enabled; `draft-work`, `drafts-ui` and
+`compose-guards` pass with leak detection disabled for the documented EFL
+global-init leaks (no eflmail frame in any reported leak). `git diff --check`
+passes. Review findings addressed during this increment: CRLF/lone-CR
+comparison, legacy size budgets, the `&eacute;` entity corruption of
+`drafts-ui`, and the `<ps>`/U+2029 mismatch. Tests cover bare CR, CRLF and LF,
+a 5 MiB plain body and a 2 MiB `&` body resaved through version 4, malformed and
+mismatched version-4 payloads, and the native `<ps>` mapping. Physical-desktop
+formatting acceptance, real sends, attachments loading (owned by the separate
+async-attachment branch) and real accounts remain unexercised.
+
+
+### Rich composition integrated with async intake and contact worker (2026-12-15)
+
+Merged `feature/opencode-rich-text` (79b9609, 869009e) into `integration/daily-use`
+(14bf105) with `--no-ff` after cross review. Conflicts were resolved in
+`meson.build` (compose sources and the attachment-load-ui target include both
+`attachment_work.c` and `rich_text.c`), `PLAN.md` (B4 status), `PROGRESS.md`
+(journal) and `ui_compose_drafts.inc` (the new-draft reset keeps the attachment
+guards and uses `compose_body_text`). Review of the frozen branches found no
+blocking defect: async intake moves the result out of the worker job, detaches
+on destruction and drains after the main loop; the contact worker keeps FIFO for
+writes and loads, bounds its queue and supports reentrant callbacks. Follow-ups:
+the `ui.c` drain must include `eflmail_contact_work_active()` once a interface
+activates the contact worker, and the attachment-load-ui target still invokes
+`xvfb -a` directly instead of the atomic launcher.
+
+Validation on the merged tree: `meson compile -C build` exit 0; complete suite
+`meson test -C build` passes **82/82** (78 base, attachment-work,
+attachment-load-ui, contact-work and rich-text), exit 0. Strict ASan/UBSan in
+/tmp/eflmail-asan: rich-text, drafts and submission-store pass with leak
+detection enabled; attachment-work and contact-work report exactly the
+documented EFL baseline (3940 bytes in 34 allocations from Ecore initialization,
+no application frame) and pass with leak detection disabled, as do draft-work,
+drafts-ui, compose-guards and attachment-load-ui. `git diff --check` passes. No
+real account, real send or push was involved.

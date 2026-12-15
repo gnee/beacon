@@ -1,10 +1,25 @@
 # Composition and reply semantics
 
-Compose opens a native Elementary plain-text editor for the selected account.
-The account is displayed and remains bound to that editor when the main account
-changes. Reply uses the loaded message's account. If its login is not a usable
+Compose opens a native Elementary editor for the selected account. The body
+accepts a restricted rich-text markup (see below); recipient and subject fields
+stay plain. The account is displayed and remains bound to that editor when the
+main account changes. Reply uses the loaded message's account. If its login is not a usable
 email address, an explicit From-address dialog is required. This address is a
 user-selected identity; it does not establish provider authorization to send.
+
+## Rich text
+
+The body editor uses Elementary entry markup restricted by
+`eflmail_rich_normalize`: bold `<b>`, italic `<i>` or `<em>`, underline `<u>` or
+`<link>`, paragraph `<ps>` and line `<br>` breaks, tabs `<tab>`, and links
+`<a href="...">` whose target must be an `http://`, `https://` or `mailto:` URL
+without controls or quotes. Both `<ps>` and `<br>` become a single newline in
+the plain form stored in drafts and sent by SMTP. Unknown tags are dropped
+while their text is kept; entities are canonicalized and text is always
+entity-escaped, so pasted HTML or scripts never survive into the message. Formatting buttons and an HTML/plain-text
+alternative submission path remain open work; until then the editor round-trips
+this markup through draft version 4 (see [draft storage](drafts.md)) while
+submissions still send the plain-text form only.
 
 Use Reply in the reading pane, or Reply all and Forward under More. Preparation
 runs on a worker using the selected source snapshot. Switching accounts or

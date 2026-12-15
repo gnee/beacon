@@ -6,6 +6,7 @@
 #include <string.h>
 #include "attachment.h"
 #include "recipients.h"
+#include "rich_text.h"
 
 static void show_status(void *data, const char *text)
 {
@@ -54,7 +55,7 @@ static void send_clicked(void *data, Evas_Object *obj, void *event)
    char *from = elm_entry_markup_to_utf8(elm_entry_entry_get(c->from));
    char *to = elm_entry_markup_to_utf8(elm_entry_entry_get(c->to));
    char *subject = elm_entry_markup_to_utf8(elm_entry_entry_get(c->subject));
-   char *body = elm_entry_markup_to_utf8(elm_entry_entry_get(c->body));
+   char *body = body_plain_capture(c);
    char *cc=elm_entry_markup_to_utf8(elm_entry_entry_get(c->cc)),*bcc=elm_entry_markup_to_utf8(elm_entry_entry_get(c->bcc));
    char *error = NULL;
    Eflmail_Smtp_Cbs cbs = {.data = c, .status = show_status, .done = done};
@@ -304,7 +305,7 @@ Eflmail_Compose *eflmail_compose_open(Evas_Object *parent, const Eflmail_Account
    c->to = entry(box, "To (comma-separated addresses)", 1);
    c->cc=entry(box,"Cc",1);c->bcc=entry(box,"Bcc (hidden recipients)",1);
    c->subject = entry(box, "Subject", 1);
-   c->body = entry(box, "Plain-text message", 0);
+   c->body = entry(box, "Message (bold, italic, underline and links supported)", 0);
    Evas_Object *attach_label=elm_label_add(box);
    elm_object_text_set(attach_label,"Attachments (10 files maximum, 10 MiB total)");
    evas_object_size_hint_align_set(attach_label,EVAS_HINT_FILL,.5);

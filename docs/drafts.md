@@ -20,13 +20,25 @@ not saving. Saving is not permission to send.
 It returns owned strings. Failure leaves the output unchanged and does not alter
 the stored bytes. Unknown versions, unsupported fields, invalid UTF-8, embedded
 NUL and invalid field types are rejected; they are never silently migrated or
-rewritten. Text across fields is bounded to 8 MiB. Version 2 adds validated
-threading fields; version 1 remains readable with empty threading fields.
-Version 3 adds an `attachments` array of `name`, `type`, `size` and base64
-`data`. Decoding is strict, every entry is revalidated, encoded size and decoded
-length must agree, and the list obeys the 10-file/8-MiB-per-file/10-MiB-total
+rewritten. The plain-text fields keep their aggregate 8 MiB budget. Version 2
+adds validated threading fields; version 1 remains readable with empty threading
+fields. Version 3 adds an `attachments` array of `name`, `type`, `size` and
+base64 `data`. Decoding is strict, every entry is revalidated, encoded size and
+decoded length must agree, and the list obeys the 10-file/8-MiB-per-file/10-MiB-total
 limits. Unknown entry fields, invalid names/types, non-canonical base64 and
-future versions are rejected while the stored payload is left untouched. HTML
+future versions are rejected while the stored payload is left untouched.
+
+Version 4 adds `body_markup`, the canonical Elementary entry markup of the body
+(bold, italic, underline, http/https/mailto links, line and paragraph breaks,
+tabs). Saving normalizes the markup and keeps the plain body exactly as
+provided; a caller that provides only a plain body gets its markup derived.
+Loading accepts versions 1-3 by deriving the markup from the plain body (every
+line ending maps to `<br>`), and requires version 4 markup to be already
+canonical and to derive back to the stored plain body modulo line endings (CRLF
+and lone CR both normalize to LF). The derived markup is bounded independently
+from the plain fields so that escaping expansion (at most five bytes per byte
+for `&amp;`) never makes a previously valid draft unloadable or unsavable;
+content whose markup expansion exceeds this bound is rejected explicitly. HTML
 bodies, signatures and Content-ID assets still need later format versions.
 
 `eflmail_draft_list` returns at most 32 draft ids per page, ordered by id within

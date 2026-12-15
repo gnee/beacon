@@ -1,6 +1,7 @@
 #include "../draft.h"
 #include "../attachment.h"
 #include "../cache.h"
+#include "../rich_text.h"
 #include <assert.h>
 #include <pthread.h>
 #include <sqlite3.h>
@@ -9,12 +10,33 @@
 #include <string.h>
 #include <unistd.h>
 
+/* A loaded draft always carries canonical markup that derives back to its
+ * plain body; both sides are compared with CRLF and lone CR normalized to LF,
+ * matching eflmail_rich_from_plain mapping every line ending to <br>. */
+static void markup_roundtrip(const Eflmail_Draft *d)
+{
+   assert(d->body_markup);
+   char *full=eflmail_rich_to_plain(d->body_markup);
+   assert(full);
+   const char *body=d->body ? d->body : "",*p=full;
+   for (;;) {
+      char b=*body,t=*p;
+      body++;p++;
+      if (b=='\r') { b='\n'; if (*body=='\n') body++; }
+      if (t=='\r') { t='\n'; if (*p=='\n') p++; }
+      assert(b==t);
+      if (!b) break;
+   }
+   free(full);
+}
 static void same(const Eflmail_Draft *a,const Eflmail_Draft *b)
 {
    assert(!strcmp(a->id,b->id));
    const char *x[]={a->from,a->to,a->cc,a->bcc,a->subject,a->body,a->in_reply_to,a->references};
    const char *y[]={b->from,b->to,b->cc,b->bcc,b->subject,b->body,b->in_reply_to,b->references};
    for (unsigned i=0;i<8;i++) assert(y[i] && !strcmp(x[i] ? x[i] : "",y[i]));
+   if (a->body_markup) assert(b->body_markup && !strcmp(a->body_markup,b->body_markup));
+   markup_roundtrip(b);
    assert(a->attachment_count==b->attachment_count);
    assert(eflmail_attachment_list_equal(a->attachments,a->attachment_count,b->attachments,b->attachment_count));
 }
@@ -57,7 +79,8 @@ int main(void)
    assert(!eflmail_draft_save(s,a,&d,NULL));
    void *stored=NULL; size_t stored_length=0;
    assert(!eflmail_store_local_get(s,a,d.id,EFLMAIL_LOCAL_DRAFT,&stored,&stored_length));
-   assert(stored && strstr(stored,"\"version\":3") && strstr(stored,"\"attachments\"") &&
+   assert(stored && strstr(stored,"\"version\":4") && strstr(stored,"\"body_markup\"") &&
+      strstr(stored,"\"attachments\"") &&
       strstr(stored,"café notes.txt") && stored_length>sizeof attachment_bytes);
    free(stored);
    Eflmail_Draft read={0}; assert(!eflmail_draft_load(s,a,d.id,&read)); same(&d,&read);
@@ -120,7 +143,9 @@ int main(void)
       "{\"version\":3,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"\",\"in_reply_to\":\"\",\"references\":\"\",\"attachments\":[{\"name\":\"a\",\"type\":\"text/plain\",\"size\":5,\"data\":\"Zm9v\"}]}",
       "{\"version\":3,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"\",\"in_reply_to\":\"\",\"references\":\"\",\"attachments\":[{\"name\":\"a\",\"type\":\"text/plain\",\"size\":1,\"data\":\"Zh==\"}]}",
       "{\"version\":3,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"\",\"in_reply_to\":\"\",\"references\":\"\",\"attachments\":[],\"extra\":true}",
-      "{\"version\":3,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"\",\"in_reply_to\":\"\",\"references\":\"\",\"attachments\":[{\"name\":\"a\",\"type\":\"text/plain\",\"size\":0,\"data\":\"\",\"extra\":true}]}"};
+      "{\"version\":3,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"\",\"in_reply_to\":\"\",\"references\":\"\",\"attachments\":[{\"name\":\"a\",\"type\":\"text/plain\",\"size\":0,\"data\":\"\",\"extra\":true}]}",
+      "{\"version\":4,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"\",\"body_markup\":\"<B>x</B>\",\"in_reply_to\":\"\",\"references\":\"\",\"attachments\":[]}",
+      "{\"version\":4,\"from\":\"\",\"to\":\"\",\"cc\":\"\",\"bcc\":\"\",\"subject\":\"\",\"body\":\"x\",\"body_markup\":\"<b>y</b>\",\"in_reply_to\":\"\",\"references\":\"\",\"attachments\":[]}"};
    for(unsigned i=0;i<sizeof bad/sizeof bad[0];i++) rejected_payload(s,a,second,bad[i],strlen(bad[i]));
    char many_json[8192];
    size_t used=snprintf(many_json,sizeof many_json,"%s\"attachments\":[",v3head);
@@ -166,5 +191,52 @@ int main(void)
    assert(!eflmail_draft_load(s,a,d.id,&read));same(&d,&read);eflmail_draft_clear(&read);
    assert(!eflmail_draft_load(s,b,d.id,&read));same(&other,&read);eflmail_draft_clear(&read);
    assert(!eflmail_draft_list(s,a,NULL,&page));assert(page.count==32 && page.has_more);
+   /* Version 4 stores the canonical rich markup next to the exact plain body. */
+   Eflmail_Draft rich={.from="Rich <rich@example.invalid>",.to="to@example.invalid",.cc="",.bcc="",
+      .subject="Rich café & <markup>",.body="Bold café & more\nSecond line",
+      .body_markup="<b>Bold</b> café &amp; more<br>Second <i>line</i>"};
+   assert(!eflmail_draft_id_new(rich.id));
+   assert(!eflmail_draft_save(s,a,&rich,NULL));
+   void *rich_raw=NULL; size_t rich_length=0;
+   assert(!eflmail_store_local_get(s,a,rich.id,EFLMAIL_LOCAL_DRAFT,&rich_raw,&rich_length));
+   assert(rich_raw && strstr(rich_raw,"\"version\":4") && strstr(rich_raw,"\"body_markup\""));
+   free(rich_raw);
+   Eflmail_Draft rich_read={0};
+   assert(!eflmail_draft_load(s,a,rich.id,&rich_read));
+   assert(!strcmp(rich_read.body,rich.body) && !strcmp(rich_read.body_markup,rich.body_markup));
+   eflmail_draft_clear(&rich_read);
+   Eflmail_Draft mismatch=rich; mismatch.body="Different plain";
+   assert(eflmail_draft_save(s,a,&mismatch,NULL)==EFLMAIL_STORE_INVALID);
+   /* Legacy compatibility: lone CR, CRLF and LF all map to <br> markup, the
+    * plain body is preserved exactly, and large plain bodies keep their
+    * v1-v3 budget with the derived markup bounded separately. */
+   Eflmail_Draft endings={.subject="Line endings",.body="First\rSecond\r\nThird\nEnd"};
+   assert(!eflmail_draft_id_new(endings.id));
+   assert(!eflmail_draft_save(s,a,&endings,NULL));
+   Eflmail_Draft endings_read={0};
+   assert(!eflmail_draft_load(s,a,endings.id,&endings_read));
+   assert(!strcmp(endings_read.body,endings.body) &&
+      !strcmp(endings_read.body_markup,"First<br>Second<br>Third<br>End"));
+   markup_roundtrip(&endings_read);eflmail_draft_clear(&endings_read);
+   size_t plain_n=5u*1024u*1024u,escaped_n=2u*1024u*1024u;
+   char *xs=malloc(plain_n+1);assert(xs);memset(xs,'x',plain_n);xs[plain_n]=0;
+   Eflmail_Draft large={.subject="Large legacy body",.body=xs};
+   assert(!eflmail_draft_id_new(large.id));
+   assert(!eflmail_draft_save(s,a,&large,NULL));
+   Eflmail_Draft large_read={0};
+   assert(!eflmail_draft_load(s,a,large.id,&large_read));
+   assert(!strcmp(large_read.body,xs) && !strcmp(large_read.body_markup,xs));
+   assert(!eflmail_draft_save(s,a,&large_read,NULL));
+   markup_roundtrip(&large_read);eflmail_draft_clear(&large_read);free(xs);
+   char *ands=malloc(escaped_n+1);assert(ands);memset(ands,'&',escaped_n);ands[escaped_n]=0;
+   Eflmail_Draft escaped={.subject="Escaped legacy body",.body=ands};
+   assert(!eflmail_draft_id_new(escaped.id));
+   assert(!eflmail_draft_save(s,a,&escaped,NULL));
+   Eflmail_Draft escaped_read={0};
+   assert(!eflmail_draft_load(s,a,escaped.id,&escaped_read));
+   assert(!strcmp(escaped_read.body,ands) && strlen(escaped_read.body_markup)==5u*escaped_n);
+   markup_roundtrip(&escaped_read);
+   assert(!eflmail_draft_save(s,a,&escaped_read,NULL));
+   eflmail_draft_clear(&escaped_read);free(ands);
    assert(!eflmail_store_close(s));unlink(path);rmdir(dir);return 0;
 }
