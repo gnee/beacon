@@ -1,5 +1,15 @@
 # Progress and handoff
 
+## Delivered — full runtime rename, 2026-12-16
+
+integration/daily-use fast-forwarded d9e4d99 -> 73f577a; no push. Codex's
+branding commit is confirmed in the ancestry: 6a4e7cb -> e4fb02e -> d9e4d99 ->
+73f577a. Original `meson compile -C build -j4` PASSED, exit0, in
+/tmp/opencode/beacon-renamed-main-build.log after the fast-forward. Tracked tree
+is clean; the pre-existing untracked eflmail/ directory is untouched. The
+rename commit itself carries the full and strict sanitizer gates recorded below.
+Build output is now `build/beacon`; no live GUI, account or draft data operated.
+
 ## Full runtime rename to Beacon — 2026-12-16
 
 Codex's branding commit e4fb02e was merged first: integration/daily-use went
