@@ -11,4 +11,5 @@ with tempfile.TemporaryDirectory(prefix='eflmail-multi-ui-') as directory:
                    str(Path(__file__).with_name('test_x11_ui.py')), manager, binary, directory, mode]
         result = subprocess.run(command, capture_output=True, text=True, timeout=30)
         assert result.returncode == 0, (mode, result.stdout, result.stderr[-7000:])
+        assert 'node_get()' not in result.stderr and 'not registered in manager' not in result.stderr, (mode, result.stderr[-7000:])
         print(mode + ': passed', flush=True)

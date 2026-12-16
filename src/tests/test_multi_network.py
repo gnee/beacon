@@ -191,6 +191,7 @@ with tempfile.TemporaryDirectory(prefix='eflmail-multi-ca-') as certdir:
             if sink: sink.join(timeout=3)
             tokens.shutdown();tokens.server_close()
             assert result.returncode == 0, (mode, result.stdout, result.stderr[-7000:], errors, commands[-18:])
+            assert 'node_get()' not in result.stderr and 'not registered in manager' not in result.stderr, (mode, result.stderr[-7000:])
             assert not errors and not acceptor.is_alive() and all(not p.is_alive() for p in peers), (mode, errors)
             assert logins == {'alpha': 2 if mode in ('cold-retry', 'reconnect') else 1, 'beta': 0 if mode == 'missing-grant' else 1,
                               'generic': 0 if mode == 'changed-profile' else 1 if mode == 'missing-grant' else 2}, (mode, logins)

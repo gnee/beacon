@@ -20,6 +20,10 @@ connecting, click to cancel. Other accounts keep their state. The saved startup
 preference is independent of this temporary switch. Hover the account row for the identity, IMAP server, exact connection
 status/error, partial/stale unread count and download availability. Transport
 state supplies the dot; a running session alone is not proof of connectivity.
+The row owns keyboard focus; its embedded indicator is not an independent tab
+stop. This avoids Elementary registering the indicator under a row before the
+row exists in its focus manager. Account/folder keyboard navigation remains
+available; Saved accounts provides keyboard-accessible Connect/Open offline.
 Account information no longer repeats below the main toolbar or above the list.
 For restored accounts the shared account tree is the only folder navigation.
 The legacy per-account folder list is kept hidden for controller compatibility,

@@ -1,5 +1,33 @@
 # Progress and handoff
 
+## Ready for delivery — startup node_get focus errors, 2026-12-16
+
+Investigating user-reported startup focus-manager errors in isolated UI clone
+fix/codex-startup-focus, base77534a7. No live accounts or actual GUI operations.
+Reproduced12 node_get errors on restored-account fixture; decoded stack enters
+focus-manager update_parent while themed Genlist contents are realized. Making
+the embedded dot button non-focusable removes all12 without suppressing logging.
+Rows retain native focus; pointer connection actions and Saved accounts keyboard
+controls are unchanged. Test now rejects focus-manager diagnostics on offline
+startup/restart and network/reconnect scenarios. Native folder/account focus
+checks pass after giving the private client X input focus (the minimal fixture
+WM does not assign it; initial immediate focus assertions were invalid).
+
+Targeted multi-ui1/1 and multi-network1/1 pass with no node_get diagnostics.
+Logs: /tmp/eflmail-focus-baseline.log, /tmp/eflmail-focus-nonfocus-button.log,
+/tmp/eflmail-focus-navigation2.log, /tmp/eflmail-focus-targeted.log (old fixture
+focus assertion failed, network passed; current native-focus fixture passes).
+Final full108/108 PASSED, exit0, /tmp/eflmail-focus-full.log; source manifest
+/tmp/eflmail-focus-source.json (313 paths) verified unchanged throughout the gate.
+Strict ASan/UBSan multi-ui+multi-network2/2 PASSED, exit0, at
+/tmp/eflmail-focus-asan.log, retaining the known EFL leak exclusion. Both fixtures
+reject node_get/not-registered diagnostics; native row focus, pointer connection
+actions and independent sessions remain verified. Only handoff/plan text changes
+after the complete source gate. No live accounts or actual GUI operated.
+Next: commit and original FF/build, then record its delivery receipt. Keep
+original untracked eflmail/ and all actual GUI/account data unchanged. No helper
+is active; previous OpenCode sessions have explicit cancellation notices.
+
 ## User confirmation — 2026-12-16
 
 After delivery and the request to relaunch/check the application, the user

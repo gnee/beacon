@@ -645,3 +645,9 @@ claiming the daily-use delivery ready; they are not search dependencies.
   ten standard D-Bus wire checks, independent fallback, lifecycle and actual
   callback destruction are verified. User confirmed "ça fonctionne" after delivery
   on 2026-12-16; the broader D2a desktop checklist remains open.
+
+- [x] Correct startup node_get focus-manager errors from embedded account
+  indicators; preserve native row focus, pointer connection actions and explicit
+  keyboard-accessible saved-account actions. Baseline12 errors becomes0 without
+  suppressing logs. Final full108/108 and strict ASan/UBSan2/2 pass, exit0;
+  startup/restart/reconnect reject focus errors and native row focus is checked.

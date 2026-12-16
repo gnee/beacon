@@ -67,6 +67,9 @@ static Evas_Object *multi_row_icon(void *data,Evas_Object *obj,const char *part)
    if (row->folder<0) {
       Evas_Object *state=elm_button_add(obj);
       elm_object_style_set(state,"blank");
+      /* Genlist owns keyboard focus for its rows. Registering a focusable
+       * swallowed child before that row is registered triggers node_get errors. */
+      elm_object_focus_allow_set(state,EINA_FALSE);
       Evas_Object *dot=elm_label_add(state);
       elm_object_text_set(dot,multi_online(row->owner) ? "<color=#38b65c>●</color>" : "<color=#e15b64>●</color>");
       elm_object_content_set(state,dot);evas_object_show(dot);

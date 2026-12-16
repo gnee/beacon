@@ -7,7 +7,7 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 static const char *directory,*scenario;static char ids[3][33];
-static int phase,ticks,finished,layout_render_pending,layout_rendered,settings_checked;
+static int phase,ticks,finished,layout_render_pending,layout_rendered,settings_checked,keyboard_focus_requested;
 static double settings_shown_at;
 static Eflmail_Calendar_Ui *shared_calendar;
 static Eflmail_Content *layout_content;static unsigned layout_uid;
@@ -185,6 +185,23 @@ static Eina_Bool exercise(void *data)
       if (!layout_rendered) return ECORE_CALLBACK_RENEW;
       CHECK(!a->conn && !b->conn && !generic->conn && !eflmail_google_active());
       if (!settings_checked) {
+         /* The minimal fixture WM deliberately does not assign input focus.
+          * Give this private client focus and let EFL receive its FocusIn. */
+         if (!keyboard_focus_requested) {
+            Display *display=XOpenDisplay(NULL);CHECK(display);
+            XSetInputFocus(display,elm_win_xwindow_get(app.win),RevertToParent,CurrentTime);
+            XSync(display,False);XCloseDisplay(display);keyboard_focus_requested=1;
+            return ECORE_CALLBACK_RENEW;
+         }
+         if (!elm_win_focus_get(app.win)) return ECORE_CALLBACK_RENEW;
+         /* Row focus must still move between folders/accounts with native input
+          * focus even though connection indicators are not separate tab stops. */
+         Elm_Object_Item *focus_folder=eina_list_data_get(elm_genlist_item_subitems_get(a->account_node));
+         CHECK(focus_folder);elm_object_focus_set(multi.tree,EINA_TRUE);
+         elm_object_item_focus_set(focus_folder,EINA_TRUE);
+         CHECK(elm_object_item_focus_get(focus_folder));
+         elm_object_item_focus_set(b->account_node,EINA_TRUE);
+         CHECK(elm_object_item_focus_get(b->account_node));
          CHECK(settings_button && settings_menu && !evas_object_visible_get(settings_menu));
          evas_object_smart_callback_call(settings_button,"clicked",NULL);
          CHECK(evas_object_visible_get(settings_menu));
