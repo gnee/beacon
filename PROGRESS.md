@@ -1,6 +1,6 @@
 # Progress and handoff
 
-## Ready for delivery — startup node_get focus errors, 2026-12-16
+## Delivered — startup node_get focus errors, 2026-12-16
 
 Investigating user-reported startup focus-manager errors in isolated UI clone
 fix/codex-startup-focus, base77534a7. No live accounts or actual GUI operations.
@@ -24,7 +24,13 @@ Strict ASan/UBSan multi-ui+multi-network2/2 PASSED, exit0, at
 reject node_get/not-registered diagnostics; native row focus, pointer connection
 actions and independent sessions remain verified. Only handoff/plan text changes
 after the complete source gate. No live accounts or actual GUI operated.
-Next: commit and original FF/build, then record its delivery receipt. Keep
+Delivered to original repo by FF77534a7 ->
+9b1b73df0417f8fbfc3371ffd8817c0fab0a4de0. Original
+meson compile -C build eflmail -j4 PASSED, exit0, at
+/tmp/eflmail-focus-main-build.log (ui.c rebuilt, executable relinked).
+Tracked original tree is clean; only pre-existing untracked eflmail/ remains.
+This receipt changes documentation only; runtime code is exactly the validated
+source. User should relaunch to load it; no actual GUI/drafts were operated. Keep
 original untracked eflmail/ and all actual GUI/account data unchanged. No helper
 is active; previous OpenCode sessions have explicit cancellation notices.
 
