@@ -72,8 +72,13 @@ static void work(void *data,Ecore_Thread *thread)
       case EFLMAIL_ACCOUNTS_REGISTER: {
          char *key=g_compute_checksum_for_string(G_CHECKSUM_SHA256,j->path,-1);
          j->result.status=eflmail_store_imap_account(store,key,&j->request.metadata,j->result.id);g_free(key);
+         /* Keep a partially registered profile offline until selection commits.
+          * Capture the prior choice first: absence means the new online default. */
+         Eflmail_Account_Preferences previous={0};
+         if (!j->result.status) j->result.status=eflmail_store_account_preferences(store,j->result.id,&previous);
          if (!j->result.status) j->result.status=eflmail_store_account_profile(store,j->result.id,j->path,&j->cancel);
-         if (!j->result.status) j->result.status=eflmail_store_account_choose(store,j->result.id,-1,&j->cancel);
+         if (!j->result.status) j->result.status=eflmail_store_account_choose(store,j->result.id,previous.startup_online,&j->cancel);
+         eflmail_account_preferences_clear(&previous);
          break;
       }
       case EFLMAIL_ACCOUNTS_CHOOSE:

@@ -5,7 +5,7 @@ int eflmail_store_account_preferences(Eflmail_Store *s,const char *id,Eflmail_Ac
    if (!owned(s)) return EFLMAIL_STORE_THREAD;
    if (s->in_batch || !id_valid(id) || !out) return EFLMAIL_STORE_INVALID;
    sqlite3_stmt *st=NULL;int rc=sqlite3_prepare_v2(s->db,
-      "SELECT p.profile_path,coalesce(p.startup_online,0) FROM accounts a LEFT JOIN account_preferences p ON p.account_id=a.id WHERE a.id=?",-1,&st,NULL);
+      "SELECT p.profile_path,coalesce(p.startup_online,1) FROM accounts a LEFT JOIN account_preferences p ON p.account_id=a.id WHERE a.id=?",-1,&st,NULL);
    if (rc==SQLITE_OK) { sqlite3_bind_text(st,1,id,-1,SQLITE_TRANSIENT);rc=sqlite3_step(st); }
    int result=0;Eflmail_Account_Preferences p={0};
    if (rc==SQLITE_ROW) {
@@ -58,7 +58,7 @@ int eflmail_store_account_choose(Eflmail_Store *s,const char *id,int online,cons
       int rc=sqlite3_prepare_v2(s->db,"INSERT INTO account_preferences(account_id,startup_online) VALUES(?,?) "
          "ON CONFLICT(account_id) DO UPDATE SET startup_online=CASE WHEN ?<0 THEN account_preferences.startup_online ELSE excluded.startup_online END",-1,&st,NULL);
       if (rc==SQLITE_OK) {
-         sqlite3_bind_text(st,1,id,-1,SQLITE_TRANSIENT);sqlite3_bind_int(st,2,online<0 ? 0 : online);sqlite3_bind_int(st,3,online);rc=sqlite3_step(st);
+         sqlite3_bind_text(st,1,id,-1,SQLITE_TRANSIENT);sqlite3_bind_int(st,2,online<0 ? 1 : online);sqlite3_bind_int(st,3,online);rc=sqlite3_step(st);
       }
       result=sql_result(rc);sqlite3_finalize(st);st=NULL;
    }

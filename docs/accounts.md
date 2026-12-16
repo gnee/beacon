@@ -6,16 +6,20 @@ visible mail view; other enabled sessions keep receiving mail independently.
 The last selected account is remembered. A new empty installation retains the
 **Ajouter un compte** welcome; samples require `--demo`.
 
-Use **Add/configure…** to enter an email address and password. Server settings
+Open the **☰ Settings** menu at the top right. Use **Add/configure…** to enter an email address and password. Server settings
 are detected automatically; see [account-setup.md](account-setup.md). Google uses
 its existing browser authorization. Opening an existing configuration remains
 available under Advanced settings.
 
 In **Saved accounts…**, select an account and choose **Open offline** or
 **Connect**. The choice is retained per account. The startup reconnect option
-applies to the selected registry row, independently of other accounts. Previously
-saved accounts retain their opt-in setting; the explicit wizard Connect action
-enables startup connection for the newly added account. Offline accounts open
+applies to the selected registry row, independently of other accounts. Newly registered accounts connect at startup by default. Existing explicit
+startup preferences, including offline, are retained; accounts without a stored
+preference also default to online. The startup checkbox in Saved accounts lets
+you change this per account. A generic registration interrupted before its final
+selection is committed stays offline until configured again. Clicking an account’s green/red indicator switches
+its current connection without changing its startup preference. A connecting
+account can be cancelled with the same button. Offline accounts open
 cached folders without loading a password or Google grant. Editors keep their
 original sending identity even when another account becomes visible.
 

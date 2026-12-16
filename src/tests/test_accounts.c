@@ -43,8 +43,17 @@ int main(void)
       .smtp_host="127.0.0.1",.smtp_port=465,.smtp_tls=1}};
    assert(!eflmail_accounts_submit(controller,&q));drain();assert(!status && strlen(id)==32);char account[33];memcpy(account,id,33);
    q=(Eflmail_Accounts_Request){.op=EFLMAIL_ACCOUNTS_LIST};assert(!eflmail_accounts_submit(controller,&q));drain();
-   if (status || count!=1 || strcmp(selected,account) || online) fprintf(stderr,"Registry list: status=%d count=%zu selected=%s account=%s online=%d\n",status,count,selected,account,online);
-   assert(!status && count==1 && !strcmp(selected,account) && !online);
+   if (status || count!=1 || strcmp(selected,account) || !online) fprintf(stderr,"Registry list: status=%d count=%zu selected=%s account=%s online=%d\n",status,count,selected,account,online);
+   assert(!status && count==1 && !strcmp(selected,account) && online);
+   /* Explicit offline survives profile re-registration and selection changes. */
+   q=(Eflmail_Accounts_Request){.op=EFLMAIL_ACCOUNTS_CHOOSE,.id=account,.online=0};
+   assert(!eflmail_accounts_submit(controller,&q));drain();assert(!status && !online);
+   q=(Eflmail_Accounts_Request){.op=EFLMAIL_ACCOUNTS_REGISTER,.path=profile,
+      .metadata={.provider=EFLMAIL_PROVIDER_IMAP,.label="Registry",.username="generic@example.invalid",.imap_host="127.0.0.1",.imap_port=993,.imap_tls=1,
+      .smtp_host="127.0.0.1",.smtp_port=465,.smtp_tls=1}};
+   assert(!eflmail_accounts_submit(controller,&q));drain();assert(!status);
+   q=(Eflmail_Accounts_Request){.op=EFLMAIL_ACCOUNTS_LIST};
+   assert(!eflmail_accounts_submit(controller,&q));drain();assert(!status && !online);
    q=(Eflmail_Accounts_Request){.op=EFLMAIL_ACCOUNTS_CHOOSE,.id=account,.online=1};assert(!eflmail_accounts_submit(controller,&q));drain();assert(!status && online);
    q=(Eflmail_Accounts_Request){.op=EFLMAIL_ACCOUNTS_PROFILE,.id=account};assert(!eflmail_accounts_submit(controller,&q));drain();assert(!status);
    write_profile(profile,"different@example.invalid");assert(!eflmail_accounts_submit(controller,&q));drain();assert(status==EFLMAIL_STORE_STALE);
@@ -61,6 +70,12 @@ int main(void)
    /* Bounded paging; selection may be outside the first page. */
    Eflmail_Store *s=NULL;assert(!eflmail_store_open(path,&s));
    for (int i=0;i<34;i++) { char email[80],sub[80];snprintf(email,sizeof email,"fixture%d@example.invalid",i);snprintf(sub,sizeof sub,"subject%d",i);assert(!eflmail_store_google_account(s,email,sub,id)); }
+   Eflmail_Account_Preferences defaults={0};
+   assert(!eflmail_store_account_preferences(s,id,&defaults) && defaults.startup_online);
+   eflmail_account_preferences_clear(&defaults);
+   assert(!eflmail_store_account_choose(s,id,-1,NULL));
+   assert(!eflmail_store_account_preferences(s,id,&defaults) && defaults.startup_online);
+   eflmail_account_preferences_clear(&defaults);
    assert(!eflmail_store_account_choose(s,id,0,NULL));char last[33];memcpy(last,id,33);assert(!eflmail_store_close(s));
    controller=eflmail_accounts_new(dir,done,NULL);assert(!eflmail_accounts_submit(controller,&q));drain();assert(!status && count==EFLMAIL_STORE_ACCOUNT_PAGE && !strcmp(selected,last));
    before=calls;assert(!eflmail_accounts_submit(controller,&q));for (int i=0;i<8;i++) assert(!eflmail_accounts_submit(controller,&q));assert(eflmail_accounts_submit(controller,&q)<0);

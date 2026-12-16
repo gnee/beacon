@@ -103,7 +103,7 @@ void eflmail_stored_account_clear(Eflmail_Stored_Account *account);
 void eflmail_account_page_clear(Eflmail_Account_Page *page);
 typedef struct { char *profile_path;int startup_online; } Eflmail_Account_Preferences;
 /* Registry metadata only; never opens profiles or accesses protected grants.
- * An absent preference is offline by default. Choose online=-1 preserves the
+ * An absent preference is online by default. Choose online=-1 preserves the
  * account's setting. Profile references bind to an existing IMAP profile hash. */
 int eflmail_store_account_preferences(Eflmail_Store *,const char *id,Eflmail_Account_Preferences *);
 int eflmail_store_account_profile(Eflmail_Store *,const char *id,const char *absolute_path,const atomic_bool *);

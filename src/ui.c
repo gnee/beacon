@@ -202,6 +202,7 @@ static void multi_token_result(const char *);
 static Eflmail_Layout layout_mode=EFLMAIL_LAYOUT_STACKED;
 static Eflmail_Ui_Preferences *layout_preferences;
 static Evas_Object *layout_selector;
+static Evas_Object *settings_menu,*settings_button;
 static int layout_closing;
 static void layout_apply_view(Eflmail_App *);
 static void layout_preference_done(void *,Eflmail_Layout,int,const char *);
@@ -522,6 +523,7 @@ static void google_done(void *data,const Eflmail_Google_Result *r,const char *er
 {
    UI_SCOPE((Eflmail_App *)data);
    (void)data; google_busy(0);
+   if (app.managed && !app.google_refreshing) app.load_pending=0;
    if (error) {
       if (app.managed) snprintf(app.connection_error,sizeof app.connection_error,"%s",error);
       if (*app.registry_connect_id) { registry_failure(error);app.registry_connect_id[0]=0; }
@@ -546,6 +548,7 @@ static void google_begin(Eflmail_Google_Action action,const char *email,const ch
    conn_on_status(&app,action==EFLMAIL_GOOGLE_AUTHORIZE ? "Complete authorization in your browser. Close cancels." : "Accessing protected Google authorization…");
    app.google=eflmail_google_start(&options,action,google_done,current_app,&error);
    if (!app.google) {
+      if (app.managed && !refresh) app.load_pending=0;
       google_busy(0);conn_on_status(&app,error ? error : "Could not start Google setup");free(error);
       if (refresh && app.conn) multi_token_result(NULL);
       app.google_refreshing=0;
@@ -820,7 +823,7 @@ static void window_deleted(void *data, Evas *evas, Evas_Object *obj, void *event
    (void)evas; (void)obj; (void)event;
    /* Nothing may show or raise the primary window after this point: quitting
     * and tray state live on primary_app only, whichever view is closing. */
-   primary_app.quitting=1;layout_closing=1;layout_selector=NULL;
+   primary_app.quitting=1;layout_closing=1;layout_selector=NULL;settings_menu=NULL;settings_button=NULL;
    tray_menu_close();
    if (concurrent_enabled && !concurrent_closing) { multi_shutdown_views();return; }
    a->close_after_compose=0;
@@ -1411,6 +1414,7 @@ static void mail_view_create(Evas_Object *win,int demo)
 #include "ui_multi.inc"
 #include "ui_layout.inc"
 #include "ui_accounts.inc"
+#include "ui_settings.inc"
 #include "ui_account_wizard.inc"
 
 /* ---- UI entry point ---- */
@@ -1465,7 +1469,7 @@ eflmail_ui_run(int argc, char **argv)
    app.account_button = btn;
    evas_object_show(btn);
    evas_object_smart_callback_add(btn, "clicked", on_account_clicked, &app);
-   elm_box_pack_end(topbar, btn);
+   /* Account configuration is packed into the settings menu below. */
 
    btn = elm_button_add(win);
    elm_object_text_set(btn, "Compose…");eflmail_action_icon_set(btn,"mail-message-new");
@@ -1482,9 +1486,6 @@ eflmail_ui_run(int argc, char **argv)
       evas_object_smart_callback_add(btn,"clicked",on_contacts_clicked,&app);elm_box_pack_end(topbar,btn);
    }
 
-   btn=elm_button_add(win); elm_object_text_set(btn,"Offline…");eflmail_action_icon_set(btn,"document-save"); evas_object_show(btn);
-   evas_object_smart_callback_add(btn,"clicked",on_cache_settings,NULL); elm_box_pack_end(topbar,btn);
-
    btn=elm_button_add(win); app.search_button=btn; elm_object_text_set(btn,"Search…");eflmail_action_icon_set(btn,"system-search"); evas_object_show(btn);
    elm_object_disabled_set(btn,EINA_TRUE);
    elm_object_tooltip_text_set(btn,"Search local sender/subject history after opening a connected or cached folder. Bodies and server-only mail are not searched yet.");
@@ -1496,8 +1497,7 @@ eflmail_ui_run(int argc, char **argv)
    elm_win_resize_object_add(win, root);
    elm_box_pack_end(root, topbar);
    elm_box_pack_end(root, status);
-   layout_widgets(topbar);
-   if (saved_accounts) registry_widgets(topbar);
+   settings_widgets(topbar,saved_accounts);
 
    app.welcome = elm_box_add(win);
    fill(app.welcome);

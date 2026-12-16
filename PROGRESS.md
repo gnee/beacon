@@ -1,5 +1,56 @@
 # Progress and handoff
 
+## Ready for integration — settings menu and connection switch, 2026-12-16
+
+Codex owns feature/codex-settings-menu in /home/gnee/sources/eflmail-ui-codex,
+base bff27df. Original working tree/build belongs to OpenCode; preserve its
+pending SNI edits. No real account, mail or credential access during development.
+
+Implemented ui_settings.inc native top-right hamburger/ctxpopup: account setup,
+saved accounts, offline storage and Layout. Daily actions remain in the toolbar.
+Account dots are native blank-style buttons with colored label content; their
+explicit tooltips describe connection/disconnection/cancellation. Google
+load_pending reflects protected-grant startup and cancellation. Temporary
+connection switches do not alter startup preferences. Absent preferences and
+completed registrations default online, while explicit existing values survive
+re-registration. Registration captures the previous/default preference before
+writing its profile; failed final selection keeps the profile offline. No schema
+migration or TLS/credential policy change. Signature settings remain tied to the
+original identity in the composer, as documented in docs/signatures.md.
+
+Final full108/108 PASSED, exit0, at /tmp/eflmail-settings-full-final2.log.
+Source manifest /tmp/eflmail-settings-source-final2.json (312 paths) verified
+unchanged throughout the complete gate; only this handoff/PLAN are updated after
+results. Final strict ASan/UBSan7/7 passed, exit0, at
+/tmp/eflmail-settings-asan-final.log: accounts/store, multi UI/network,
+preferences, protected HTML and wizard. Known EFL leak exclusion retained;
+no leak-free EFL claim. Native tests cover menu placement/visible controls,
+queued-profile cancellation and button disconnect/reconnect with two independent
+sessions unaffected. Worker/store tests cover defaults and preserved opt-out.
+Synthetic /tmp/eflmail-settings-menu.png inspected; no physical desktop claim.
+
+Earlier checks found literal markup in button text (fixed with label content),
+a stale genlist realization after fixture cache reopening (fresh render gate),
+and premature online activation after failed registration (fixed production
+ordering, retaining the wizard assertion). Two older fixtures explicitly choose
+offline now, to isolate cached restart and second-account authorization; final
+complete108 gate includes both. Initial107/108 was not accepted as complete.
+
+Next: commit this tested task, send hash/files/gates to OpenCode, then confirm
+original fast-forward and eflmail build before claiming availability there.
+Peer owns pending SNI/dbusmenu work. Review reported nonstandard GetLayout wire,
+invalid GetProperty response and NULL Event outputs; peer acknowledged/fixed
+those, and is restoring separate fallback/dbusmenu test scenarios. No peer
+source edits by Codex. The original build/source must not be changed by Codex.
+If SNI is unfinished, proposed safe window: peer stashes its own files, FFs the
+tested menu commit, builds that exact source, then reapplies its stash and
+continues SNI validation. Preserve untracked eflmail/ and all actual GUI/drafts.
+If peer instead commits SNI first, combine commits in this clone and run the
+complete merged gate before a merge commit. Context delivery is not acceptance;
+await peer acknowledgement/build evidence. Active coordination CLI log:
+/tmp/eflmail-settings-peer-coordination2.jsonl, session
+ses_d8a0b9c83ffeFDT19WLVrZV8Bl. Never print reasoning from that log.
+
 ## Integration handoff — layout + current tray, 2026-12-16
 
 Integration branch /home/gnee/sources/eflmail-ui-codex,

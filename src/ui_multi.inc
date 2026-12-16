@@ -52,13 +52,27 @@ static char *multi_row_text(void *data,Evas_Object *obj,const char *part)
    else return NULL;
    char *safe=escape_markup(line);g_free(line);return safe;
 }
+static void multi_connection_clicked(void *data,Evas_Object *obj,void *event)
+{
+   (void)obj;(void)event;Eflmail_App *a=data;
+   if (!a || concurrent_closing) return;
+   if (a->conn || a->load_pending || a->restart_requested) multi_offline(a);
+   else multi_connect(a);
+   multi_update(a);
+}
 static Evas_Object *multi_row_icon(void *data,Evas_Object *obj,const char *part)
 {
    if (strcmp(part,"elm.swallow.icon")) return NULL;
    Account_Row *row=data;
    if (row->folder<0) {
-      Evas_Object *state=elm_label_add(obj);
-      elm_object_text_set(state,multi_online(row->owner) ? "<color=#38b65c>●</color>" : "<color=#e15b64>●</color>");
+      Evas_Object *state=elm_button_add(obj);
+      elm_object_style_set(state,"blank");
+      Evas_Object *dot=elm_label_add(state);
+      elm_object_text_set(dot,multi_online(row->owner) ? "<color=#38b65c>●</color>" : "<color=#e15b64>●</color>");
+      elm_object_content_set(state,dot);evas_object_show(dot);
+      elm_object_tooltip_text_set(state,multi_online(row->owner) ? "Online — click to go offline" :
+         (row->owner->conn || row->owner->load_pending) ? "Connecting — click to cancel" : "Offline — click to connect");
+      evas_object_smart_callback_add(state,"clicked",multi_connection_clicked,row->owner);
       evas_object_size_hint_align_set(state,.5,.5);evas_object_show(state);return state;
    }
    const char *name="folder";
@@ -231,7 +245,7 @@ static void multi_connect(Eflmail_App *a)
 {
    UI_SCOPE(a);
    if (!a || a->load_pending || concurrent_closing) return;
-   if (a->google_email) { google_begin(EFLMAIL_GOOGLE_CONNECT,a->google_email,NULL,NULL,0);return; }
+   if (a->google_email) { a->load_pending=1;google_begin(EFLMAIL_GOOGLE_CONNECT,a->google_email,NULL,NULL,0);return; }
    if (++multi.next_load==0) ++multi.next_load;
    a->load_serial=multi.next_load;a->load_pending=1;
    Eflmail_Accounts_Request q={.op=EFLMAIL_ACCOUNTS_PROFILE,.id=a->storage_id,.serial=a->load_serial};

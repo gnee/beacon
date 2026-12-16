@@ -142,7 +142,7 @@ with tempfile.TemporaryDirectory(prefix='eflmail-multi-ca-') as certdir:
 
             def accept_imap():
                 try:
-                    count = 4 if mode in ('cold-retry', 'reconnect') else 2 if mode in ('missing-grant', 'changed-profile') else 3
+                    count = 5 if mode in ('cold-retry', 'reconnect') else 2 if mode in ('missing-grant', 'changed-profile') else 4
                     for _ in range(count):
                         conn, _ = imap.accept(); worker = threading.Thread(target=imap_peer, args=(conn,), daemon=True)
                         peers.append(worker);worker.start()
@@ -193,6 +193,6 @@ with tempfile.TemporaryDirectory(prefix='eflmail-multi-ca-') as certdir:
             assert result.returncode == 0, (mode, result.stdout, result.stderr[-7000:], errors, commands[-18:])
             assert not errors and not acceptor.is_alive() and all(not p.is_alive() for p in peers), (mode, errors)
             assert logins == {'alpha': 2 if mode in ('cold-retry', 'reconnect') else 1, 'beta': 0 if mode == 'missing-grant' else 1,
-                              'generic': 0 if mode == 'changed-profile' else 1}, (mode, logins)
+                              'generic': 0 if mode == 'changed-profile' else 1 if mode == 'missing-grant' else 2}, (mode, logins)
             assert len(messages) == (1 if mode in ('online', 'cold-retry', 'reconnect') else 0), (mode, len(messages))
             print(mode + ': passed', flush=True)

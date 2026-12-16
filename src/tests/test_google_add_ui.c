@@ -14,7 +14,13 @@ static void *seed(void *data)
    (void)data;char *path=g_build_filename(directory,"accounts.sqlite",NULL),*subject=g_strconcat("source-",mode,NULL);
    Eflmail_Store *store=NULL;CHECK(!eflmail_store_open(path,&store));
    CHECK(!eflmail_store_google_account(store,"first@gmail.com",subject,first_id));
-   if (!strcmp(mode,"reauthorize")) CHECK(!eflmail_store_google_account(store,"second@gmail.com","second-reauthorize",second_id));
+   /* Keep the source account offline: this fixture isolates second-account
+    * authorization, independently of the default startup connection policy. */
+   CHECK(!eflmail_store_account_choose(store,first_id,0,NULL));
+   if (!strcmp(mode,"reauthorize")) {
+      CHECK(!eflmail_store_google_account(store,"second@gmail.com","second-reauthorize",second_id));
+      CHECK(!eflmail_store_account_choose(store,second_id,0,NULL));
+   }
    CHECK(!eflmail_store_close(store));g_free(path);
    if (!missing_source()) {
       Eflmail_Secret secret={.email="first@gmail.com",.subject=subject,.client_id="fixture-desktop",.client_secret="fixture-client-secret",.refresh_token="refresh-first"};char *error=NULL;

@@ -630,3 +630,11 @@ claiming the daily-use delivery ready; they are not search dependencies.
   Full108/108, targeted normal6/6 and strict ASan/UBSan8/8 pass, exit0. Native
   restart/retained-content/HTML-switch checks and both synthetic layouts reviewed.
   See docs/layout.md; physical desktop review remains part of D2a.
+
+- [x] Group main-window configuration in a native top-right settings menu;
+  clickable per-account connection indicators, online startup default for new
+  accounts while retaining explicit offline preferences. Full108/108 and strict
+  ASan/UBSan7/7 pass, exit0. Menu geometry/screenshot, cancellation/reconnect,
+  preserved opt-out and failed-registration recovery are checked. Delivery to
+  the original working copy is coordinated with OpenCode; physical desktop
+  review remains part of D2a.

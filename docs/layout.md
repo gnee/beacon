@@ -1,6 +1,6 @@
 # Layout and account status
 
-Use **Layout** in the main toolbar to choose:
+Open **☰ Settings** at the top right, then **Layout**, to choose:
 
 - **Three columns**: accounts/folders, message list, reading pane.
 - **List above reader**: accounts/folders on the left, message list above the
@@ -15,11 +15,14 @@ rows in the three-column layout so the panes remain usable at ordinary widths.
 
 Account rows show the account name and cached unread count. A small green dot
 means an authenticated, connected account; a red dot means offline or not yet
-connected. Hover the account row for the identity, IMAP server, exact connection
+connected. Click this indicator to connect or disconnect that account; while
+connecting, click to cancel. Other accounts keep their state. The saved startup
+preference is independent of this temporary switch. Hover the account row for the identity, IMAP server, exact connection
 status/error, partial/stale unread count and download availability. Transport
 state supplies the dot; a running session alone is not proof of connectivity.
 Account information no longer repeats below the main toolbar or above the list.
-Saved-account access is in the toolbar too; registry failures mark that button
+Account setup, saved accounts, offline storage policy and layout are grouped in
+the settings menu. Registry failures mark the Saved accounts button
 and provide their explanation in its tooltip.
 
 View preferences contain only a version and the layout name in `ui.conf`, under

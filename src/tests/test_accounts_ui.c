@@ -40,7 +40,9 @@ static Eina_Bool exercise(void *data)
    if (!strcmp(mode,"opt-out")) { CHECK(!app.registry && app.mode==UI_WELCOME && !app.conn && !app.google);return finish(); }
    if (!strcmp(mode,"list") && !phase && app.saved_list && !eflmail_accounts_busy(app.registry)) {
       CHECK(app.saved_count==2 && !app.google && !app.conn && !eflmail_google_active());select_account(a_id);
-      CHECK(!elm_check_state_get(app.saved_startup));evas_object_smart_callback_call(app.saved_offline,"clicked",NULL);phase=1;
+      CHECK(elm_check_state_get(app.saved_startup));
+      /* Default online; explicitly opt out before testing cached-only restart. */
+      elm_check_state_set(app.saved_startup,0);evas_object_smart_callback_call(app.saved_offline,"clicked",NULL);phase=1;
    }
    if (!strcmp(mode,"google-auto") || !strcmp(mode,"generic-auto")) {
       if (app.conn && app.history_state.headers_complete && strstr(elm_object_text_get(app.status_label),"Connected — IDLE") && !eflmail_accounts_busy(app.registry)) {
