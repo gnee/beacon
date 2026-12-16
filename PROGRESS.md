@@ -1,5 +1,20 @@
 # Progress and handoff
 
+## Delivered — Beacon branding and privacy banner, 2026-12-16
+
+Merged feature/beacon-brand-banner from /home/gnee/sources/beacon-brand-codex
+into integration/daily-use by local fast-forward 6a4e7cb -> e4fb02e; no push.
+That commit carries the completed gates recorded below: full108/108, targeted
+html-embedded1/1 and strict ASan/UBSan html-embed-lifecycle1/1, all exit0 on
+the byte-identical frozen source. Tracked tree is clean after the merge; only
+the pre-existing untracked eflmail/ directory remains untouched.
+Original `meson compile -C build eflmail -j4` PASSED, exit0,
+/tmp/opencode/beacon-main-build.log: meson.build install_data regenerated,
+ui.c/tray.c/ui_calendar.c/ui_compose.c recompiled and the executable relinked.
+One pre-existing -Wmisleading-indentation warning at src/tray.c:335 remains;
+it is not introduced by this branding change. No live GUI, account data or
+draft data was operated. User should relaunch to load the renamed build.
+
 ## Final gates completed — Beacon branding and protected HTML banner, 2026-12-16
 
 The interrupted full gate was re-run on the exact frozen source (314-path
