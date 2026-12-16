@@ -523,3 +523,10 @@ test_account_wizard_ui = executable('test_account_wizard_ui', tray_sources, 'src
   'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
   dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_xml, dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
 test('account-wizard-ui',python,args:[files('src/tests/test_account_wizard_ui.py'),test_account_wizard_ui,xvfb.full_path(),headless_wm],timeout:100,is_parallel:false)
+
+test_google_add_ui = executable('test_google_add_ui', tray_sources, 'src/tests/test_google_add_ui.c',
+  'src/config.c', 'src/connection.c','src/sessions.c', 'src/imap.c', 'src/message.c', submission_sources, compose_sources,
+  'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c', 'src/google.c', 'src/oauth.c', 'src/secrets.c',
+  'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
+  dependencies: [dep_imap_tls, dep_elementary, dep_curl, dep_xml, dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
+test('google-add-ui',python,args:[files('src/tests/test_google_add_ui.py'),test_google_add_ui,xvfb.full_path(),headless_wm],timeout:85,is_parallel:false)

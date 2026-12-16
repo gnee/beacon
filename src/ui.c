@@ -495,7 +495,7 @@ static void reset_account_view(void);
 static void start_google_connection(const Eflmail_Google_Result *);
 static void google_busy(int busy)
 {
-   Evas_Object *widgets[]={app.google_signin,app.google_saved,app.google_revoke,app.google_email_entry,app.google_client,app.google_secret,app.setup_connect};
+   Evas_Object *widgets[]={app.google_signin,app.google_saved,app.google_revoke,app.google_email_entry,app.google_client,app.google_secret,app.setup_connect,app.auto_start,app.auto_password,app.auto_manual};
    for (size_t i=0;i<sizeof widgets/sizeof widgets[0];i++) if (widgets[i]) elm_object_disabled_set(widgets[i],busy);
 }
 static void google_done(void *data,const Eflmail_Google_Result *r,const char *error)

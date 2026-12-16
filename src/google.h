@@ -7,6 +7,9 @@ typedef struct {
    Eflmail_OAuth_Config oauth;
    const char *directory; /* Private existing directory, or NULL for XDG default. */
    int open_browser;
+   /* Optional existing Google account ID: worker reuses only the application's
+    * OAuth client registration when adding another account, never its grant. */
+   const char *client_source_id;
 } Eflmail_Google_Options;
 typedef struct {
    char account_id[33];

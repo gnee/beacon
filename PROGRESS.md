@@ -1,6 +1,42 @@
 # Progress and handoff
 
-## Current handoff — C1/C2 locally complete, 2026-12-15
+## Current handoff — folder/Google fixes and requested UI work, 2026-12-16
+
+Folder/Google fixes in /home/gnee/sources/eflmail-codex, branch
+fix/codex-sent-display, from integrated a714260, are complete. Full105/105 and
+strict targeted ASan/UBSan7/7 passed, exit0; frozen source manifest matches.
+Logs: /tmp/eflmail-sent-google-ready-{tests,asan-tests}.log.
+Folder label commit dfd9687; Google/wizard commit follows. Send both hashes to
+OpenCode for original-repo integration. Original repo/build remain peer-owned
+for StatusNotifier support. No live mail/credentials were inspected.
+
+Confirmed user defects: literal envoy&AOk-s folder label; Google setup primary
+button only clears password; IHM feels cluttered. Implemented display-only
+modified UTF-7 decoder (raw protocol/cache names preserved); primary Gmail
+button now launches browser auth for new and existing accounts, reusing only
+client ID/secret registration from another protected Google account on a worker.
+No refresh grant is copied. Dialog has one primary action, Gmail password hidden,
+technical controls in Advanced, explicit progress, proper label height/background
+and smaller geometry. Native google-add-ui covers success, wrong identity,
+missing/corrupt source, explicit override, reauthorization and cancellation.
+Focused normal tests passed, including labels after restart; visual inspected
+/tmp/eflmail-wizard-visual/wizard.png (580x290, fake account only).
+
+User subsequently requests a message table: attachment indicator, subject,
+read/unread indicator, correspondent, date; also theme icons like EDI.
+UI work uses a separate fresh clone /home/gnee/sources/eflmail-ui-codex,
+branch feature/codex-mail-table-icons, currently based a714260. Keep only NEW
+files there until bug commits are green, then fetch/fast-forward its base before
+editing existing source. This avoids changing the tested bugfix revision.
+OpenCode was asked, after SNI, whether it can own To/BODYSTRUCTURE/cache metadata
+on a separate branch; field contract is a proposal awaiting acknowledgement:
+Message.to + attachment_state(-1 unknown,0 no,1 yes), Stored_Message.recipient
++ attachment_state, persistent Sent role for offline correspondent selection.
+Do not implement the same backend concurrently without agreeing ownership.
+Native table/icon helpers can progress independently. Installed theme confirms
+full genlist style and native mail-attachment/mail-read/mail-unread icons.
+
+## Previous handoff — C1/C2 locally complete, 2026-12-15
 
 Work in `/home/gnee/sources/eflmail-codex`, branch
 `feature/codex-account-sessions`, now based on published peer `bab906e`.
@@ -5073,3 +5109,22 @@ Memory checks exclude known EFL leak reporting. No live mail was accessed.
 Next: commit the independently tested Google setup change and finish native
 message columns/action icons in the separate UI clone.
 
+
+## Google setup and wizard — 2026-12-16
+
+Primary Gmail setup now starts browser authorization with visible status, clears
+and hides the unused password field, and preserves a single main action. The
+worker can reuse only a protected application's client registration, validating
+its account identity; grants remain distinct. Explicit registration wins.
+Retrying an existing second account with a missing grant preserves its ID.
+Advanced controls and saved-account connect remain available. Native dialog now
+has a background, wrapping labels with nonzero height and compact geometry.
+
+New google-add-ui regression exercises seven scenarios with private OAuth, TLS
+IMAP, Secret Service and SQLite fixtures: success, wrong identity, missing grant,
+source identity mismatch, explicit override, second-account reauthorization and
+cancellation. Progress geometry is asserted. Final full suite105/105, targeted
+ASan/UBSan7/7, exit0; same logs/manifest as above. Wizard screenshot inspected
+at /tmp/eflmail-wizard-visual/wizard.png (fake identity only). Actual provider
+consent remains a separate acceptance check. Next: finish the native message
+table and action icons in /home/gnee/sources/eflmail-ui-codex.

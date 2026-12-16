@@ -604,3 +604,16 @@ claiming the daily-use delivery ready; they are not search dependencies.
   D2a is the first daily-use acceptance gate in the execution order above and
   does not depend on D1. D2b adds migration acceptance after D1; keep both results
   distinct and do not claim migration preservation from daily-use tests alone.
+
+### Requested usability fixes — 2026-12-16
+
+- [x] Decode IMAP folder names for display without changing protocol/cache keys.
+  Accented/escaped labels and restart covered by native tests.
+- [x] Make the Google setup primary action open browser consent, including a
+  second or existing account, with visible status/errors and independent grants.
+  Simplify the native dialog; seven private setup scenarios covered. Combined
+  automated regression105/105 and targeted ASan/UBSan7/7 passed. Real-provider
+  consent remains separate acceptance, as in docs/account-setup.md.
+- [ ] Native message table: attachment, subject, read/unread, correspondent, date.
+  Theme icons for principal actions, readable geometry and native selection.
+  Include reliable attachment metadata and Sent recipient in cached views.

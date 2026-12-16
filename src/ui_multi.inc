@@ -377,7 +377,16 @@ static void multi_setup_done(void *data,const Eflmail_Google_Result *r,const cha
 static void multi_setup_begin(Eflmail_Google_Action action,const char *email,const char *client,const char *secret)
 {
    eflmail_google_free(multi.setup_google);multi.setup_google=NULL;multi.setup_owner=current_app;
-   Eflmail_Google_Options options=app.google_options;options.oauth.login_hint=email;options.oauth.client_id=client;options.oauth.client_secret=secret;
+   Eflmail_Google_Options options=app.google_options;options.oauth.login_hint=email;
+   if (client && *client) { options.oauth.client_id=client;options.oauth.client_secret=secret; }
+   else if (secret && *secret) options.oauth.client_secret=secret;
+   if (action==EFLMAIL_GOOGLE_AUTHORIZE && (!options.oauth.client_id || !*options.oauth.client_id)) {
+      if (app.google_email && strcasecmp(app.google_email,email)) options.client_source_id=app.storage_id;
+      else {
+         for (size_t i=0;i<multi.count;i++) if (multi.views[i]->google_email && strcasecmp(multi.views[i]->google_email,email)) { options.client_source_id=multi.views[i]->storage_id;break; }
+         if (!options.client_source_id && app.google_email) options.client_source_id=app.storage_id;
+      }
+   }
    char *error=NULL;google_busy(1);
    multi.setup_google=eflmail_google_start(&options,action,multi_setup_done,current_app,&error);
    if (!multi.setup_google) { google_busy(0);conn_on_status(current_app,error ? error : "Could not start Google setup.");wizard_status(current_app,error ? error : "Could not start Google setup.");free(error); }
