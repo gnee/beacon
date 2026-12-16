@@ -11,7 +11,7 @@
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"tray check failed: %s\n",#x); failures++; } } while (0)
 
 static int failures;
-static int activations, closed;
+static int activations, closed, toggles;
 static int last_x, last_y;
 
 static void activated(void *data,int x_root,int y_root)
@@ -20,6 +20,12 @@ static void activated(void *data,int x_root,int y_root)
    activations++;
    last_x=x_root;
    last_y=y_root;
+}
+
+static void toggled(void *data)
+{
+   (void)data;
+   toggles++;
 }
 
 static void manager_closed(void *data)
@@ -67,7 +73,7 @@ int main(void)
    CHECK(XGetSelectionOwner(display,selection)==manager);
 
    char *error=NULL;
-   Eflmail_Tray *tray=eflmail_tray_new(activated,manager_closed,NULL,&error);
+   Eflmail_Tray *tray=eflmail_tray_new(activated,toggled,manager_closed,NULL,&error);
    CHECK(tray && !error);
    if (!tray) { if (error) fprintf(stderr,"tray_new: %s\n",error); free(error); return 1; }
    CHECK(!eflmail_tray_embedded(tray));
@@ -115,6 +121,11 @@ int main(void)
    click.xbutton.same_screen=True;
    CHECK(XSendEvent(display,icon,False,ButtonPressMask,&click));
    XSync(display,False);
+   pump(200,tray,1,0,0);
+   CHECK(toggles==1 && activations==0);
+   click.xbutton.button=3;
+   CHECK(XSendEvent(display,icon,False,ButtonPressMask,&click));
+   XSync(display,False);
    pump(200,tray,1,1,0);
    CHECK(activations==1);
    CHECK(last_x==640 && last_y==401);
@@ -126,7 +137,7 @@ int main(void)
    eflmail_tray_free(tray);
    free(error); error=NULL;
 
-   tray=eflmail_tray_new(activated,manager_closed,NULL,&error);
+   tray=eflmail_tray_new(activated,toggled,manager_closed,NULL,&error);
    CHECK(!tray && error);
    free(error); error=NULL;
    XCloseDisplay(display);

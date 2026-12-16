@@ -1476,7 +1476,11 @@ eflmail_ui_run(int argc, char **argv)
    evas_object_show(win);
    {
       char *tray_error=NULL;
-      primary_app.tray=eflmail_tray_new(tray_activated,tray_lost,&primary_app,&tray_error);
+      primary_app.tray=eflmail_tray_new(tray_activated,tray_toggle,tray_lost,&primary_app,&tray_error);
+      /* Never write into the status bar: onboarding and demo scenarios own
+       * it. The reason goes to stderr, where launchers and journals see it. */
+      if (!primary_app.tray && tray_error && *tray_error)
+         fprintf(stderr,"tray: %s\n",tray_error);
       free(tray_error);
    }
 

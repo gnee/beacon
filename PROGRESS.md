@@ -5058,3 +5058,39 @@ for a hidden account's editor; window_deleted sets root state and frees the
 tray menu once. sessions.c joined every fixture that compiles ui.c and
 tray_sources joined the new UI fixtures. Full merged suite 104/104 before the
 merge commit. No push; combined C1/C4 desktop acceptance remains open.
+
+### C4 tray: StatusNotifierItem transport with XEmbed fallback (2026-12-16)
+
+The user's desktop tray hosts StatusNotifier (D-Bus) icons only — no XEmbed
+selection owner — so the C4 XEmbed icon could never appear there. `src/tray.c`
+now tries org.kde.StatusNotifierItem first when a session bus exists: it owns
+`org.kde.StatusNotifierItem.eflmail-<pid>`, exports `/StatusNotifierItem`,
+serves Id/Category/Title/Status/IconName plus a 24x24 locally drawn envelope
+as IconPixmap and the `/NO_DBUSMENU` sentinel for Menu, toggles the window on
+Activate and opens the Elementary menu from `ContextMenu(x,y)`. Before
+claiming the slot it requires a watcher with `IsStatusNotifierHostRegistered`;
+without a host it falls back to the XEmbed protocol, and when neither
+transport can show an icon the failure is logged on stderr and the plain
+close-then-quit behaviour stays (the status bar belongs to onboarding/demo
+states and must not be clobbered). Unanswered name/host/registration
+requests keep their Eldbus_Pending handles and are cancelled on free, so the
+shared session connection cannot dispatch into freed state; the watcher owner
+is monitored for loss. Left click now toggles the window on both transports
+and other buttons open the menu.
+
+Review fixes folded in: the Menu property is an object path, not a string;
+the host check uses `eldbus_proxy_property_get` instead of a qualified member
+call; property replies are parsed for both the wrapped and unwrapped variant
+shapes; pendings are cleared at callback entry so cancellation never cancels
+the request being dispatched. `run_xvfb.py` now forces
+`EFLMAIL_TRAY_XEMBED=1` and deliberately does not touch
+`DBUS_SESSION_BUS_ADDRESS`, because secrets/OAuth fixtures run Xvfb inside
+their own private dbus-run-session (google-ui, google-submission-ui,
+multi-network, multi-ui, account-wizard-ui re-verified green).
+
+New `tray-sni` test drives a mock watcher on a private dbus-run-session bus in
+three modes: full registration with property inspection and synthetic clicks,
+watcher-without-host fallback (must not register), and free during a delayed
+registration. XEmbed tests updated for the toggle/menu split. Full suite green
+on this tree; docs/lifecycle.md documents both transports. No push; the real
+Enlightenment acceptance now also covers the SNI icon, toggle and menu.

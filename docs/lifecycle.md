@@ -30,21 +30,40 @@ The gate lives in `src/main.c`, so the UI test binaries — which call
 
 ## Tray icon
 
-`src/tray.c` implements the freedesktop.org XEmbed tray protocol with Xlib: it
-queries the owner of `_NET_SYSTEM_TRAY_S<screen>`, creates a 22x22
-override-redirect window, publishes `_XEMBED_INFO`, sends
-`SYSTEM_TRAY_REQUEST_DOCK` and reads `ButtonPress`/`Expose` from an Ecore fd
-handler on the X connection. The icon is a locally drawn envelope: no theme,
-icon file, network access, image download or sound is involved.
+`src/tray.c` speaks two transports, chosen automatically:
 
-`eflmail_tray_new()` returns `NULL` with an error when no tray manager is
-available, so the application keeps a working fallback. A left click opens a
-small Elementary window with `Show`/`Hide` and `Quit`; the menu closes on
-selection or when it loses focus. If the tray manager disappears, the window is
-shown again and the next close ends the application rather than hiding a
-process that can no longer be reached.
+- **StatusNotifierItem** (default): when `DBUS_SESSION_BUS_ADDRESS` is set and
+  the session has an `org.kde.StatusNotifierWatcher` whose
+  `IsStatusNotifierHostRegistered` is true, the icon is registered on the
+  session bus at `/StatusNotifierItem` under the name
+  `org.kde.StatusNotifierItem.eflmail-<pid>`. Properties expose Id, Category,
+  Title, Status, `IconName=mail-unread` and a 24x24 locally drawn envelope as
+  `IconPixmap`; `Menu` is the documented `/NO_DBUSMENU` sentinel because right
+  click is served by the `ContextMenu(x,y)` method, which opens the same
+  Elementary menu at the pointer. `Activate` and `SecondaryActivate` toggle
+  the window. The watcher's owner is monitored: when it disappears the tray
+  reports the loss. Unanswered name, host-check and registration requests keep
+  their `Eldbus_Pending` handles and are cancelled on free, so the shared
+  session connection can never dispatch into freed state.
+- **XEmbed fallback**: for managers without StatusNotifier support, the
+  freedesktop.org XEmbed protocol with Xlib: selection owner of
+  `_NET_SYSTEM_TRAY_S<screen>`, 22x22 override-redirect window,
+  `_XEMBED_INFO`, `SYSTEM_TRAY_REQUEST_DOCK`, and `ButtonPress`/`Expose` from
+  an Ecore fd handler. Left click toggles the window, other buttons open the
+  menu. The envelope is drawn in place: no theme, icon file, network access,
+  image download or sound is involved.
 
-Without a tray manager, closing the window quits, exactly as before C4.
+`EFLMAIL_TRAY_XEMBED=1` forces the XEmbed transport (test fixture support).
+When no transport can show an icon — no session bus watcher with a registered
+host and no XEmbed manager — `eflmail_tray_new()` reports the failure (or the
+closed callback fires), the reason is logged on stderr, and closing the window
+keeps its plain quit behaviour so the application is never unreachable.
+
+A left click toggles the window; the menu (right click or icon menu) offers
+`Show`/`Hide` and `Quit` and closes on selection or focus loss. If the tray
+manager or watcher disappears, the window is shown again and the next close
+ends the application rather than hiding a process that can no longer be
+reached.
 
 ## Close, hide and quit
 
@@ -66,8 +85,16 @@ Synthetic tests only: no real account, message, credential or desktop session.
 - `single-instance`: primary/second launcher, activation delivery, an
   independent display, ownership after release, invalid arguments.
 - `tray`: a fake tray manager under Xvfb; the dock request, `_XEMBED_INFO`,
-  embedding state, click coordinates, manager loss and the missing-manager
-  fallback are checked.
+  embedding state, left-click toggle, context-menu coordinates, manager loss
+  and the missing-manager fallback are checked.
+- `tray-sni`: a mock `org.kde.StatusNotifierWatcher` on a private
+  `dbus-run-session` bus in three modes: full registration (the host reads all
+  item properties including the 24x24 pixmap and the `/NO_DBUSMENU` sentinel,
+  then triggers `ContextMenu(640,401)` and `Activate`), a watcher without a
+  registered host (the item must fall back without registering and report the
+  loss), and a registration freed before its delayed reply (no dispatch into
+  freed state). The test refuses the real desktop bus and unsets the X
+  display, so the fallback cannot dock into a real session.
 - `lifecycle-ui` / `lifecycle-fallback-ui`: hide on close, activation, tray
   menu, aborted quit (contact and draft barriers), manager loss, explicit Quit,
   and the no-tray close-then-quit path.

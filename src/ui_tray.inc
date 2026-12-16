@@ -25,6 +25,15 @@ static void tray_show_hide(void *data, Evas_Object *obj, void *event)
    else eflmail_ui_activate();
 }
 
+/* Left click on the icon: toggle the window without opening the menu. */
+static void tray_toggle(void *data)
+{
+   (void)data;
+   tray_menu_close();
+   if (evas_object_visible_get(primary_app.win)) evas_object_hide(primary_app.win);
+   else eflmail_ui_activate();
+}
+
 static void tray_quit(void *data, Evas_Object *obj, void *event)
 {
    (void)data; (void)obj; (void)event;
