@@ -26,6 +26,15 @@ static void content_set(unsigned long uid,Eflmail_Content *content)
    if (app.save_selector) { evas_object_del(app.save_selector); app.save_selector=NULL; }
    Eflmail_Content *next=eflmail_content_ref(content);
    eflmail_content_unref(app.content); app.content=next; app.content_uid=uid;
+   if (content && uid) {
+      Elm_Object_Item *item=elm_genlist_first_item_get(app.messages);
+      for (int i=0;i<app.message_count;i++,item=item ? elm_genlist_item_next_get(item) : NULL)
+         if (app.live_messages[i].uid==uid) {
+            app.live_attachment_state[i]=content->count ? 1 : 0;
+            if (item) elm_genlist_item_update(item);
+            break;
+         }
+   }
    if (app.attachment_button) {
       char label[80]; snprintf(label,sizeof label,"Attachments (%zu)",content ? content->count : 0);
       elm_object_text_set(app.attachment_button,label); elm_object_disabled_set(app.attachment_button,!content || !content->count);

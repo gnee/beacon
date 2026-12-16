@@ -150,6 +150,9 @@ static Eina_Bool exercise(void *data)
       CHECK(!a->conn && !b->conn && !generic->conn && !eflmail_google_active());
       CHECK(focused_app==(!strcmp(scenario,"restart") ? generic : b));
       CHECK(current_app==focused_app && app.view_visible);
+      CHECK(app.live_attachment_state[0]==1);
+      Evas_Object *table_row=elm_object_item_part_content_get(elm_genlist_first_item_get(app.messages),"elm.swallow.content");CHECK(table_row);
+      Eina_List *cells=elm_grid_children_get(table_row);CHECK(eina_list_count(cells)==5);eina_list_free(cells);
       CHECK(a->account_node!=b->account_node && a->body_cache!=b->body_cache && a->folder_list!=b->folder_list);
       CHECK(a->history_state.scope.uidvalidity!=b->history_state.scope.uidvalidity);
       CHECK(elm_genlist_item_expanded_get(a->account_node) && elm_genlist_item_subitems_count(a->account_node)==2);
@@ -160,6 +163,7 @@ static Eina_Bool exercise(void *data)
       char *sent_label=multi_row_text(sent_row,multi.tree,"elm.text");
       CHECK(sent_label && !strcmp(sent_label,"Messages envoyés &lt;notes&gt;"));free(sent_label);
       int tw=0,th=0,mw=0,mh=0;evas_object_geometry_get(multi.tree,NULL,NULL,&tw,&th);evas_object_geometry_get(app.messages,NULL,NULL,&mw,&mh);
+      if (!(tw>150 && th>200 && mw>150 && mh>100)) fprintf(stderr,"Layout tree%dx%d messages%dx%d\n",tw,th,mw,mh);
       CHECK(tw>150 && th>200 && mw>150 && mh>100);snapshot();
       select_view(0);phase=1;
    } else if (phase==1 && focused_app==a && a->content) {

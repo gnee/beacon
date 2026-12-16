@@ -1,40 +1,58 @@
 # Progress and handoff
 
-## Current handoff — folder/Google fixes and requested UI work, 2026-12-16
+## Current handoff — native message table/icons, 2026-12-16
 
-Folder/Google fixes in /home/gnee/sources/eflmail-codex, branch
-fix/codex-sent-display, from integrated a714260, are complete. Full105/105 and
-strict targeted ASan/UBSan7/7 passed, exit0; frozen source manifest matches.
-Logs: /tmp/eflmail-sent-google-ready-{tests,asan-tests}.log.
-Folder label commit dfd9687; Google/wizard commit follows. Send both hashes to
-OpenCode for original-repo integration. Original repo/build remain peer-owned
-for StatusNotifier support. No live mail/credentials were inspected.
+Bug fixes are committed: dfd9687 folder decoding, 53a0b8c Google/wizard, base
+a714260. Full105 and strict ASan/UBSan7 passed; hashes sent to OpenCode, which
+owns original repo/build and its SNI work. UI branch feature/codex-mail-table-icons
+in /home/gnee/sources/eflmail-ui-codex now advances from 53a0b8c.
+Native full-style genlist rows/header render five requested columns with escaped,
+ellipsized text, unread emphasis, date formatting, standard theme icons and
+tri-state attachment indicators. Mail table above reader gives usable width.
+Action icons retain labels. Native clicks through all five columns and keyboard
+Down/Return pass in the isolated widget fixture; explicit XSetInputFocus on its
+own private fixture window was needed (headless WM intentionally does not focus).
 
-Confirmed user defects: literal envoy&AOk-s folder label; Google setup primary
-button only clears password; IHM feels cluttered. Implemented display-only
-modified UTF-7 decoder (raw protocol/cache names preserved); primary Gmail
-button now launches browser auth for new and existing accounts, reusing only
-client ID/secret registration from another protected Google account on a worker.
-No refresh grant is copied. Dialog has one primary action, Gmail password hidden,
-technical controls in Advanced, explicit progress, proper label height/background
-and smaller geometry. Native google-add-ui covers success, wrong identity,
-missing/corrupt source, explicit override, reauthorization and cancellation.
-Focused normal tests passed, including labels after restart; visual inspected
-/tmp/eflmail-wizard-visual/wizard.png (580x290, fake account only).
+Resize/scroll fixture resolved by waiting for actual EVAS render completion
+instead of fixed ticks; private headless WM focus is explicit. Wide/narrow native
+and full multi-account screenshots inspected. Main list initially shrank to47px
+with old divider defaults; table/reader split now .62 and compact status lines
+preserve tooltips, leaving usable list height at1000x600. Five-column pointer
+selection, Down/Return, scrolling/virtualization, long subjects, missing-icon
+fallback and icon reuse pass. Main multi-ui verifies decoded body attachment
+state and five cells; external-flags-ui passes after status compaction.
 
-User subsequently requests a message table: attachment indicator, subject,
-read/unread indicator, correspondent, date; also theme icons like EDI.
-UI work uses a separate fresh clone /home/gnee/sources/eflmail-ui-codex,
-branch feature/codex-mail-table-icons, currently based a714260. Keep only NEW
-files there until bug commits are green, then fetch/fast-forward its base before
-editing existing source. This avoids changing the tested bugfix revision.
-OpenCode was asked, after SNI, whether it can own To/BODYSTRUCTURE/cache metadata
-on a separate branch; field contract is a proposal awaiting acknowledgement:
-Message.to + attachment_state(-1 unknown,0 no,1 yes), Stored_Message.recipient
-+ attachment_state, persistent Sent role for offline correspondent selection.
-Do not implement the same backend concurrently without agreeing ownership.
-Native table/icon helpers can progress independently. Installed theme confirms
-full genlist style and native mail-attachment/mail-read/mail-unread icons.
+Native table/icons UI is COMPLETE on feature/codex-mail-table-icons, base53a0b8c.
+Full deterministic106/106 and strict targeted ASan/UBSan8/8 passed, exit0, on
+exact source manifest /tmp/eflmail-table-compact-source.json (271 paths, verified).
+Logs: /tmp/eflmail-table-compact-full.log and
+/tmp/eflmail-table-reader-asan-tests.log. Known EFL leak exclusion unchanged.
+Next: send the UI commit to OpenCode for original-repo integration and its
+combined SNI gate; original/build remain peer-owned. No push or live mail access.
+
+Final layout .45 table/reader split + one horizontal metrics row leaves room for
+reading and attachments. Targeted HTML embedded10 scenarios64.88s, MIME7.61s,
+attachment handler7.76s, multi7.72s pass unchanged; same suites pass in full106.
+Screenshot inspected at /tmp/eflmail-table-prototype/app-final.png (synthetic).
+Resolved regressions: homogeneous fixed-height sizing keeps10k history near the
+19.33s baseline without raising bounds; native fixture limits content creation.
+Contact fixture waits for real geometry after queued old frames, retaining
+click/size checks and deadline. Older interrupted runs are not accepted gates.
+
+An independent NEW pure MIME module is in /home/gnee/sources/eflmail-metadata-codex,
+branch feature/codex-mime-metadata (base53a0b8c): bodystructure.c/.h, unit fixture,
+docs. Normal strict + ASan/UBSan with leaks ON passed, including literals,
+forwarded envelopes, bounds, truncated prefixes and10k seeded arbitrary inputs.
+Not registered/wired/committed yet. Owner was notified; no shared transport/store
+module edited. Do not mix this uncommitted increment into the frozen UI gate.
+
+Backend To/attachment/Sent-role contract accepted by peer, still awaiting its two
+promised clarifications/scheduling after SNI. Current table shows From and unknown
+attachment metadata until a body is decoded; do not mark whole metadata request
+complete. Sent OpenCode concrete SNI review: preserve explicitly private OAuth
+fixture buses in run_xvfb; cancel pending callbacks before freeing tray; verify
+host presence before hiding application. Original remains peer-owned.
+No live mail was accessed.
 
 ## Previous handoff — C1/C2 locally complete, 2026-12-15
 
@@ -5128,3 +5146,44 @@ ASan/UBSan7/7, exit0; same logs/manifest as above. Wizard screenshot inspected
 at /tmp/eflmail-wizard-visual/wizard.png (fake identity only). Actual provider
 consent remains a separate acceptance check. Next: finish the native message
 table and action icons in /home/gnee/sources/eflmail-ui-codex.
+
+### Native table performance correction, 2026-12-16
+
+Parent-GDB MI samples confirmed main-loop canvas/item append work. Fixed-height
+rows now enable homogeneous genlist sizing, avoiding full content construction
+for off-screen measurement. No deadlines were raised. Original 10k history
+browse/cancel/switch suite passes19.24s, baseline19.33s; original RSS bound stays.
+Native table resize/selection test passes4.05s. A bounded content-construction
+assertion was added to catch eager widget measurement. New final gates follow.
+
+## Native mail table and theme icons delivered — 2026-12-16
+
+New ui_mail_table.c/.h and ui_icons.h provide escaped five-column row/header,
+local dates, unread emphasis, theme/fallback icons and non-interactive content
+that preserves row selection. UI uses native virtualized full-style genlist,
+common row heights, table above reader and compact metrics with full tooltips.
+Compose/reply/forward, drafts/attachments, search/reload, account/folder tree,
+contacts and calendar actions have native icons plus labels. Matching action
+icons are reused instead of replaced on each state refresh. No theme settings
+or toolkit changes. Existing body-on-demand and explicit read-state behavior
+remain; decoded body updates its attachment indicator.
+
+Native regression covers all five click targets, Down/Return, no implicit read
+mutation, icon fallback/reuse, escaping/date conversion, narrow long subjects,
+scroll virtualization and bounded row construction. Multi-account restart checks
+five cells and per-account cached attachment state. HTML, attachments, submission,
+drafts, contacts, signatures and account flows remain covered by full106/106.
+Strict targeted ASan/UBSan8/8 includes history, MIME, flags, compose guards,
+contacts, multi-account, table and calendar. Commands: meson compile -C build -j4;
+meson test -C build --print-errorlogs; ASAN_OPTIONS=detect_leaks=0:halt_on_error=1
+UBSAN_OPTIONS=halt_on_error=1 meson test -C build-asan history-ui mail-table-ui
+multi-ui external-flags-ui compose-guards contacts-ui calendar-ui mime-ui
+--print-errorlogs. All exit0 on the final manifest. Screenshots are synthetic;
+physical desktop/live-provider review is not claimed. Source feature is locally
+ready for explicit original-repo integration after OpenCode's SNI work.
+
+Remaining separate metadata delivery: To in Sent (including offline folder role),
+reliable attachment presence before bodies are opened, bounded protocol framing
+and persistent cache migration. Current unknown attachment state is explicit;
+correspondent currently uses From. The standalone parser clone is preparatory,
+not integrated acceptance. Do not mark this backend item complete.

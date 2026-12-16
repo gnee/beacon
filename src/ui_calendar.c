@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include "ui_icons.h"
 #include "ui_calendar.h"
 #include <stdlib.h>
 #include <string.h>
@@ -206,6 +207,9 @@ Eflmail_Calendar_Ui *eflmail_calendar_open(Evas_Object *parent, const char *path
    Evas_Object *buttons = elm_box_add(box); elm_box_horizontal_set(buttons,EINA_TRUE); evas_object_show(buttons); elm_box_pack_end(box,buttons);
    c->add = button(buttons,"New event",new_clicked,c); c->save = button(buttons,"Save event",save_clicked,c);
    c->remove = button(buttons,"Delete event",remove_clicked,c);
+   eflmail_action_icon_set(c->load,"document-open");eflmail_action_icon_set(c->refresh,"view-refresh");
+   eflmail_action_icon_set(c->add,"appointment-new");eflmail_action_icon_set(c->save,"document-save");
+   eflmail_action_icon_set(c->remove,"edit-delete");
    c->status = elm_label_add(box); elm_label_line_wrap_set(c->status,ELM_WRAP_WORD);
    evas_object_size_hint_align_set(c->status,EVAS_HINT_FILL,EVAS_HINT_FILL); evas_object_show(c->status); elm_box_pack_end(box,c->status);
    evas_object_resize(c->win,850,800); evas_object_show(c->win); start_job(c,0); return c;

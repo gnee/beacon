@@ -45,11 +45,21 @@ static char *multi_row_text(void *data,Evas_Object *obj,const char *part)
    else return NULL;
    char *safe=escape_markup(line);g_free(line);return safe;
 }
+static Evas_Object *multi_row_icon(void *data,Evas_Object *obj,const char *part)
+{
+   if (strcmp(part,"elm.swallow.icon")) return NULL;
+   Account_Row *row=data;
+   const char *name=row->folder<0 ? "mail-send-receive" : "folder";
+   if (row->folder>=0 && row->folder<row->owner->live_count &&
+       !strcasecmp(row->owner->live_folders[row->folder],"INBOX")) name="mail-inbox";
+   Evas_Object *icon=eflmail_ui_icon_add(obj,name);
+   return icon ? icon : eflmail_ui_icon_add(obj,row->folder<0 ? "network-server" : "folder");
+}
 static void multi_row_free(void *data,Evas_Object *obj) { (void)obj;free(data); }
 static Elm_Genlist_Item_Class *multi_row_class(int account)
 {
    Elm_Genlist_Item_Class *klass=elm_genlist_item_class_new();if (!klass) return NULL;
-   klass->item_style=account ? "double_label" : "default";klass->func.text_get=multi_row_text;klass->func.del=multi_row_free;return klass;
+   klass->item_style=account ? "double_label" : "default";klass->func.text_get=multi_row_text;klass->func.content_get=multi_row_icon;klass->func.del=multi_row_free;return klass;
 }
 static void multi_focus(Eflmail_App *a)
 {

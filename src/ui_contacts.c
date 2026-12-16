@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include "ui_icons.h"
 #include "ui_contacts.h"
 #include "recipient_completion.h"
 #include <stdint.h>
@@ -200,7 +201,7 @@ Eflmail_Contacts_UI *eflmail_contacts_ui_open(Evas_Object *parent,const char *di
    u->shared=elm_check_add(box);elm_object_text_set(u->shared,"Use shared contacts (all accounts)");elm_check_state_set(u->shared,u->shared_mode);
    evas_object_smart_callback_add(u->shared,"changed",book_changed,u);elm_box_pack_end(box,u->shared);evas_object_show(u->shared);
    u->query=entry(box,"Search by name or email; Enter to search");evas_object_smart_callback_add(u->query,"activated",search,u);
-   Evas_Object *button=elm_button_add(box);elm_object_text_set(button,"Search");evas_object_smart_callback_add(button,"clicked",search,u);elm_box_pack_end(box,button);evas_object_show(button);
+   Evas_Object *button=elm_button_add(box);elm_object_text_set(button,"Search");eflmail_action_icon_set(button,"system-search");evas_object_smart_callback_add(button,"clicked",search,u);elm_box_pack_end(box,button);evas_object_show(button);
    u->list=elm_list_add(box);fill(u->list);elm_scroller_policy_set(u->list,ELM_SCROLLER_POLICY_OFF,ELM_SCROLLER_POLICY_AUTO);evas_object_data_set(u->list,"contacts-owner",u);elm_box_pack_end(box,u->list);
    Evas_Object *pages=elm_box_add(box);elm_box_horizontal_set(pages,EINA_TRUE);elm_box_pack_end(box,pages);evas_object_show(pages);
    u->first=elm_button_add(pages);elm_object_text_set(u->first,"First");evas_object_smart_callback_add(u->first,"clicked",search,u);elm_box_pack_end(pages,u->first);evas_object_show(u->first);
@@ -211,6 +212,7 @@ Eflmail_Contacts_UI *eflmail_contacts_ui_open(Evas_Object *parent,const char *di
    Evas_Object *buttons=elm_box_add(box);elm_box_horizontal_set(buttons,EINA_TRUE);elm_box_pack_end(box,buttons);evas_object_show(buttons);
    Evas_Object **targets[]={&u->new_contact,&u->save,&u->cancel,&u->remove,&button};
    const char *labels[]={"New","Save","Cancel","Delete","Close"};Evas_Smart_Cb callbacks[]={new_clicked,save_clicked,cancel_clicked,delete_clicked,close_clicked};
-   for (int i=0;i<5;i++) { *targets[i]=elm_button_add(buttons);elm_object_text_set(*targets[i],labels[i]);evas_object_smart_callback_add(*targets[i],"clicked",callbacks[i],u);elm_box_pack_end(buttons,*targets[i]);evas_object_show(*targets[i]); }
+   const char *icons[]={"contact-new","document-save","dialog-cancel","edit-delete","window-close"};
+   for (int i=0;i<5;i++) { *targets[i]=elm_button_add(buttons);eflmail_action_icon_set(*targets[i],icons[i]);elm_object_text_set(*targets[i],labels[i]);evas_object_smart_callback_add(*targets[i],"clicked",callbacks[i],u);elm_box_pack_end(buttons,*targets[i]);evas_object_show(*targets[i]); }
    book_changed(u,NULL,NULL);evas_object_resize(u->win,640,620);evas_object_show(u->win);return u;
 }

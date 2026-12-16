@@ -3,14 +3,14 @@ static void unread_status(void)
    if (app.managed) multi_update(current_app);
    if (!app.unread_label) return;
    char line[768];
-   snprintf(line,sizeof line,"Account unread: %llu known; %llu uncertain\nCached headers, all stored folders — partial coverage%s\n%llu/%llu stored folders incomplete; %llu headers unconfirmed",
+   snprintf(line,sizeof line,"Account unread: %llu known; %llu uncertain — cached headers, all stored folders — partial coverage%s — %llu/%llu stored folders incomplete; %llu headers unconfirmed",
       (unsigned long long)app.cache_stats.account_unread,(unsigned long long)app.cache_stats.account_flag_conflicts,
       app.offline_mode ? " — offline/stale" : app.seen_pending || app.observed_pending || app.observed_count ? " — updating" :
       app.unread_stale || !app.history_state.headers_complete || !eflmail_connection_seen_ready(app.conn) ? " — stale/reconciling" : "",
       (unsigned long long)app.cache_stats.account_incomplete_mailboxes,(unsigned long long)app.cache_stats.account_mailboxes,
       (unsigned long long)app.cache_stats.account_unconfirmed_headers);
-   if (app.label_feedback) { size_t n=strlen(line); snprintf(line+n,sizeof line-n,"\nLast action: %s",app.label_feedback); }
-   char *safe=escape_markup(line); elm_object_text_set(app.unread_label,safe ? safe : ""); free(safe);
+   if (app.label_feedback) { size_t n=strlen(line); snprintf(line+n,sizeof line-n," — Last action: %s",app.label_feedback); }
+   char *safe=escape_markup(line); elm_object_text_set(app.unread_label,safe ? safe : "");elm_object_tooltip_text_set(app.unread_label,safe ? safe : ""); free(safe);
 }
 /* One explicit server action; its local mirror is queued only after verified
  * server completion. No offline network action queue. */
@@ -23,6 +23,7 @@ static void seen_controls(void)
    for (int i=0;i<app.message_count;i++) if (app.live_messages[i].uid==app.selected_uid) { index=i; break; }
    int seen=index>=0 && (app.live_flags[index]&EFLMAIL_STORE_FLAG_SEEN);
    elm_object_text_set(app.seen_button,seen ? "Unread" : "Read");
+   eflmail_action_icon_set(app.seen_button,seen ? "mail-mark-unread" : "mail-mark-read");
    elm_object_tooltip_text_set(app.seen_button,seen ? "Mark this message as unread on the server." : "Mark this message as read on the server. Opening a message does not mark it automatically.");
    elm_object_disabled_set(app.seen_button,app.mode!=UI_ACCOUNT || app.offline_mode || index<0 || !app.body_cache ||
       !app.history_state.headers_complete || app.history_navigation || app.requested_uid || app.seen_pending || app.label_pending ||

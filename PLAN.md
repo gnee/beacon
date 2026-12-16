@@ -614,6 +614,13 @@ claiming the daily-use delivery ready; they are not search dependencies.
   Simplify the native dialog; seven private setup scenarios covered. Combined
   automated regression105/105 and targeted ASan/UBSan7/7 passed. Real-provider
   consent remains separate acceptance, as in docs/account-setup.md.
-- [ ] Native message table: attachment, subject, read/unread, correspondent, date.
-  Theme icons for principal actions, readable geometry and native selection.
-  Include reliable attachment metadata and Sent recipient in cached views.
+- [x] Native message table: attachment, subject, read/unread, correspondent, date.
+  Theme icons for principal actions, accounts/folders, composition, contacts and
+  calendar; readable resizable table above reader. Native pointer/keyboard,
+  narrow-window, virtualization and 10k history checks pass. Final full106/106
+  and targeted strict ASan/UBSan8/8 pass; synthetic screenshots inspected.
+- [ ] Complete table metadata for unopened messages and Sent recipients in cached
+  views. Until then, attachment presence becomes known when its body is decoded;
+  unknown is distinct from absent. Backend ownership is coordinated with OpenCode;
+  a bounded standalone BODYSTRUCTURE parser is prepared separately. Actual
+  Enlightenment usability review remains part of D2a, not automated acceptance.

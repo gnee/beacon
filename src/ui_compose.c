@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include "ui_icons.h"
 #include "ui_compose.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -201,7 +202,7 @@ static void compose_contacts_ready(Eflmail_Compose *c)
    if (*c->contacts_expected && strcmp(c->contacts_expected,c->draft_account)) { show_status(c,"Contact account binding differs from the draft. Contacts remain disabled.");return; }
    if (c->contacts_pending) { evas_object_del(c->contacts_pending);c->contacts_pending=NULL; }
    if (!c->contacts_manage) {
-      c->contacts_manage=elm_button_add(c->contacts_box);elm_object_text_set(c->contacts_manage,"Contacts…");
+      c->contacts_manage=elm_button_add(c->contacts_box);elm_object_text_set(c->contacts_manage,"Contacts…");eflmail_action_icon_set(c->contacts_manage,"address-book-new");
       evas_object_smart_callback_add(c->contacts_manage,"clicked",contacts_manage,c);elm_box_pack_end(c->contacts_box,c->contacts_manage);evas_object_show(c->contacts_manage);
    }
    c->completion=eflmail_contact_completion_new(c->contacts_box,c->contacts_directory,c->draft_account,c->account.username,c->to,c->cc,c->bcc);
@@ -523,7 +524,7 @@ Eflmail_Compose *eflmail_compose_open(Evas_Object *parent, const Eflmail_Account
    Evas_Object *attach_row=elm_box_add(box);elm_box_horizontal_set(attach_row,EINA_TRUE);
    evas_object_show(attach_row);elm_box_pack_end(box,attach_row);
    c->attach_button=elm_fileselector_button_add(attach_row);
-   elm_object_text_set(c->attach_button,"Attach file…");
+   elm_object_text_set(c->attach_button,"Attach file…");eflmail_action_icon_set(c->attach_button,"mail-attachment");
    elm_fileselector_button_inwin_mode_set(c->attach_button,EINA_TRUE);
    elm_fileselector_button_window_title_set(c->attach_button,"Choose an attachment");
    evas_object_smart_callback_add(c->attach_button,"file,chosen",attach_chosen,c);
@@ -536,17 +537,17 @@ Eflmail_Compose *eflmail_compose_open(Evas_Object *parent, const Eflmail_Account
    show_status(c, a ? "Ready" : "Offline composition — configure an account to send");
    Evas_Object *buttons = elm_box_add(box); elm_box_horizontal_set(buttons, EINA_TRUE);
    evas_object_show(buttons); elm_box_pack_end(box, buttons);
-   c->send = elm_button_add(buttons); elm_object_text_set(c->send, "Send");
+   c->send = elm_button_add(buttons); elm_object_text_set(c->send, "Send");eflmail_action_icon_set(c->send,"mail-send");
    evas_object_smart_callback_add(c->send, "clicked", send_clicked, c);
    evas_object_show(c->send); elm_box_pack_end(buttons, c->send);
-   c->view_sent=elm_button_add(buttons);elm_object_text_set(c->view_sent,"Check Sent");
+   c->view_sent=elm_button_add(buttons);elm_object_text_set(c->view_sent,"Check Sent");eflmail_action_icon_set(c->view_sent,"mail-sent");
    evas_object_smart_callback_add(c->view_sent,"clicked",view_sent_clicked,c);
    elm_box_pack_end(buttons,c->view_sent);evas_object_show(c->view_sent);
-   c->save_draft=elm_button_add(buttons);elm_object_text_set(c->save_draft,"Save draft");
+   c->save_draft=elm_button_add(buttons);elm_object_text_set(c->save_draft,"Save draft");eflmail_action_icon_set(c->save_draft,"document-save");
    evas_object_smart_callback_add(c->save_draft,"clicked",save_draft_clicked,c);elm_box_pack_end(buttons,c->save_draft);evas_object_show(c->save_draft);
-   c->restore_draft=elm_button_add(buttons);elm_object_text_set(c->restore_draft,"Restore…");
+   c->restore_draft=elm_button_add(buttons);elm_object_text_set(c->restore_draft,"Restore…");eflmail_action_icon_set(c->restore_draft,"document-open");
    evas_object_smart_callback_add(c->restore_draft,"clicked",restore_draft_clicked,c);elm_box_pack_end(buttons,c->restore_draft);evas_object_show(c->restore_draft);
-   c->new_draft=elm_button_add(buttons);elm_object_text_set(c->new_draft,"New draft");
+   c->new_draft=elm_button_add(buttons);elm_object_text_set(c->new_draft,"New draft");eflmail_action_icon_set(c->new_draft,"document-new");
    evas_object_smart_callback_add(c->new_draft,"clicked",new_draft_clicked,c);elm_box_pack_end(buttons,c->new_draft);evas_object_show(c->new_draft);
    Evas_Object *close = elm_button_add(buttons);c->close_button=close; elm_object_text_set(close, "Close");
    evas_object_smart_callback_add(close, "clicked", close_clicked, c);

@@ -23,6 +23,7 @@ typedef struct Html_Job Html_Job;
 #include "recipients.h"
 #include "imap.h"
 #include "ui_calendar.h"
+#include "ui_mail_table.h"
 #include "tray.h"
 #include <Ecore_File.h>
 
@@ -123,6 +124,7 @@ typedef struct
    int cache_need_stats,cache_paused,cache_failed;
    uint32_t cache_need_uid,cache_network_uid,cache_next_uid;
    unsigned char live_available[50]; uint32_t live_flags[50];
+   signed char live_attachment_state[50];
    Evas_Object *unread_label; int unread_stale;
    char *live_provider_ids[50];
    Evas_Object *archive_button,*remove_label_button,*trash_button;
@@ -300,27 +302,35 @@ static char *folder_label(const char *name)
 
 /* ---- Callbacks ---- */
 
-static char *
-row_text(void *data, Evas_Object *obj, const char *part)
+static void message_tooltip(Elm_Object_Item *item,const Eflmail_FixtureMessage *m,int index)
+{
+   if (!item) return;
+   const char *availability="Demo message";
+   if (index>=0) {
+      unsigned char state=app.live_available[index];
+      availability=(state&1) ? (state&2) ? "Available offline (protected copy)" : "Downloaded (evictable cache)" :
+         (state&4) ? "Body unavailable" : (state&2) ? "Offline copy pending" : "Body not downloaded";
+   }
+   char *tip=NULL;
+   if (asprintf(&tip,"%s\n%s\n%s\n%s",m->subject ? m->subject : "",m->from ? m->from : "",m->date ? m->date : "",availability)>=0) {
+      char *safe=escape_markup(tip);elm_object_item_tooltip_text_set(item,safe ? safe : "");free(safe);free(tip);
+   }
+}
+static Evas_Object *row_content(void *data,Evas_Object *obj,const char *part)
 {
    UI_WIDGET_SCOPE(obj);
-   const Eflmail_FixtureMessage *m = data;
-   char *buf;
-
-   (void)obj;
-   if (!m || strcmp(part, "elm.text")) return NULL;
-   const char *availability="";
-   if (app.live && app.body_cache) {
-      unsigned char state=app.live_available[m-app.live_messages];
-      availability=(state&1) ? (state&2) ? " [offline]" : " [cached]" : (state&4) ? " [unavailable]" : (state&2) ? " [pending offline]" : " [online]";
+   const Eflmail_FixtureMessage *m=data;
+   if (!m || strcmp(part,"elm.swallow.content")) return NULL;
+   int index=-1;
+   if (app.live) for (int i=0;i<app.message_count;i++) if (m==&app.live_messages[i]) { index=i;break; }
+   Eflmail_Mail_Row row={.subject=m->subject,.correspondent=m->from,.date=m->date,
+      .seen=index<0 || (app.live_flags[index]&EFLMAIL_STORE_FLAG_SEEN),.attachment_state=index>=0 ? app.live_attachment_state[index] : -1};
+   if (index>=0) {
+      Elm_Object_Item *item=elm_genlist_first_item_get(obj);
+      for (int i=0;item && i<index;i++) item=elm_genlist_item_next_get(item);
+      message_tooltip(item,m,index);
    }
-   const char *unread=app.mode==UI_ACCOUNT && app.live && !(app.live_flags[m-app.live_messages]&EFLMAIL_STORE_FLAG_SEEN) ? "[Unread] " : "";
-   if (asprintf(&buf, "%s%s — %s%s", unread,m->subject, m->from,availability) < 0)
-      buf = NULL;
-   if (!buf) return NULL;
-   char *escaped = escape_markup(buf);
-   free(buf);
-   return escaped; /* genlist frees the returned string */
+   return eflmail_mail_row_add(obj,&row);
 }
 
 static void
@@ -420,16 +430,18 @@ populate_messages(void)
    }
    klass = elm_genlist_item_class_new();
    if (!klass) return;
-   klass->item_style = "default";
-   klass->func.text_get = row_text;
+   klass->item_style = "full";
+   klass->func.content_get = row_content;
 
    message_list_clear();
-   for (i = 0; i < count; i++)
-      elm_genlist_item_append(app.messages, klass,
+   for (i = 0; i < count; i++) {
+      Elm_Object_Item *item=elm_genlist_item_append(app.messages, klass,
                               (void *)&messages[i], NULL,
                               ELM_GENLIST_ITEM_NONE,
                               on_message_selected,
                               (void *)&messages[i]);
+      message_tooltip(item,&messages[i],app.live ? i : -1);
+   }
    elm_genlist_item_class_free(klass);
 
    if (count > 0)
@@ -877,7 +889,7 @@ conn_on_folders(void *data, const char **names, int count)
    for (i = 0; i < a->live_count; i++)
    {
       char *name = folder_label(a->live_folders[i]);
-      elm_list_item_append(a->folder_list, name ? name : "(folder)", NULL, NULL,
+      elm_list_item_append(a->folder_list, name ? name : "(folder)", eflmail_ui_icon_add(a->folder_list,"folder"), NULL,
                            on_folder_selected, (void *)(intptr_t)i);
       free(name);
    }
@@ -921,7 +933,7 @@ clear_live_messages(Eflmail_App *a)
       free((char *)a->live_messages[i].date);
       free(a->live_provider_ids[i]); a->live_provider_ids[i]=NULL;
    }
-   a->message_count = 0; memset(a->live_available,0,sizeof a->live_available); memset(a->live_flags,0,sizeof a->live_flags);
+   a->message_count = 0; memset(a->live_attachment_state,-1,sizeof a->live_attachment_state); memset(a->live_available,0,sizeof a->live_available); memset(a->live_flags,0,sizeof a->live_flags);
    a->selected_uid = a->requested_uid = 0;
 }
 
@@ -962,7 +974,7 @@ static void history_controls(void)
    elm_object_disabled_set(app.history_newest,!enabled);
    char line[160];
    snprintf(line,sizeof line,"%lu headers synchronized%s",app.history_synced,app.history_state.headers_complete ? " — complete" : " — loading…");
-   if (!app.offline_mode) elm_object_text_set(app.history_label,line);
+   if (!app.offline_mode) { elm_object_text_set(app.history_label,line);elm_object_tooltip_text_set(app.history_label,line); }
 }
 static void history_drive(void)
 {
@@ -982,7 +994,7 @@ static void history_stored(void *data,const Eflmail_History_Result *r,const char
    if (error) {
       app.unread_stale=1;unread_status();
       eflmail_connection_history_stop(app.conn); app.history_navigation=app.history_ack=0;
-      char *safe=escape_markup(error); elm_object_text_set(app.history_label,safe ? safe : "History storage failed"); free(safe);
+      char *safe=escape_markup(error); elm_object_text_set(app.history_label,safe ? safe : "History storage failed");elm_object_tooltip_text_set(app.history_label,safe ? safe : "History storage failed"); free(safe);
       elm_object_disabled_set(app.history_older,EINA_TRUE); elm_object_disabled_set(app.history_newer,EINA_TRUE);
       elm_object_disabled_set(app.history_newest,EINA_TRUE); return;
    }
@@ -1276,28 +1288,39 @@ static void mail_view_create(Evas_Object *win,int demo)
 
    inner = elm_panes_add(win);
    fill(inner);
+   elm_panes_horizontal_set(inner,EINA_TRUE);
    elm_panes_content_left_size_set(inner, 0.45);
    elm_object_part_content_set(panes, "right", inner);
 
    app.messages = elm_genlist_add(win);evas_object_data_set(app.messages,"eflmail-context",current_app);
    evas_object_smart_callback_add(app.messages,"realized",on_message_realized,NULL);
+   elm_genlist_mode_set(app.messages,ELM_LIST_COMPRESS);
+   elm_genlist_homogeneous_set(app.messages,EINA_TRUE);
    fill(app.messages);
    app.history_box=elm_box_add(win); fill(app.history_box);
    if (app.managed) {
       app.status_label=elm_label_add(app.history_box);elm_label_line_wrap_set(app.status_label,ELM_WRAP_WORD);
       evas_object_size_hint_align_set(app.status_label,EVAS_HINT_FILL,.5);evas_object_show(app.status_label);elm_box_pack_end(app.history_box,app.status_label);
    }
+   Evas_Object *table_header=eflmail_mail_header_add(app.history_box);
+   if (table_header) elm_box_pack_end(app.history_box,table_header);
    elm_box_pack_end(app.history_box,app.messages);
    app.history_bar=elm_box_add(win);
    evas_object_size_hint_weight_set(app.history_bar,EVAS_HINT_EXPAND,0);
    evas_object_size_hint_align_set(app.history_bar,EVAS_HINT_FILL,EVAS_HINT_FILL);
-   app.history_label=elm_label_add(win); evas_object_show(app.history_label); elm_box_pack_end(app.history_bar,app.history_label);
-   app.unread_label=elm_label_add(win); elm_label_line_wrap_set(app.unread_label,ELM_WRAP_WORD);
+   Evas_Object *details=elm_box_add(win);elm_box_horizontal_set(details,EINA_TRUE);
+   evas_object_size_hint_weight_set(details,EVAS_HINT_EXPAND,0);evas_object_size_hint_align_set(details,EVAS_HINT_FILL,.5);
+   elm_box_padding_set(details,12,0);evas_object_show(details);elm_box_pack_end(app.history_bar,details);
+   app.history_label=elm_label_add(win);elm_label_ellipsis_set(app.history_label,EINA_TRUE);
+   evas_object_size_hint_weight_set(app.history_label,EVAS_HINT_EXPAND,0);evas_object_size_hint_align_set(app.history_label,EVAS_HINT_FILL,.5);
+   evas_object_show(app.history_label);elm_box_pack_end(details,app.history_label);
+   app.unread_label=elm_label_add(win); elm_label_ellipsis_set(app.unread_label,EINA_TRUE);
    elm_object_tooltip_text_set(app.unread_label,"Cached unread messages across all stored folders, including Trash/Junk. Copies in Gmail labels count once. Unvisited folders are outside this partial count; offline or stale values are not a live server total.");
-   evas_object_size_hint_align_set(app.unread_label,EVAS_HINT_FILL,0.5); evas_object_show(app.unread_label); elm_box_pack_end(app.history_bar,app.unread_label);
-   app.cache_label=elm_label_add(win); elm_label_line_wrap_set(app.cache_label,ELM_WRAP_WORD);
+   evas_object_size_hint_weight_set(app.unread_label,EVAS_HINT_EXPAND,0);
+   evas_object_size_hint_align_set(app.unread_label,EVAS_HINT_FILL,0.5); evas_object_show(app.unread_label); elm_box_pack_end(details,app.unread_label);
+   app.cache_label=elm_label_add(win); elm_label_ellipsis_set(app.cache_label,EINA_TRUE);
    evas_object_size_hint_weight_set(app.cache_label,EVAS_HINT_EXPAND,0); evas_object_size_hint_align_set(app.cache_label,EVAS_HINT_FILL,EVAS_HINT_FILL);
-   evas_object_show(app.cache_label); elm_box_pack_end(app.history_bar,app.cache_label);
+   evas_object_show(app.cache_label); elm_box_pack_end(details,app.cache_label);
    Evas_Object *page_buttons=elm_box_add(win); elm_box_horizontal_set(page_buttons,EINA_TRUE); evas_object_show(page_buttons);
    const char *names[]={"Newest","Newer","Older"}; Evas_Object **targets[]={&app.history_newest,&app.history_newer,&app.history_older};
    const int directions[]={0,1,-1};
@@ -1306,7 +1329,7 @@ static void mail_view_create(Evas_Object *win,int demo)
       evas_object_smart_callback_add(button,"clicked",on_history_page,(void *)(intptr_t)directions[page]);
       evas_object_show(button); elm_box_pack_end(page_buttons,button);
    }
-   Evas_Object *reload=elm_button_add(win); elm_object_text_set(reload,"Reload");
+   Evas_Object *reload=elm_button_add(win); elm_object_text_set(reload,"Reload");eflmail_action_icon_set(reload,"view-refresh");
    evas_object_smart_callback_add(reload,"clicked",on_history_reload,NULL); evas_object_show(reload); elm_box_pack_end(page_buttons,reload);
    elm_box_pack_end(app.history_bar,page_buttons);
    elm_object_part_content_set(inner, "left", app.history_box);
@@ -1352,6 +1375,16 @@ static void mail_view_create(Evas_Object *win,int demo)
    elm_object_tooltip_text_set(app.archive_button,"Gmail: remove only Inbox; keep other labels and the message in All Mail.");
    elm_object_tooltip_text_set(app.remove_label_button,"Gmail: remove only the selected custom label; keep Inbox and all other labels.");
    elm_object_tooltip_text_set(app.trash_button,"Gmail: move this message to the discovered Trash folder. Gmail normally permanently deletes Trash after 30 days. Archive keeps mail instead.");
+   eflmail_action_icon_set(app.attachment_button,"mail-attachment");
+   eflmail_action_icon_set(app.html_button,"text-html");
+   eflmail_action_icon_set(app.large_button,"go-down");
+   eflmail_action_icon_set(app.reader_more,"view-more");
+   eflmail_action_icon_set(app.reply_button,"mail-reply-sender");
+   eflmail_action_icon_set(app.reply_all_button,"mail-reply-all");
+   eflmail_action_icon_set(app.forward_button,"mail-forward");
+   eflmail_action_icon_set(app.archive_button,"mail-archive");
+   eflmail_action_icon_set(app.trash_button,"user-trash");
+   eflmail_action_icon_set(app.remove_label_button,"list-remove");
    elm_box_pack_start(app.content_bar,primary_actions); evas_object_show(primary_actions);
    app.reader_panes=elm_panes_add(win); fill(app.reader_panes);
    elm_panes_horizontal_set(app.reader_panes,EINA_TRUE);
@@ -1416,34 +1449,34 @@ eflmail_ui_run(int argc, char **argv)
    evas_object_size_hint_weight_set(status, EVAS_HINT_EXPAND, 0.0);
    evas_object_size_hint_align_set(status, EVAS_HINT_FILL, EVAS_HINT_FILL);
    evas_object_show(status);
-   elm_box_pack_end(topbar, status);
+   /* A separate status line leaves room for the named toolbar actions. */
 
    btn = elm_button_add(win);
-   elm_object_text_set(btn, "Ajouter un compte");
+   elm_object_text_set(btn, "Ajouter un compte");eflmail_action_icon_set(btn,"contact-new");
    app.account_button = btn;
    evas_object_show(btn);
    evas_object_smart_callback_add(btn, "clicked", on_account_clicked, &app);
    elm_box_pack_end(topbar, btn);
 
    btn = elm_button_add(win);
-   elm_object_text_set(btn, "Compose…");
+   elm_object_text_set(btn, "Compose…");eflmail_action_icon_set(btn,"mail-message-new");
    evas_object_show(btn);
    evas_object_smart_callback_add(btn, "clicked", on_compose_clicked, &app);
    elm_box_pack_end(topbar, btn);
 
    btn = elm_button_add(win);
-   elm_object_text_set(btn,"Calendar…"); evas_object_show(btn);
+   elm_object_text_set(btn,"Calendar…");eflmail_action_icon_set(btn,"x-office-calendar"); evas_object_show(btn);
    evas_object_smart_callback_add(btn,"clicked",on_calendar_clicked,&app); elm_box_pack_end(topbar,btn);
 
    if (contacts_enabled()) {
-      btn=elm_button_add(win);elm_object_text_set(btn,"Contacts…");evas_object_show(btn);
+      btn=elm_button_add(win);elm_object_text_set(btn,"Contacts…");eflmail_action_icon_set(btn,"address-book-new");evas_object_show(btn);
       evas_object_smart_callback_add(btn,"clicked",on_contacts_clicked,&app);elm_box_pack_end(topbar,btn);
    }
 
-   btn=elm_button_add(win); elm_object_text_set(btn,"Offline…"); evas_object_show(btn);
+   btn=elm_button_add(win); elm_object_text_set(btn,"Offline…");eflmail_action_icon_set(btn,"document-save"); evas_object_show(btn);
    evas_object_smart_callback_add(btn,"clicked",on_cache_settings,NULL); elm_box_pack_end(topbar,btn);
 
-   btn=elm_button_add(win); app.search_button=btn; elm_object_text_set(btn,"Search…"); evas_object_show(btn);
+   btn=elm_button_add(win); app.search_button=btn; elm_object_text_set(btn,"Search…");eflmail_action_icon_set(btn,"system-search"); evas_object_show(btn);
    elm_object_disabled_set(btn,EINA_TRUE);
    elm_object_tooltip_text_set(btn,"Search local sender/subject history after opening a connected or cached folder. Bodies and server-only mail are not searched yet.");
    evas_object_smart_callback_add(btn,"clicked",on_search_clicked,NULL); elm_box_pack_end(topbar,btn);
@@ -1453,6 +1486,7 @@ eflmail_ui_run(int argc, char **argv)
    fill(root);
    elm_win_resize_object_add(win, root);
    elm_box_pack_end(root, topbar);
+   elm_box_pack_end(root, status);
    if (saved_accounts) registry_widgets(root);
 
    app.welcome = elm_box_add(win);
@@ -1463,7 +1497,7 @@ eflmail_ui_run(int argc, char **argv)
    elm_object_text_set(intro,"<b>Bienvenue dans eflmail</b><br/>Ajoutez un compte pour afficher vos messages.");
    evas_object_show(intro); elm_box_pack_end(app.welcome,intro);
    app.add_account = elm_button_add(win);
-   elm_object_text_set(app.add_account,"Ajouter un compte");
+   elm_object_text_set(app.add_account,"Ajouter un compte");eflmail_action_icon_set(app.add_account,"contact-new");
    evas_object_smart_callback_add(app.add_account,"clicked",on_account_clicked,&app);
    evas_object_show(app.add_account); elm_box_pack_end(app.welcome,app.add_account);
 
