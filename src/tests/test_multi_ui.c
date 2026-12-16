@@ -195,9 +195,13 @@ static Eina_Bool exercise(void *data)
       CHECK(current_app==focused_app && app.view_visible);
       CHECK(layout_mode==(!strcmp(scenario,"restart") ? EFLMAIL_LAYOUT_COLUMNS : EFLMAIL_LAYOUT_STACKED));
       CHECK(!evas_object_visible_get(multi.banner) && !evas_object_visible_get(app.status_label));
+      int wx,ww,ix,iw;evas_object_geometry_get(app.mail_layout,&wx,NULL,&ww,NULL);
+      evas_object_geometry_get(app.message_panes,&ix,NULL,&iw,NULL);
+      CHECK(abs(ix-wx)<=1 && abs(iw-ww)<=1); /* No duplicate folder column. */
       Eina_List *packed=elm_box_children_get(multi.banner_box);CHECK(!eina_list_data_find(packed,multi.banner));eina_list_free(packed);
       for (unsigned i=0;i<3;i++) {
          Eflmail_App *v=account_view(i);CHECK(!multi_online(v));
+         CHECK(!evas_object_visible_get(v->folder_list));
          Evas_Object *dot=elm_object_item_part_content_get(v->account_node,"elm.swallow.icon");CHECK(dot && strstr(elm_object_text_get(elm_object_content_get(dot)),"#e15b64"));
          CHECK(elm_panes_horizontal_get(v->message_panes)==(layout_mode==EFLMAIL_LAYOUT_STACKED));
       }

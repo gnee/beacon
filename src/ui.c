@@ -1282,10 +1282,12 @@ static void mail_view_create(Evas_Object *win,int demo)
 {
    Evas_Object *panes,*inner,*folders;int i;
    int common=ui_common_callbacks;ui_common_callbacks=0;
-   panes = elm_panes_add(win);
+   /* Managed accounts already navigate through the shared account tree.
+    * An empty split ratio cannot hide a list whose theme enforces a minimum. */
+   panes = app.managed ? elm_box_add(win) : elm_panes_add(win);
    app.mail_layout = panes;
    fill(panes);
-   elm_panes_content_left_size_set(panes, app.managed ? 0 : .20);
+   if (!app.managed) elm_panes_content_left_size_set(panes,.20);
 
    folders = elm_list_add(win);
    fill(folders);
@@ -1295,11 +1297,13 @@ static void mail_view_create(Evas_Object *win,int demo)
          elm_list_item_append(folders, fixture_folders[i].name, NULL, NULL,
                               on_folder_selected, (void *)(intptr_t)i);
    elm_list_go(folders);
-   elm_object_part_content_set(panes, "left", folders);
+   if (app.managed) evas_object_hide(folders);
+   else elm_object_part_content_set(panes,"left",folders);
 
    inner = elm_panes_add(win);app.message_panes=inner;
    fill(inner);layout_apply_view(current_app);
-   elm_object_part_content_set(panes, "right", inner);
+   if (app.managed) elm_box_pack_end(panes,inner);
+   else elm_object_part_content_set(panes,"right",inner);
 
    app.messages = elm_genlist_add(win);evas_object_data_set(app.messages,"eflmail-context",current_app);
    evas_object_smart_callback_add(app.messages,"realized",on_message_realized,NULL);
@@ -1529,7 +1533,7 @@ eflmail_ui_run(int argc, char **argv)
    evas_object_show(win);
    {
       char *tray_error=NULL;
-      primary_app.tray=eflmail_tray_new(tray_activated,tray_toggle,tray_lost,&primary_app,&tray_error);
+      primary_app.tray=eflmail_tray_new(tray_activated,tray_toggle,tray_quit_cb,tray_lost,&primary_app,&tray_error);
       /* Never write into the status bar: onboarding and demo scenarios own
        * it. The reason goes to stderr, where launchers and journals see it. */
       if (!primary_app.tray && tray_error && *tray_error)

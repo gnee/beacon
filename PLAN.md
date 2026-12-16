@@ -638,3 +638,9 @@ claiming the daily-use delivery ready; they are not search dependencies.
   preserved opt-out and failed-registration recovery are checked. Delivery to
   the original working copy is coordinated with OpenCode; physical desktop
   review remains part of D2a.
+
+- [x] Remove the duplicate per-account folder pane in concurrent views and finish
+  the SNI/dbusmenu implementation taken over from OpenCode. Final combined
+  full108/108 and strict ASan/UBSan6/6 pass, exit0. Workspace geometry/screenshot,
+  ten standard D-Bus wire checks, independent fallback, lifecycle and actual
+  callback destruction are verified. Physical desktop acceptance remains D2a.

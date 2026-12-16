@@ -1,5 +1,60 @@
 # Progress and handoff
 
+## Ready for delivery — navigation/tray takeover, 2026-12-16
+
+User explicitly asked Codex to take over OpenCode’s duplicate-column/tray work,
+allowing OpenCode simple tests and the hamburger-menu FF/build only. Codex owns
+fix/codex-navigation-tray-takeover in /home/gnee/sources/eflmail-ui-codex, parent
+7dc6ebd (settings feature; full108 and strict7 already green). Original HEAD was
+bff27df with8 tracked SNI edits and untracked eflmail/. The exact old patch and
+SHA snapshots remain at /tmp/eflmail-opencode-takeover.patch and
+/tmp/eflmail-opencode-takeover-source.json. Imported with git apply --3way;
+original source was never edited by Codex during development.
+
+Managed views now pack message panes directly in a native box. A hidden split
+ratio left the old folder list visible when the theme imposed a minimum width;
+the shared account tree is now the sole visible folder navigator. The legacy
+widget remains hidden/unpacked for controller compatibility; standalone demo
+navigation is unchanged. Tests assert hidden duplicate and full workspace width.
+Synthetic /tmp/eflmail-navigation-fixed.png reviewed with no duplicate column.
+
+Completed/reviewed the imported SNI/dbusmenu implementation: recursive variant
+children, typed property responses, root submenu metadata, bounded parent/depth/
+property/ID queries, valid Event output pointers and native Show/Hide + Quit.
+Explicit ContextMenu/Activate fallback and XEmbed remain covered separately.
+Fixed the fallback mock’s missing invocation, rather than weakening assertions.
+Ten real wire/error/event checks run on a private bus; public Enlightenment
+source confirms the same u(ia{sv}av) parser. docs/tray.md records limits.
+
+Final combined full108/108 PASSED, exit0, at
+/tmp/eflmail-navigation-tray-full.log. Manifest
+/tmp/eflmail-navigation-tray-source.json (313 paths) verified unchanged throughout
+that full gate; only handoff/plan/development documentation changes afterwards.
+Strict ASan/UBSan6/6 passed, exit0, at /tmp/eflmail-navigation-tray-asan.log:
+tray-sni,tray,lifecycle-ui,HTML embedded,multi-ui,multi-network. EFL leak exclusion
+retained; no leak-free claim. Extra isolated ASan/UBSan probe freed the actual
+tray inside its Quit callback and passed all4 private-bus scenarios, exit0
+(/tmp/eflmail-tray-free-in-callback.c and .log). No real accounts/mail/GUI touched;
+physical Enlightenment acceptance still requires user review after relaunch.
+
+OpenCode’s old session was interrupted by the user. Reposted work stayed stalled;
+known working API to stop it is `opencode api session.interrupt --param
+sessionID=...` (returns interrupted:true); session.abort is NOT an operation.
+Old session ses_d8a0b9c83ffeFDT19WLVrZV8Bl has a cancellation notice, CLI observer
+stopped. A short same-model helper session ses_d80f70628ffenLBOmekaU0lZkd was
+created for simple tests/menu FF, but has not acted yet. Log
+/tmp/eflmail-opencode-simple-integration.jsonl. Stop that helper via interrupt and
+confirm no writer before original integration if it has not completed itself.
+
+Next: commit tested corrections, verify original HEAD/dirty files against the
+snapshots, preserve its exact8-file WIP as a named stash/patch, then FF to the
+finished feature+fix and build eflmail once. The old SNI stash is incorporated
+and corrected by this branch; keep it as backup, do not reapply over the fixes.
+If root already FFed7dc6ebd, expected WIP hashes are in
+/tmp/eflmail-opencode-menu-wip-source.json. Otherwise use the original snapshot.
+Preserve untracked eflmail/ and all actual GUI/drafts. Record original final
+HEAD/build evidence in a documentation receipt. No push or live app restart.
+
 ## Ready for integration — settings menu and connection switch, 2026-12-16
 
 Codex owns feature/codex-settings-menu in /home/gnee/sources/eflmail-ui-codex,

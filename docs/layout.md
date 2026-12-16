@@ -21,6 +21,11 @@ preference is independent of this temporary switch. Hover the account row for th
 status/error, partial/stale unread count and download availability. Transport
 state supplies the dot; a running session alone is not proof of connectivity.
 Account information no longer repeats below the main toolbar or above the list.
+For restored accounts the shared account tree is the only folder navigation.
+The legacy per-account folder list is kept hidden for controller compatibility,
+not placed in a second pane: setting a split ratio to zero alone does not remove
+its themed minimum width. The message/list-reader area fills the remaining width
+in both layouts. The standalone demo/legacy view retains its own folder pane.
 Account setup, saved accounts, offline storage policy and layout are grouped in
 the settings menu. Registry failures mark the Saved accounts button
 and provide their explanation in its tooltip.

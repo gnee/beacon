@@ -28,6 +28,8 @@ static void toggled(void *data)
    toggles++;
 }
 
+static void quitted(void *data) { (void)data; }
+
 static void manager_closed(void *data)
 {
    (void)data;
@@ -73,7 +75,7 @@ int main(void)
    CHECK(XGetSelectionOwner(display,selection)==manager);
 
    char *error=NULL;
-   Eflmail_Tray *tray=eflmail_tray_new(activated,toggled,manager_closed,NULL,&error);
+   Eflmail_Tray *tray=eflmail_tray_new(activated,toggled,quitted,manager_closed,NULL,&error);
    CHECK(tray && !error);
    if (!tray) { if (error) fprintf(stderr,"tray_new: %s\n",error); free(error); return 1; }
    CHECK(!eflmail_tray_embedded(tray));
@@ -137,7 +139,7 @@ int main(void)
    eflmail_tray_free(tray);
    free(error); error=NULL;
 
-   tray=eflmail_tray_new(activated,toggled,manager_closed,NULL,&error);
+   tray=eflmail_tray_new(activated,toggled,quitted,manager_closed,NULL,&error);
    CHECK(!tray && error);
    free(error); error=NULL;
    XCloseDisplay(display);

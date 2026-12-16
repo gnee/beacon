@@ -18,11 +18,13 @@
 #define SNI_NAME_FORMAT "org.kde.StatusNotifierItem.eflmail-%d"
 #define SNI_WATCHER "org.kde.StatusNotifierWatcher"
 #define SNI_WATCHER_PATH "/StatusNotifierWatcher"
+#define SNI_MENU_PATH "/StatusNotifierItem/menu"
 
 struct _Eflmail_Tray {
    int kind; /* 0 = XEmbed, 1 = StatusNotifierItem */
    Eflmail_Tray_Activate activate;
    Eflmail_Tray_Toggle toggle;
+   Eflmail_Tray_Quit quit;
    Eflmail_Tray_Closed closed;
    void *data;
    int embedded, dead;
@@ -35,7 +37,7 @@ struct _Eflmail_Tray {
    /* StatusNotifierItem backend state. */
    char sni_name[128];
    Eldbus_Connection *connection;
-   Eldbus_Service_Interface *iface;
+   Eldbus_Service_Interface *iface,*menu_iface;
    Eldbus_Object *watcher_object;
    Eldbus_Proxy *watcher_proxy;
    Eldbus_Pending *name_pending,*host_pending,*register_pending;
@@ -234,8 +236,8 @@ static Eina_Bool sni_property_get(const Eldbus_Service_Interface *iface,
    if (!strcmp(name,"Title")) return eldbus_message_iter_basic_append(iter,'s',"eflmail");
    if (!strcmp(name,"Status")) return eldbus_message_iter_basic_append(iter,'s',"Active");
    if (!strcmp(name,"WindowId")) return eldbus_message_iter_basic_append(iter,'i',0);
-   if (!strcmp(name,"Menu")) return eldbus_message_iter_basic_append(iter,'o',"/NO_DBUSMENU");
-   if (!strcmp(name,"ItemIsMenu")) return eldbus_message_iter_basic_append(iter,'b',0);
+   if (!strcmp(name,"Menu")) return eldbus_message_iter_basic_append(iter,'o',SNI_MENU_PATH);
+   if (!strcmp(name,"ItemIsMenu")) return eldbus_message_iter_basic_append(iter,'b',1);
    if (!strcmp(name,"IconName")) return eldbus_message_iter_basic_append(iter,'s',"mail-unread");
    if (!strcmp(name,"IconPixmap")) {
       Eldbus_Message_Iter *array=eldbus_message_iter_container_new(iter,'a',"(iiay)");
@@ -301,12 +303,156 @@ static const Eldbus_Property sni_properties[]={
    {"WindowId","i",sni_property_get,NULL,0},
    {"IconName","s",sni_property_get,NULL,0},
    {"IconPixmap","a(iiay)",sni_property_get,NULL,0},
-   /* Object path per the StatusNotifierItem spec; /NO_DBUSMENU is the
-    * documented sentinel for "no menu implemented". Right click is handled
-    * by the ContextMenu method instead. */
+   /* Standard dbusmenu object; explicit ContextMenu remains a fallback. */
    {"Menu","o",sni_property_get,NULL,0},
    {"ItemIsMenu","b",sni_property_get,NULL,0},
    {NULL,NULL,NULL,NULL,0}
+};
+
+/* ------------------------------------------------------------------ */
+/* com.canonical.dbusmenu: the host renders the menu from this layout. */
+/* Enlightenment routes tray clicks through it, like Zulip or Qt apps. */
+/* ------------------------------------------------------------------ */
+
+#define MENU_ROOT 0u
+#define MENU_TOGGLE 1u
+#define MENU_QUIT 2u
+#define MENU_REVISION 1u
+
+/* A fixed two-entry menu. Parse requests with bounded arrays, then emit the
+ * standard recursive (ia{sv}av) shape expected by desktop hosts. */
+static const char *menu_names[]={"label","enabled","visible","children-display"};
+static const char *menu_labels[]={"","Show / Hide","Quit"};
+static Eldbus_Message *menu_bad_request(const Eldbus_Message *message)
+{ return eldbus_message_error_new(message,"org.freedesktop.DBus.Error.InvalidArgs","Invalid menu request"); }
+static int menu_filter(Eldbus_Message_Iter *array,unsigned *mask)
+{
+   const char *name;unsigned count=0;*mask=0;
+   while (eldbus_message_iter_get_and_next(array,'s',&name)) {
+      if (++count>32) return 0;
+      for (unsigned i=0;i<4;i++) if (!strcmp(name,menu_names[i])) *mask|=1u<<i;
+   }
+   if (!count) *mask=15;return 1;
+}
+static Eina_Bool menu_value(Eldbus_Message_Iter *parent,unsigned id,unsigned property)
+{
+   Eldbus_Message_Iter *value=eldbus_message_iter_container_new(parent,'v',property==1 || property==2 ? "b" : "s");
+   if (!value) return EINA_FALSE;
+   Eina_Bool ok=(property==1 || property==2) ? eldbus_message_iter_basic_append(value,'b',1) :
+      eldbus_message_iter_basic_append(value,'s',property==0 ? menu_labels[id] : id==MENU_ROOT ? "submenu" : "");
+   return ok && eldbus_message_iter_container_close(parent,value);
+}
+static Eina_Bool menu_item_props(Eldbus_Message_Iter *dict,unsigned id,unsigned mask)
+{
+   for (unsigned i=0;i<4;i++) if (mask&(1u<<i)) {
+      Eldbus_Message_Iter *entry=eldbus_message_iter_container_new(dict,'e',NULL);
+      if (!entry || !eldbus_message_iter_basic_append(entry,'s',menu_names[i]) ||
+          !menu_value(entry,id,i) || !eldbus_message_iter_container_close(dict,entry)) return EINA_FALSE;
+   }
+   return EINA_TRUE;
+}
+static Eina_Bool menu_node(Eldbus_Message_Iter *parent,unsigned id,int depth,unsigned mask)
+{
+   Eldbus_Message_Iter *node=eldbus_message_iter_container_new(parent,'r',NULL);
+   Eina_Bool ok=node && eldbus_message_iter_basic_append(node,'i',(int)id);
+   Eldbus_Message_Iter *props=ok ? eldbus_message_iter_container_new(node,'a',"{sv}") : NULL;
+   ok=ok && props && menu_item_props(props,id,mask) && eldbus_message_iter_container_close(node,props);
+   Eldbus_Message_Iter *children=ok ? eldbus_message_iter_container_new(node,'a',"v") : NULL;
+   ok=ok && children;
+   if (ok && id==MENU_ROOT && depth) for (unsigned child=MENU_TOGGLE;ok && child<=MENU_QUIT;child++) {
+      Eldbus_Message_Iter *variant=eldbus_message_iter_container_new(children,'v',"(ia{sv}av)");
+      ok=variant && menu_node(variant,child,0,mask) && eldbus_message_iter_container_close(children,variant);
+   }
+   return ok && eldbus_message_iter_container_close(node,children) && eldbus_message_iter_container_close(parent,node);
+}
+static Eldbus_Message *menu_get_layout(const Eldbus_Service_Interface *iface,const Eldbus_Message *message)
+{
+   (void)iface;int id,depth;Eldbus_Message_Iter *names;unsigned mask;
+   if (!eldbus_message_arguments_get(message,"iias",&id,&depth,&names) || id<0 || id>2 || depth< -1 || !menu_filter(names,&mask)) return menu_bad_request(message);
+   Eldbus_Message *reply=eldbus_message_method_return_new(message);if (!reply) return NULL;
+   Eldbus_Message_Iter *iter=eldbus_message_iter_get(reply);
+   if (!iter || !eldbus_message_iter_basic_append(iter,'u',MENU_REVISION) || !menu_node(iter,(unsigned)id,depth,mask)) { eldbus_message_unref(reply);return NULL; }
+   return reply;
+}
+static Eldbus_Message *menu_get_group_properties(const Eldbus_Service_Interface *iface,const Eldbus_Message *message)
+{
+   (void)iface;Eldbus_Message_Iter *ids,*names;unsigned mask,selected=0,count=0;int id;
+   if (!eldbus_message_arguments_get(message,"aias",&ids,&names) || !menu_filter(names,&mask)) return menu_bad_request(message);
+   while (eldbus_message_iter_get_and_next(ids,'i',&id)) {
+      if (++count>32) return menu_bad_request(message);
+      if (id>=0 && id<=2) selected|=1u<<id;
+   }
+   if (!count) selected=7;
+   Eldbus_Message *reply=eldbus_message_method_return_new(message);if (!reply) return NULL;
+   Eldbus_Message_Iter *iter=eldbus_message_iter_get(reply);
+   Eldbus_Message_Iter *array=iter ? eldbus_message_iter_container_new(iter,'a',"(ia{sv})") : NULL;
+   Eina_Bool ok=array!=NULL;
+   for (unsigned item=0;ok && item<=MENU_QUIT;item++) if (selected&(1u<<item)) {
+      Eldbus_Message_Iter *node=eldbus_message_iter_container_new(array,'r',NULL);
+      ok=node && eldbus_message_iter_basic_append(node,'i',(int)item);
+      Eldbus_Message_Iter *dict=ok ? eldbus_message_iter_container_new(node,'a',"{sv}") : NULL;
+      ok=ok && dict && menu_item_props(dict,item,mask) && eldbus_message_iter_container_close(node,dict) && eldbus_message_iter_container_close(array,node);
+   }
+   if (!ok || !eldbus_message_iter_container_close(iter,array)) { eldbus_message_unref(reply);return NULL; }
+   return reply;
+}
+
+static Eldbus_Message *menu_about_to_show(const Eldbus_Service_Interface *iface,
+   const Eldbus_Message *message)
+{
+   (void)iface;(void)message;
+   Eldbus_Message *reply=eldbus_message_method_return_new(message);
+   if (reply) {
+      Eldbus_Message_Iter *iter=eldbus_message_iter_get(reply);
+      if (iter) eldbus_message_iter_basic_append(iter,'b',0);
+   }
+   return reply;
+}
+
+static Eldbus_Message *menu_get_property(const Eldbus_Service_Interface *iface,const Eldbus_Message *message)
+{
+   (void)iface;int id;const char *name;
+   if (!eldbus_message_arguments_get(message,"is",&id,&name) || id<0 || id>2) return eldbus_message_error_new(message,"com.canonical.dbusmenu.Error.UnknownId","Unknown item");
+   unsigned property=0;while (property<4 && strcmp(name,menu_names[property])) property++;
+   if (property==4) return eldbus_message_error_new(message,"com.canonical.dbusmenu.Error.UnknownProperty","Unknown property");
+   Eldbus_Message *reply=eldbus_message_method_return_new(message);if (!reply) return NULL;
+   Eldbus_Message_Iter *iter=eldbus_message_iter_get(reply);
+   if (!iter || !menu_value(iter,(unsigned)id,property)) { eldbus_message_unref(reply);return NULL; }
+   return reply;
+}
+
+static Eldbus_Message *menu_event(const Eldbus_Service_Interface *iface,
+   const Eldbus_Message *message)
+{
+   Eflmail_Tray *tray=eldbus_service_object_data_get(iface,"tray");
+   unsigned id=0,stamp=0; const char *event=NULL;
+   Eldbus_Message_Iter *data=NULL;
+   if (!eldbus_message_arguments_get(message,"isvu",&id,&event,&data,&stamp)) id=0;
+   (void)data; (void)stamp;
+   if (tray&&!strcmp(event ? event : "","clicked")) {
+      if (id==MENU_TOGGLE&&tray->toggle) tray->toggle(tray->data);
+      else if (id==MENU_QUIT&&tray->quit) tray->quit(tray->data);
+   }
+   return eldbus_message_method_return_new(message);
+}
+
+static const Eldbus_Method menu_methods[]={
+   {"GetLayout",ELDBUS_ARGS({"i","parentId"},{"i","depth"},{"as","names"}),
+      ELDBUS_ARGS({"u","revision"},{"(ia{sv}av)","layout"}),menu_get_layout,0},
+   {"GetGroupProperties",ELDBUS_ARGS({"ai","ids"},{"as","names"}),
+      ELDBUS_ARGS({"a(ia{sv})","props"}),menu_get_group_properties,0},
+   {"GetProperty",ELDBUS_ARGS({"i","id"},{"s","name"}),
+      ELDBUS_ARGS({"v","value"}),menu_get_property,0},
+   {"AboutToShow",ELDBUS_ARGS({"i","id"}),ELDBUS_ARGS({"b","needUpdate"}),menu_about_to_show,0},
+   {"Event",ELDBUS_ARGS({"i","id"},{"s","eventId"},{"v","data"},{"u","timestamp"}),NULL,menu_event,0},
+   {NULL,NULL,NULL,NULL,0}
+};
+static const Eldbus_Signal menu_signals[]={
+   {"LayoutUpdated",ELDBUS_ARGS({"u","revision"},{"i","parent"}),0},
+   {NULL,NULL,0}
+};
+static const Eldbus_Service_Interface_Desc menu_desc={
+   "com.canonical.dbusmenu",menu_methods,menu_signals,NULL,NULL,NULL
 };
 static const Eldbus_Service_Interface_Desc sni_desc={
    SNI_INTERFACE,sni_methods,sni_signals,sni_properties,NULL,NULL
@@ -329,6 +475,7 @@ static void sni_teardown(Eflmail_Tray *tray)
          sni_watcher_changed,tray);
    if (tray->watcher_proxy) { eldbus_proxy_unref(tray->watcher_proxy); tray->watcher_proxy=NULL; }
    if (tray->watcher_object) { eldbus_object_unref(tray->watcher_object); tray->watcher_object=NULL; }
+   if (tray->menu_iface) { eldbus_service_interface_unregister(tray->menu_iface); tray->menu_iface=NULL; }
    if (tray->iface) { eldbus_service_interface_unregister(tray->iface); tray->iface=NULL; }
    if (tray->connection) { eldbus_connection_unref(tray->connection); tray->connection=NULL; }
 }
@@ -369,6 +516,10 @@ static void sni_register_done(void *data,const Eldbus_Message *message,
    if (eldbus_message_error_get(message,&name,&text)) { sni_fallback_or_fail(tray); return; }
    tray->registered=1;
    tray->embedded=1;
+   fprintf(stderr,"tray: registered with menu at %s\n",SNI_MENU_PATH);
+   /* Tell hosts the layout is ready; some clients wait for this before
+    * wiring click events. */
+   eldbus_service_signal_emit(tray->menu_iface,0,MENU_REVISION,(int)MENU_ROOT);
 }
 
 static void sni_name_done(void *data,const Eldbus_Message *message,
@@ -437,6 +588,9 @@ static Eflmail_Tray *sni_start(Eflmail_Tray *tray)
    tray->iface=eldbus_service_interface_register(tray->connection,SNI_PATH,&sni_desc);
    if (!tray->iface) { sni_teardown(tray); return NULL; }
    eldbus_service_object_data_set(tray->iface,"tray",tray);
+   tray->menu_iface=eldbus_service_interface_register(tray->connection,SNI_MENU_PATH,&menu_desc);
+   if (!tray->menu_iface) { sni_teardown(tray); return NULL; }
+   eldbus_service_object_data_set(tray->menu_iface,"tray",tray);
    eldbus_name_owner_changed_callback_add(tray->connection,
       SNI_WATCHER,sni_watcher_changed,tray,EINA_FALSE);
    tray->name_pending=eldbus_name_request(tray->connection,tray->sni_name,
@@ -458,13 +612,15 @@ static void sni_stop(Eflmail_Tray *tray)
 /* ------------------------------------------------------------------ */
 
 Eflmail_Tray *eflmail_tray_new(Eflmail_Tray_Activate activate,
-   Eflmail_Tray_Toggle toggle,Eflmail_Tray_Closed closed,void *data,char **error)
+   Eflmail_Tray_Toggle toggle,Eflmail_Tray_Quit quit,Eflmail_Tray_Closed closed,
+   void *data,char **error)
 {
    if (error) *error=NULL;
    Eflmail_Tray *tray=calloc(1,sizeof *tray);
    if (!tray) { fail(error,"Could not allocate the tray icon."); return NULL; }
    tray->activate=activate;
    tray->toggle=toggle;
+   tray->quit=quit;
    tray->closed=closed;
    tray->data=data;
    if (!getenv("EFLMAIL_TRAY_XEMBED") && sni_start(tray)) {

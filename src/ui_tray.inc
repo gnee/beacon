@@ -25,7 +25,7 @@ static void tray_show_hide(void *data, Evas_Object *obj, void *event)
    else eflmail_ui_activate();
 }
 
-/* Left click on the icon: toggle the window without opening the menu. */
+/* XEmbed left-click or the native SNI Show / Hide menu entry. */
 static void tray_toggle(void *data)
 {
    (void)data;
@@ -92,6 +92,13 @@ static void tray_activated(void *data, int x_root, int y_root)
 {
    (void)data;
    tray_menu_show(x_root, y_root);
+}
+
+/* dbusmenu "Quit" entry: same barriers as the Elementary menu item. */
+static void tray_quit_cb(void *data)
+{
+   (void)data;
+   tray_quit(NULL, NULL, NULL);
 }
 
 static void tray_lost(void *data)

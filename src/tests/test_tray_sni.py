@@ -10,7 +10,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOCK = os.path.join(HERE, "mock_sni_watcher.py")
-MODES = ("full", "nohost", "latefree")
+MODES = ("full", "fallback", "nohost", "latefree")
 
 
 def reexec_in_session():
@@ -40,20 +40,31 @@ def check(mode, record, output):
         props = record.get("getall") or {}
         expected = {"Id": "eflmail", "Category": "Communications",
                     "Title": "eflmail", "Status": "Active",
-                    "IconName": "mail-unread", "Menu": "/NO_DBUSMENU"}
+                    "IconName": "mail-unread", "Menu": "/StatusNotifierItem/menu"}
         for key, want in expected.items():
             if props.get(key) != want:
                 failures.append(f"{key} is {props.get(key)!r}, want {want}")
         if "(24, 24, [255, 31, 78, 121" not in (props.get("IconPixmap") or ""):
             failures.append("IconPixmap missing 24x24 envelope data")
+        if record.get("error"):
+            failures.append(f"menu probe error: {record['error']}")
+        if record.get("layout_signature") != "(u(ia{sv}av))" or record.get("protocol_checks") != 10:
+            failures.append("standard menu wire/property/error checks did not finish")
+        if "EVENT=menu" in output:
+            failures.append("native dbusmenu unexpectedly opened the fallback window")
+        if "EVENT=toggle" not in output:
+            failures.append("dbusmenu Show/Hide entry did not toggle the window")
+        if "EVENT=quit" not in output:
+            failures.append("dbusmenu Quit entry did not reach the quit callback")
+        if "CLOSED=0" not in output:
+            failures.append("the tray reported a spurious loss")
+    if mode == "fallback":
         if "EVENT=menu 640,401" not in output:
             failures.append("ContextMenu was not forwarded with coordinates")
         if "EVENT=menu 0,0" not in output:
             failures.append("Activate did not open the menu")
-        if "EVENT=toggle" in output:
-            failures.append("Activate unexpectedly toggled instead of opening the menu")
-        if "CLOSED=0" not in output:
-            failures.append("the tray reported a spurious loss")
+        if "EVENT=toggle" in output or "EVENT=quit" in output:
+            failures.append("explicit menu calls must not toggle or quit")
     if mode == "nohost":
         if record.get("register_calls"):
             failures.append("the item registered although no host exists")
