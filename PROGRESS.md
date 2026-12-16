@@ -1,5 +1,31 @@
 # Progress and handoff
 
+## Delivered — settings, navigation and native tray, 2026-12-16
+
+Original /home/gnee/sources/eflmail fast-forwarded from bff27df to
+da22892cb0ff3af781989672ccf038af5693d674 (includes settings7dc6ebd). Its tracked
+source was byte-identical to the tested clone before building. Original
+meson compile -C build eflmail -j4 PASSED, exit0, at
+/tmp/eflmail-final-main-build.log. Binary symbols confirm settings_widgets,
+multi_connection_clicked and menu_get_layout. Original tracked tree clean;
+untracked eflmail/ preserved. Actual GUI/drafts were not restarted or operated.
+
+The original8-file OpenCode WIP matched the captured fingerprints exactly and
+was preserved before FF as stash7de66a4783d7c3ffbb442a77cf15da7cbe2958dd, plus
+/tmp/eflmail-root-before-final-integration.patch. Do NOT reapply it: this tested
+commit already incorporates and corrects that implementation. Keep the backup
+for recovery. Both stale helper sessions were stopped with session.interrupt
+(returned interrupted:true) and cancellation notices. They performed no merge
+or source edits. Their CLI observers ended; no original build writer existed
+when Codex took the integration slot. No helper may resume earlier FF/stash
+requests. Codex performed the final FF/build under the user’s takeover request.
+
+Complete source gate108/108 and strict memory6/6 passed in the independent clone;
+see the receipt below. This delivery receipt changes documentation only; runtime
+code remains exactly that tested source. No push. Next: user relaunch/review of
+real Enlightenment icon/menu behavior; physical desktop acceptance remains D2a.
+Backend BODYSTRUCTURE prototype in the separate metadata clone is unchanged.
+
 ## Ready for delivery — navigation/tray takeover, 2026-12-16
 
 User explicitly asked Codex to take over OpenCode’s duplicate-column/tray work,

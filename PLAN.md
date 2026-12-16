@@ -636,8 +636,8 @@ claiming the daily-use delivery ready; they are not search dependencies.
   accounts while retaining explicit offline preferences. Full108/108 and strict
   ASan/UBSan7/7 pass, exit0. Menu geometry/screenshot, cancellation/reconnect,
   preserved opt-out and failed-registration recovery are checked. Delivery to
-  the original working copy is coordinated with OpenCode; physical desktop
-  review remains part of D2a.
+  the original working copy is complete and its eflmail target recompiles;
+  physical desktop review remains part of D2a.
 
 - [x] Remove the duplicate per-account folder pane in concurrent views and finish
   the SNI/dbusmenu implementation taken over from OpenCode. Final combined
