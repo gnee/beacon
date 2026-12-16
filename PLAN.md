@@ -643,4 +643,5 @@ claiming the daily-use delivery ready; they are not search dependencies.
   the SNI/dbusmenu implementation taken over from OpenCode. Final combined
   full108/108 and strict ASan/UBSan6/6 pass, exit0. Workspace geometry/screenshot,
   ten standard D-Bus wire checks, independent fallback, lifecycle and actual
-  callback destruction are verified. Physical desktop acceptance remains D2a.
+  callback destruction are verified. User confirmed "ça fonctionne" after delivery
+  on 2026-12-16; the broader D2a desktop checklist remains open.

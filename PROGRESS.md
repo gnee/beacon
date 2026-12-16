@@ -1,5 +1,13 @@
 # Progress and handoff
 
+## User confirmation — 2026-12-16
+
+After delivery and the request to relaunch/check the application, the user
+reported "ça fonctionne". Record this as positive desktop feedback on the
+menu/navigation/tray correction. This is not a detailed acceptance run of every
+D2a scenario; that broader checklist remains open. Documentation-only update,
+no runtime code or application data changed; no test rerun needed.
+
 ## Delivered — settings, navigation and native tray, 2026-12-16
 
 Original /home/gnee/sources/eflmail fast-forwarded from bff27df to
