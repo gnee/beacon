@@ -1,5 +1,34 @@
 # Progress and handoff
 
+## Integration handoff — layout + current tray, 2026-12-16
+
+Integration branch /home/gnee/sources/eflmail-ui-codex,
+integration/codex-layout-tray, combines ff9d2d8 (new layout/status) with peer9ade1f7
+(tray left-click menu). Only PROGRESS conflicted; both dated sections remain.
+Final combined full108/108 PASSED, exit0, at
+/tmp/eflmail-layout-merged-full.log. Source manifest
+/tmp/eflmail-layout-merged-source.json (278 paths) verified unchanged after gate.
+Strict merged ASan/UBSan tray-sni+multi-ui2/2 passed, exit0, at
+/tmp/eflmail-layout-merged-asan-tests.log. The unchanged UI feature already passed
+strict8 on its own complete source (see below). No leak-free EFL claim.
+
+OpenCode explicitly acknowledged it will NOT merge in parallel and will wait
+for this integration hash, then fast-forward original repo from9ade1f7. Root
+still belongs to peer and has only unrelated untracked eflmail/. It is handling
+a separate live-tray report from the user read-only while waiting. Do not stop GUI or
+inspect actual mail. Small SNI leftovers (unused toggle dispatcher, old header
+comment) are peer-owned follow-up after FF, not part of this source gate.
+
+Next: fast-forward original repo from9ade1f7 to this tested integration and
+compile its eflmail executable there. No new merge/commit is needed for that FF.
+Root source must match the verified manifest; preserve untracked eflmail/ and
+leave actual GUI/account data alone. Physical desktop acceptance remains open.
+For a real peer follow-up use opencode run --session with stdin=DEVNULL; otherwise
+CLI waits for EOF. session.synthetic inserts context rather than acknowledging.
+Exported user messages store text at top-level, assistant text in content parts;
+never print reasoning. Code work and combined integration are complete in clone;
+confirm original FF/build before claiming availability in the main repository.
+
 ## Current handoff — configurable layout/status tree, 2026-12-16
 
 Work in /home/gnee/sources/eflmail-ui-codex on feature/codex-layout-settings,
@@ -5295,3 +5324,27 @@ ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 and UBSAN_OPTIONS=halt_on_error=1;
 known EFL leak exclusion retained. All final gates exit0 on the verified manifest.
 Original OpenCode repo/build and its later9ade1f7 tray change are untouched.
 Next: transmit commit, integrate with9ade1f7 and verify combined full suite.
+### C4 tray follow-up: left click opens the menu on StatusNotifierItem (2026-12-16)
+
+Real-desktop feedback: the SNI icon is visible on Enlightenment but a left
+click did nothing visible (Activate was wired to the window toggle) and a
+right click is consumed by the shelf gadget itself, so ContextMenu never
+fires without a dbusmenu. Activate and SecondaryActivate now open the same
+Elementary menu as ContextMenu, using the event coordinates the host
+forwards, matching the old XEmbed behaviour where any click opened the menu.
+tray-sni now asserts that both ContextMenu(640,401) and Activate(0,0) open
+the menu and that no toggle event is emitted; XEmbed keeps toggle on left
+click, menu on other buttons. Overriding the shelf's own right-click menu
+would need a com.canonical.dbusmenu implementation, deliberately out of
+scope for now.
+
+## Layout/tray integration verified — 2026-12-16
+
+Reviewed peer9ade1f7: Activate/SecondaryActivate now dispatch the existing menu
+callback; ContextMenu keeps coordinates. Fixture asserts both menu deliveries
+and absence of unintended toggle. Combined with layout feature ff9d2d8; source
+code merged without conflict, both PROGRESS sections retained. Normal compile
+and complete108-test suite pass, exit0. Targeted strict ASan/UBSan tray-sni and
+multi-ui pass2/2 on the exact combined tree. All UI feature files are unchanged
+from its prior strict8 gate. Frozen source manifest verified after tests. Logs
+and original-repo fast-forward rendezvous are in the integration handoff above.
