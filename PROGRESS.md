@@ -5223,3 +5223,17 @@ reliable attachment presence before bodies are opened, bounded protocol framing
 and persistent cache migration. Current unknown attachment state is explicit;
 correspondent currently uses From. The standalone parser clone is preparatory,
 not integrated acceptance. Do not mark this backend item complete.
+
+### C4 tray follow-up: left click opens the menu on StatusNotifierItem (2026-12-16)
+
+Real-desktop feedback: the SNI icon is visible on Enlightenment but a left
+click did nothing visible (Activate was wired to the window toggle) and a
+right click is consumed by the shelf gadget itself, so ContextMenu never
+fires without a dbusmenu. Activate and SecondaryActivate now open the same
+Elementary menu as ContextMenu, using the event coordinates the host
+forwards, matching the old XEmbed behaviour where any click opened the menu.
+tray-sni now asserts that both ContextMenu(640,401) and Activate(0,0) open
+the menu and that no toggle event is emitted; XEmbed keeps toggle on left
+click, menu on other buttons. Overriding the shelf's own right-click menu
+would need a com.canonical.dbusmenu implementation, deliberately out of
+scope for now.

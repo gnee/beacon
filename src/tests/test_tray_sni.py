@@ -46,10 +46,12 @@ def check(mode, record, output):
                 failures.append(f"{key} is {props.get(key)!r}, want {want}")
         if "(24, 24, [255, 31, 78, 121" not in (props.get("IconPixmap") or ""):
             failures.append("IconPixmap missing 24x24 envelope data")
-        if "MENU=640,401" not in output:
+        if "EVENT=menu 640,401" not in output:
             failures.append("ContextMenu was not forwarded with coordinates")
-        if "TOGGLE=1" not in output:
-            failures.append("Activate did not reach the toggle callback")
+        if "EVENT=menu 0,0" not in output:
+            failures.append("Activate did not open the menu")
+        if "EVENT=toggle" in output:
+            failures.append("Activate unexpectedly toggled instead of opening the menu")
         if "CLOSED=0" not in output:
             failures.append("the tray reported a spurious loss")
     if mode == "nohost":

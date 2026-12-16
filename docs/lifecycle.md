@@ -40,8 +40,9 @@ The gate lives in `src/main.c`, so the UI test binaries — which call
   Title, Status, `IconName=mail-unread` and a 24x24 locally drawn envelope as
   `IconPixmap`; `Menu` is the documented `/NO_DBUSMENU` sentinel because right
   click is served by the `ContextMenu(x,y)` method, which opens the same
-  Elementary menu at the pointer. `Activate` and `SecondaryActivate` toggle
-  the window. The watcher's owner is monitored: when it disappears the tray
+  Elementary menu at the pointer. `Activate` and `SecondaryActivate` open the
+  same menu (Enlightenment triggers Activate on left click; the host
+  forwards the event coordinates). The watcher's owner is monitored: when it disappears the tray
   reports the loss. Unanswered name, host-check and registration requests keep
   their `Eldbus_Pending` handles and are cancelled on free, so the shared
   session connection can never dispatch into freed state.
@@ -59,7 +60,10 @@ host and no XEmbed manager — `eflmail_tray_new()` reports the failure (or the
 closed callback fires), the reason is logged on stderr, and closing the window
 keeps its plain quit behaviour so the application is never unreachable.
 
-A left click toggles the window; the menu (right click or icon menu) offers
+On the XEmbed transport a left click toggles the window and other buttons
+open the menu; on StatusNotifierItem every click opens the menu (a right
+click on the shelf gadget may still be consumed by the desktop itself, which
+would require a dbusmenu implementation to override). The menu offers
 `Show`/`Hide` and `Quit` and closes on selection or focus loss. If the tray
 manager or watcher disappears, the window is shown again and the next close
 ends the application rather than hiding a process that can no longer be

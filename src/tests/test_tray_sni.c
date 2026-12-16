@@ -13,14 +13,15 @@ static void on_menu(void *data,int x_root,int y_root)
 {
    (void)data;
    menu_x=x_root; menu_y=y_root;
-   if (mode && !strcmp(mode,"full")) ecore_main_loop_quit();
+   printf("EVENT=menu %d,%d\n",x_root,y_root);
+   if (mode && !strcmp(mode,"full") && menu_x==0 && menu_y==0) ecore_main_loop_quit();
 }
 
 static void on_toggle(void *data)
 {
    (void)data;
    toggles++;
-   if (mode && !strcmp(mode,"full")) ecore_main_loop_quit();
+   printf("EVENT=toggle\n");
 }
 
 static void on_closed(void *data)
@@ -90,6 +91,7 @@ int main(int argc,char **argv)
       if (closed<1 || menu_x!=-1 || toggles) return 1;
       return 0;
    }
-   if (menu_x==640 && menu_y==401 && toggles>=1 && closed==0) return 0;
+   /* ContextMenu (640,401) then Activate (0,0) must both open the menu. */
+   if (menu_x==0 && menu_y==0 && closed==0) return 0;
    return 1;
 }

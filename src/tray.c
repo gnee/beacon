@@ -286,8 +286,10 @@ static Eldbus_Message *sni_dispatch_ignore(const Eldbus_Service_Interface *iface
 }
 
 static const Eldbus_Method sni_methods[]={
-   {"Activate",ELDBUS_ARGS({"i","x"},{"i","y"}),NULL,sni_dispatch_toggle,0},
-   {"SecondaryActivate",ELDBUS_ARGS({"i","x"},{"i","y"}),NULL,sni_dispatch_toggle,0},
+   /* Enlightenment triggers Activate on left click: open the menu there,
+    * like the XEmbed icon did. The host forwards event coordinates. */
+   {"Activate",ELDBUS_ARGS({"i","x"},{"i","y"}),NULL,sni_dispatch_menu,0},
+   {"SecondaryActivate",ELDBUS_ARGS({"i","x"},{"i","y"}),NULL,sni_dispatch_menu,0},
    {"ContextMenu",ELDBUS_ARGS({"i","x"},{"i","y"}),NULL,sni_dispatch_menu,0},
    {"Scroll",ELDBUS_ARGS({"i","dx"},{"s","direction"}),NULL,sni_dispatch_ignore,0},
    {NULL,NULL,NULL,NULL,0}
