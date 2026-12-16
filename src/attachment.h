@@ -1,14 +1,14 @@
-#ifndef EFLMAIL_ATTACHMENT_H
-#define EFLMAIL_ATTACHMENT_H
+#ifndef BEACON_ATTACHMENT_H
+#define BEACON_ATTACHMENT_H
 #include "message.h"
 /* Bounded outgoing attachments (compose/send). Received parsing keeps its own
  * larger limits in message.c; these limits apply to files chosen for sending
  * and to durable draft payloads. */
-#define EFLMAIL_ATTACHMENT_MAX 10u
-#define EFLMAIL_ATTACHMENT_FILE_MAX (8u * 1024u * 1024u)
-#define EFLMAIL_ATTACHMENT_TOTAL_MAX (10u * 1024u * 1024u)
-#define EFLMAIL_ATTACHMENT_NAME_MAX 180u
-#define EFLMAIL_ATTACHMENT_TYPE_MAX 120u
+#define BEACON_ATTACHMENT_MAX 10u
+#define BEACON_ATTACHMENT_FILE_MAX (8u * 1024u * 1024u)
+#define BEACON_ATTACHMENT_TOTAL_MAX (10u * 1024u * 1024u)
+#define BEACON_ATTACHMENT_NAME_MAX 180u
+#define BEACON_ATTACHMENT_TYPE_MAX 120u
 /* Read one regular, non-symlink file, sanitize its display name and detect a
  * simple media type from its extension. Zeroed on entry; clear on success and
  * on error. Errors are caller-owned English text with no file contents. */

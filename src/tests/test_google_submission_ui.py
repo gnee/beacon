@@ -18,14 +18,14 @@ import threading
 import urllib.parse
 
 if sys.argv[1] != 'child':
-    with tempfile.TemporaryDirectory(prefix='eflmail-google-submit-bus-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='beacon-google-submit-bus-') as tmp:
         env = dict(os.environ, GIO_USE_VFS='local', GSETTINGS_BACKEND='memory', GVFS_DISABLE_FUSE='1',
                    XDG_DATA_HOME=tmp+'/data', XDG_CONFIG_HOME=tmp+'/config', XDG_CACHE_HOME=tmp+'/cache',
                    XDG_RUNTIME_DIR=tmp+'/run')
         pathlib.Path(env['XDG_RUNTIME_DIR']).mkdir(mode=0o700)
         env.pop('DBUS_SESSION_BUS_ADDRESS', None)
-        for variable in ('GNOME_KEYRING_CONTROL','GNOME_KEYRING_PID','EFLMAIL_PASSWORD',
-                         'EFLMAIL_GOOGLE_CLIENT_ID','EFLMAIL_CALENDAR_FILE'):
+        for variable in ('GNOME_KEYRING_CONTROL','GNOME_KEYRING_PID','BEACON_PASSWORD',
+                         'BEACON_GOOGLE_CLIENT_ID','BEACON_CALENDAR_FILE'):
             env.pop(variable,None)
         subprocess.run(['dbus-run-session', '--', sys.executable, __file__, 'child',
                         str(pathlib.Path(sys.argv[1]).resolve()), sys.argv[2], sys.argv[3]],
@@ -41,7 +41,7 @@ def openssl(*args):
     subprocess.run(['openssl', *args], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-with tempfile.TemporaryDirectory(prefix='eflmail-google-submit-ca-') as cert_dir:
+with tempfile.TemporaryDirectory(prefix='beacon-google-submit-ca-') as cert_dir:
     root = pathlib.Path(cert_dir); ca, key, cert = (str(root/name) for name in ('ca.pem', 'key.pem', 'leaf.pem'))
     openssl('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=Submission fixture CA',
             '-keyout', str(root/'ca.key'), '-out', ca)
@@ -54,7 +54,7 @@ with tempfile.TemporaryDirectory(prefix='eflmail-google-submit-ca-') as cert_dir
              'short-token', 'wrong-from', 'wrong-binding', 'missing-secret', 'offline-refresh',
              'switch-refresh', 'close-refresh', 'edit-refresh')
     for mode in modes:
-        with tempfile.TemporaryDirectory(prefix='eflmail-google-submit-') as tmp, socket.socket() as smtp, socket.socket() as imap, socket.socket(socket.AF_UNIX) as control:
+        with tempfile.TemporaryDirectory(prefix='beacon-google-submit-') as tmp, socket.socket() as smtp, socket.socket() as imap, socket.socket(socket.AF_UNIX) as control:
             db_path = pathlib.Path(tmp)/'accounts.sqlite'
             smtp.bind(('127.0.0.1',0)); smtp.listen(3); smtp.settimeout(8)
             imap.bind(('127.0.0.1',0)); imap.listen(3); imap.settimeout(8)
@@ -136,7 +136,7 @@ with tempfile.TemporaryDirectory(prefix='eflmail-google-submit-ca-') as cert_dir
                             attempt, state, digest, snapshot = db.execute('SELECT attempt,state,digest,d.raw FROM submissions a '
                                 'JOIN local_payloads d ON d.account_id=a.account_id AND d.id=a.draft_id').fetchone()
                         assert state == 1 and digest == hashlib.sha256(snapshot).hexdigest()
-                        conn.sendall(b'220 Gmail SMTP fixture\r\n'); assert stream.readline() == b'EHLO eflmail.local\r\n'
+                        conn.sendall(b'220 Gmail SMTP fixture\r\n'); assert stream.readline() == b'EHLO beacon.local\r\n'
                         conn.sendall(b'250-AUTH PLAIN XOAUTH2\r\n250 Done\r\n'); line = stream.readline()
                         assert line.startswith(b'AUTH XOAUTH2 ')
                         assert base64.b64decode(line.split()[2]) == b'user=fixture@example.invalid\x01auth=Bearer fixture-fresh-access\x01\x01'
@@ -151,7 +151,7 @@ with tempfile.TemporaryDirectory(prefix='eflmail-google-submit-ca-') as cert_dir
                             if line == b'.\r\n': break
                             lines.append(line)
                         payload = b''.join(lines); message = email.message_from_bytes(payload,policy=email.policy.default)
-                        assert str(message['Message-ID']) == f'<{attempt}@eflmail.local>'
+                        assert str(message['Message-ID']) == f'<{attempt}@beacon.local>'
                         assert str(message['In-Reply-To']).strip() == '<parent@fixture.invalid>'
                         assert str(message['References']).split() == ['<root@fixture.invalid>','<parent@fixture.invalid>']
                         assert not message['Bcc'] and b'hidden@example.invalid' not in payload

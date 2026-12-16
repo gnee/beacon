@@ -1,7 +1,7 @@
 """Saved-account startup across real processes, private D-Bus/grants and loopback."""
 import base64,http.server,json,os,pathlib,select,socket,sqlite3,subprocess,sys,tempfile,threading,urllib.parse
 if sys.argv[1]!='child':
-    with tempfile.TemporaryDirectory(prefix='eflmail-accounts-bus-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='beacon-accounts-bus-') as tmp:
         env=dict(os.environ,XDG_DATA_HOME=tmp+'/data',XDG_CONFIG_HOME=tmp+'/config',XDG_CACHE_HOME=tmp+'/cache',XDG_RUNTIME_DIR=tmp+'/run',GIO_USE_VFS='local',GSETTINGS_BACKEND='memory')
         pathlib.Path(env['XDG_RUNTIME_DIR']).mkdir(mode=0o700)
         for key in ('DBUS_SESSION_BUS_ADDRESS','GNOME_KEYRING_CONTROL','GNOME_KEYRING_PID'):env.pop(key,None)
@@ -10,9 +10,9 @@ if sys.argv[1]!='child':
 binary,xvfb,manager=sys.argv[2:5]
 subprocess.run(['gnome-keyring-daemon','--unlock','--components=secrets'],input='synthetic-keyring-password',text=True,capture_output=True,check=True)
 workflows=(('list','restore-offline','enable-google','missing-grant','opt-out','google-auto'),('generic-auto',),('changed-profile',),('missing-profile',),('list','switch'))
-if os.environ.get('EFLMAIL_ACCOUNTS_TEST'):workflows=(tuple(os.environ['EFLMAIL_ACCOUNTS_TEST'].split(',')),)
+if os.environ.get('BEACON_ACCOUNTS_TEST'):workflows=(tuple(os.environ['BEACON_ACCOUNTS_TEST'].split(',')),)
 for workflow in workflows:
-    with tempfile.TemporaryDirectory(prefix='eflmail-accounts-ui-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='beacon-accounts-ui-') as tmp:
         for mode in workflow:
             calls,errors,commands=[],[],[]
             class Handler(http.server.BaseHTTPRequestHandler):

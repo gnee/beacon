@@ -1,5 +1,38 @@
 # Progress and handoff
 
+## Full runtime rename to Beacon — 2026-12-16
+
+Codex's branding commit e4fb02e was merged first: integration/daily-use went
+6a4e7cb -> e4fb02e, then delivery receipt d9e4d99. The rename below is based on
+that merged tree, not on a stale branch. The user then chose to rename every
+runtime identity with no backward compatibility (application not delivered), and
+kept the source directory at /home/gnee/sources/eflmail.
+
+On feature/beacon-full-rename all runtime literals changed from eflmail to
+beacon: Meson project and `beacon` executable, `beacon-html-view`,
+`libbeacon-html-filter.so`, `data/beacon.desktop` (Exec/StartupWMClass=beacon),
+the default `$XDG_DATA_HOME/beacon` data dir in every subsystem and the calendar
+path, `org.beacon.Google` keyring schema/label, Beacon notification app name and
+desktop-entry hint, `beacon-notify` state header,
+`org.kde.StatusNotifierItem.beacon-<pid>` SNI name, the `beacon` single-instance
+socket prefix, the `beacon://` HTML scheme, `@beacon.local`/`@beacon.invalid`
+generated IDs and all `BEACON_*` environment variables/compile defines.
+Internal C API symbols (`eflmail_*` functions, `Eflmail_*` types), historical
+PLAN.md/PROGRESS.md records and external clone paths were deliberately kept.
+No legacy-identity migration was added, as requested.
+
+One test hardcoded the old prefix length (`strncmp(...,"beacon-preview-",16)`);
+it now uses `strlen()` and passes. Gates on the final tree:
+`meson compile -C build -j4` exit0 (/tmp/opencode/beacon-rename-build.log);
+full `meson test -C build --print-errorlogs` 108/108 exit0
+(/tmp/opencode/beacon-rename-full-final.log); strict ASan/UBSan
+`-Db_sanitize=address,undefined` 10/10 exit0
+(/tmp/opencode/beacon-rename-asan-final.log), with
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1:abort_on_error=1 and
+UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1. Only README wording and one
+inert meson.build comment changed after those gates; runtime source and tests
+are exactly the verified tree. No live account, GUI or draft data was operated.
+
 ## Delivered — Beacon branding and privacy banner, 2026-12-16
 
 Merged feature/beacon-brand-banner from /home/gnee/sources/beacon-brand-codex

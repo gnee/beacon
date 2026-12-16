@@ -1,4 +1,4 @@
-# EFL reference for eflmail
+# EFL reference for beacon
 
 Local target: EFL / Elementary / Ecore / Ecore_Con / Evas **1.29.0**.
 The application currently uses the **Elementary legacy C API**. Stay consistent
@@ -14,7 +14,7 @@ reuse a relevant pattern rather than replacing the application with the example.
 Verified locally on 2026-12-11: compilation with `-Wall -Wextra -Werror` exited
 0; the reference mapped a 1000 x 600 window under Xvfb; sending WM_DELETE_WINDOW
 closed the application with exit code 0. This validates the reference patterns,
-not the separate eflmail implementation or its remaining PLAN.md milestones.
+not the separate beacon implementation or its remaining PLAN.md milestones.
 
 Compile from the project root:
 

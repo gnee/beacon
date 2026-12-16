@@ -17,11 +17,11 @@ def openssl(*args):
                    stderr=subprocess.DEVNULL)
 
 
-with tempfile.TemporaryDirectory(prefix='eflmail-tls-') as tmp:
+with tempfile.TemporaryDirectory(prefix='beacon-tls-') as tmp:
     root = pathlib.Path(tmp)
     ca, key = str(root / 'ca.pem'), str(root / 'key.pem')
     openssl('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
-            '-subj', '/CN=eflmail test CA', '-keyout', str(root / 'ca.key'), '-out', ca)
+            '-subj', '/CN=beacon test CA', '-keyout', str(root / 'ca.key'), '-out', ca)
     openssl('req', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=localhost',
             '-keyout', key, '-out', str(root / 'leaf.csr'))
     (root / 'ext').write_text('subjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth\n')

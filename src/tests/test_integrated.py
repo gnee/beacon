@@ -35,7 +35,7 @@ def serve_smtp(listener):
         with conn: transaction(conn)
     except Exception as error: errors.append(repr(error))
 
-with tempfile.TemporaryDirectory(prefix='eflmail-integrated-') as tmp, socket.socket() as imap, socket.socket() as smtp:
+with tempfile.TemporaryDirectory(prefix='beacon-integrated-') as tmp, socket.socket() as imap, socket.socket() as smtp:
     for listener in [imap,smtp]: listener.bind(('127.0.0.1',0)); listener.listen(1); listener.settimeout(10)
     path = pathlib.Path(tmp)/'account.conf'
     path.write_text(f'name=Integrated fixture\nimap_host=127.0.0.1\nimap_port={imap.getsockname()[1]}\nimap_tls=false\nsmtp_host=127.0.0.1\nsmtp_port={smtp.getsockname()[1]}\nsmtp_tls=false\nusername=test\npassword=synthetic\n')

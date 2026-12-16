@@ -18,13 +18,13 @@ static void focus_log(const Eina_Log_Domain *domain,Eina_Log_Level level,const c
 }
 #define CHECK(x) do { if (!(x)) { failures++; fprintf(stderr,"FAIL %d: %s\n",__LINE__,#x); } } while (0)
 #include "ui_capture.h"
-static char directory[]="/tmp/eflmail-mime-ui-XXXXXX",destination[512],opened_destination[512];
+static char directory[]="/tmp/beacon-mime-ui-XXXXXX",destination[512],opened_destination[512];
 static Eina_Bool finish(void)
 { completed=1; evas_object_del(app.win); return ECORE_CALLBACK_CANCEL; }
 static void attachment_stress_begin(void);
 static void html_begin(void)
 {
-   char *executable=g_file_read_link("/proc/self/exe",NULL),*bindir=g_path_get_dirname(executable),*helper=g_build_filename(bindir,"eflmail-html-view",NULL);
+   char *executable=g_file_read_link("/proc/self/exe",NULL),*bindir=g_path_get_dirname(executable),*helper=g_build_filename(bindir,"beacon-html-view",NULL);
    int available=g_file_test(helper,G_FILE_TEST_IS_EXECUTABLE); g_free(executable); g_free(bindir); g_free(helper);
    if (available) { on_html(NULL,NULL,NULL); CHECK(app.html_job); phase=5; ticks=0; }
    else attachment_stress_begin();
@@ -62,7 +62,7 @@ static Eina_Bool exercise(void *data);
 static Eina_Bool measurement_resume(void *data)
 {
    (void)data;
-   if (getenv("EFLMAIL_POST_IDLE_ATTACHMENTS")) {
+   if (getenv("BEACON_POST_IDLE_ATTACHMENTS")) {
       post_idle_exercised=1;
       CHECK(app.html_job);
       attachment_stress_begin();
@@ -74,7 +74,7 @@ static Eina_Bool exercise(void *data)
 {
    (void)data;
    const char *notice=app.content_notice ? elm_object_text_get(app.content_notice) : NULL;
-   if (phase==5 && ticks==350 && (getenv("EFLMAIL_MEASURE_RENDERER") || getenv("EFLMAIL_POST_IDLE_ATTACHMENTS"))) {
+   if (phase==5 && ticks==350 && (getenv("BEACON_MEASURE_RENDERER") || getenv("BEACON_POST_IDLE_ATTACHMENTS"))) {
       printf("HTML_READY\n"); fflush(stdout);
       /* Do not count this fixture's 100 Hz polling timer as application idle. */
       ecore_timer_add(7.0,measurement_resume,NULL); return ECORE_CALLBACK_CANCEL;
@@ -92,7 +92,7 @@ static Eina_Bool exercise(void *data)
       Eflmail_Preview preview={0};
       CHECK(!eflmail_attachment_preview_build(app.content,app.content->html,&preview,NULL));
       CHECK(preview.count==1 && preview.images[0].attachment==2 && preview.html &&
-         strstr(preview.html,"cid:eflmail-preview-"));
+         strstr(preview.html,"cid:beacon-preview-"));
       eflmail_attachment_preview_clear(&preview);
       CHECK(app.attachment_list && app.attachments_visible && !app.attachment_window);
       CHECK(elm_genlist_items_count(app.attachment_list)==3);
@@ -129,24 +129,24 @@ static Eina_Bool exercise(void *data)
    } else if (phase==4 && notice && strstr(notice,"Existing files are preserved")) {
       struct stat st; CHECK(!stat(destination,&st) && st.st_size==4);
       attachment_choose((void *)3,NULL,NULL); CHECK(app.save_selector && app.attachment_open);
-      if (getenv("EFLMAIL_HANDLER_RECORD")) {
-         CHECK(!g_file_test(getenv("EFLMAIL_HANDLER_RECORD"),G_FILE_TEST_EXISTS));
+      if (getenv("BEACON_HANDLER_RECORD")) {
+         CHECK(!g_file_test(getenv("BEACON_HANDLER_RECORD"),G_FILE_TEST_EXISTS));
          snprintf(opened_destination,sizeof opened_destination,"%s/opened.bin",directory);
          save_chosen(NULL,NULL,opened_destination); phase=7; ticks=0;
       } else { save_chosen(NULL,NULL,NULL); html_begin(); }
    } else if (phase==7) {
       char *uri=NULL;
-      if (g_file_get_contents(getenv("EFLMAIL_HANDLER_RECORD"),&uri,NULL,NULL)) {
+      if (g_file_get_contents(getenv("BEACON_HANDLER_RECORD"),&uri,NULL,NULL)) {
          g_strchomp(uri); CHECK(!strchr(uri,'\n'));
          GFile *received=g_file_new_for_commandline_arg(uri),*wanted=g_file_new_for_path(opened_destination);
          CHECK(g_file_equal(received,wanted)); g_object_unref(received); g_object_unref(wanted); g_free(uri);
          struct stat st; CHECK(!stat(opened_destination,&st) && st.st_size==4 && (st.st_mode&0777)==0600);
          html_begin();
       }
-   } else if (phase==5 && ticks>((getenv("EFLMAIL_MEASURE_RENDERER") || getenv("EFLMAIL_POST_IDLE_ATTACHMENTS")) ? 1000 : 200)) {
+   } else if (phase==5 && ticks>((getenv("BEACON_MEASURE_RENDERER") || getenv("BEACON_POST_IDLE_ATTACHMENTS")) ? 1000 : 200)) {
       CHECK(app.html_job);
       if (app.html_job) { g_mutex_lock(&app.html_job->mutex); CHECK(app.html_job->pid>0 && !app.html_job->exited); g_mutex_unlock(&app.html_job->mutex); }
-#ifdef EFLMAIL_HAVE_X11_EMBED
+#ifdef BEACON_HAVE_X11_EMBED
       CHECK(app.html_job && app.html_job->socket_id && html_embed.plug);
       CHECK(ecore_x_window_parent_get(html_embed.plug)==html_embed.socket);
       int sw,sh,pw,ph; ecore_x_window_size_get(html_embed.socket,&sw,&sh); ecore_x_window_size_get(html_embed.plug,&pw,&ph);
@@ -206,7 +206,7 @@ int main(int argc,char **argv)
     * runner also supplies a WM so EFL can render a managed window. */
    setenv("ELM_ENGINE","software_x11",1);
    elm_init(1,argv); eina_log_print_cb_set(focus_log,NULL); ecore_timer_add(.01,exercise,NULL); char *args[]={argv[0],NULL}; int result=eflmail_ui_run(1,args); elm_shutdown(); CHECK(!focus_errors);
-   if (getenv("EFLMAIL_POST_IDLE_ATTACHMENTS")) CHECK(post_idle_exercised);
+   if (getenv("BEACON_POST_IDLE_ATTACHMENTS")) CHECK(post_idle_exercised);
    unlink(destination); if (*opened_destination) unlink(opened_destination); unlink(path); snprintf(path,sizeof path,"%s/accounts.sqlite-wal",directory); unlink(path); snprintf(path,sizeof path,"%s/accounts.sqlite-shm",directory); unlink(path); rmdir(directory);
    return result || failures || !completed;
 }

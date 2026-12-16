@@ -15,17 +15,17 @@ static int failures;
 static void *wrong_worker(void *data)
 {
    Eflmail_Account_Page page;
-   CHECK(eflmail_store_accounts_page(data,NULL,1,&page) == EFLMAIL_STORE_THREAD);
-   CHECK(eflmail_store_close(data) == EFLMAIL_STORE_THREAD);
+   CHECK(eflmail_store_accounts_page(data,NULL,1,&page) == BEACON_STORE_THREAD);
+   CHECK(eflmail_store_close(data) == BEACON_STORE_THREAD);
    return NULL;
 }
 static Eflmail_Stored_Account account_metadata(int gmail)
 {
-   return (Eflmail_Stored_Account){.label="Synthetic account",.provider=gmail ? EFLMAIL_PROVIDER_GMAIL : EFLMAIL_PROVIDER_IMAP,
+   return (Eflmail_Stored_Account){.label="Synthetic account",.provider=gmail ? BEACON_PROVIDER_GMAIL : BEACON_PROVIDER_IMAP,
       .username="test@example.invalid",.imap_host="imap.example.invalid",.imap_port=993,.imap_tls=1,
       .smtp_host="smtp.example.invalid",.smtp_port=465,.smtp_tls=1};
 }
-static void add_account(Eflmail_Store *s, int gmail, char id[EFLMAIL_STORE_ID_SIZE])
+static void add_account(Eflmail_Store *s, int gmail, char id[BEACON_STORE_ID_SIZE])
 { Eflmail_Stored_Account a = account_metadata(gmail); CHECK(!eflmail_store_account_add(s,&a,id)); }
 static Eflmail_Stored_Message row(uint32_t uid, const char *subject, const char *provider)
 {
@@ -33,7 +33,7 @@ static Eflmail_Stored_Message row(uint32_t uid, const char *subject, const char 
       .sender="Test <test@example.invalid>",.date="Synthetic date",.provider_id=(char *)provider};
 }
 static void write_one(Eflmail_Store *s, const Eflmail_Store_Scope *scope, uint32_t uid,
-   const char *subject, const char *provider, char id[EFLMAIL_STORE_ID_SIZE])
+   const char *subject, const char *provider, char id[BEACON_STORE_ID_SIZE])
 {
    Eflmail_Stored_Message m = row(uid,subject,provider);
    CHECK(!eflmail_store_batch_begin(s,scope,NULL));
@@ -54,7 +54,7 @@ static void identity_and_batches(const char *path)
    CHECK(!eflmail_store_mailbox_observe(s,a,"Archive",99,&archive));
    CHECK(!eflmail_store_mailbox_observe(s,b,"INBOX",17,&other));
    CHECK(!eflmail_store_mailbox_observe(s,generic,"INBOX",17,&plain));
-   CHECK(eflmail_store_mailbox_observe(s,a,"Unknown",0,&normalized)==EFLMAIL_STORE_INVALID);
+   CHECK(eflmail_store_mailbox_observe(s,a,"Unknown",0,&normalized)==BEACON_STORE_INVALID);
    Eflmail_Mailbox_State zero_box={0};
    CHECK(!eflmail_store_mailbox_observe(s,a,"Zero provider ID",1,&zero_box));
    write_one(s,&zero_box.scope,1,"Unsigned zero","0",NULL);
@@ -73,29 +73,29 @@ static void identity_and_batches(const char *path)
    CHECK(!eflmail_store_messages_page(s,&other.scope,0,100,&page) && page.count==1);
    CHECK(!strcmp(page.rows[0].subject,"Account B")); eflmail_message_page_clear(&page);
    Eflmail_Store_Scope wrong=inbox.scope; memcpy(wrong.account_id,b,sizeof wrong.account_id);
-   CHECK(eflmail_store_messages_page(s,&wrong,0,1,&page)==EFLMAIL_STORE_NOT_FOUND);
+   CHECK(eflmail_store_messages_page(s,&wrong,0,1,&page)==BEACON_STORE_NOT_FOUND);
    Eflmail_Stored_Message m=row(2,"Uncommitted",NULL), invalid=row(0,"Invalid",NULL);
    CHECK(!eflmail_store_batch_begin(s,&inbox.scope,NULL));
    CHECK(!eflmail_store_batch_put(s,&m,NULL));
-   CHECK(eflmail_store_batch_put(s,&invalid,NULL)==EFLMAIL_STORE_INVALID);
-   CHECK(eflmail_store_batch_commit(s,2,"wrong",1)==EFLMAIL_STORE_INVALID);
+   CHECK(eflmail_store_batch_put(s,&invalid,NULL)==BEACON_STORE_INVALID);
+   CHECK(eflmail_store_batch_commit(s,2,"wrong",1)==BEACON_STORE_INVALID);
    CHECK(!eflmail_store_mailbox_get(s,a,inbox.scope.mailbox_id,&normalized));
    CHECK(normalized.last_uid==1 && !strcmp(normalized.cursor,"checkpoint") && !normalized.headers_complete);
    CHECK(!eflmail_store_messages_page(s,&inbox.scope,0,100,&page) && page.count==1); eflmail_message_page_clear(&page);
    atomic_bool cancel; atomic_init(&cancel,0);
    CHECK(!eflmail_store_batch_begin(s,&inbox.scope,&cancel));
    CHECK(!eflmail_store_batch_put(s,&m,NULL)); atomic_store(&cancel,1);
-   CHECK(eflmail_store_batch_commit(s,2,"cancelled",1)==EFLMAIL_STORE_CANCELLED);
-   CHECK(eflmail_store_batch_begin(s,&inbox.scope,&cancel)==EFLMAIL_STORE_CANCELLED);
+   CHECK(eflmail_store_batch_commit(s,2,"cancelled",1)==BEACON_STORE_CANCELLED);
+   CHECK(eflmail_store_batch_begin(s,&inbox.scope,&cancel)==BEACON_STORE_CANCELLED);
    CHECK(!eflmail_store_messages_page(s,&inbox.scope,0,100,&page) && page.count==1); eflmail_message_page_clear(&page);
    Eflmail_Stored_Message conflict=row(1,"Conflicting ID","1");
    CHECK(!eflmail_store_batch_begin(s,&inbox.scope,NULL));
-   CHECK(eflmail_store_batch_put(s,&conflict,NULL)==EFLMAIL_STORE_INVALID);
+   CHECK(eflmail_store_batch_put(s,&conflict,NULL)==BEACON_STORE_INVALID);
    Eflmail_Stored_Message overflow=row(2,"Overflow","18446744073709551616");
    CHECK(!eflmail_store_batch_begin(s,&inbox.scope,NULL));
-   CHECK(eflmail_store_batch_put(s,&overflow,NULL)==EFLMAIL_STORE_INVALID);
+   CHECK(eflmail_store_batch_put(s,&overflow,NULL)==BEACON_STORE_INVALID);
    CHECK(!eflmail_store_batch_begin(s,&plain.scope,NULL));
-   m.provider_id="1"; CHECK(eflmail_store_batch_put(s,&m,NULL)==EFLMAIL_STORE_INVALID);
+   m.provider_id="1"; CHECK(eflmail_store_batch_put(s,&m,NULL)==BEACON_STORE_INVALID);
    char copy1[33],copy2[33];
    write_one(s,&plain.scope,1,"Same header",NULL,copy1);
    write_one(s,&plain.scope,2,"Same header",NULL,copy2); CHECK(strcmp(copy1,copy2));
@@ -112,15 +112,15 @@ static void identity_and_batches(const char *path)
       if (!n) break;
    } while (count<=102);
    CHECK(count==102);
-   CHECK(eflmail_store_messages_page(s,&plain.scope,0,101,&page)==EFLMAIL_STORE_INVALID);
+   CHECK(eflmail_store_messages_page(s,&plain.scope,0,101,&page)==BEACON_STORE_INVALID);
    CHECK(!eflmail_store_batch_begin(s,&plain.scope,NULL));
    for (uint32_t uid=200;uid<300;uid++) { m=row(uid,"Excess batch",NULL); CHECK(!eflmail_store_batch_put(s,&m,NULL)); }
-   m.uid=300; CHECK(eflmail_store_batch_put(s,&m,NULL)==EFLMAIL_STORE_INVALID);
+   m.uid=300; CHECK(eflmail_store_batch_put(s,&m,NULL)==BEACON_STORE_INVALID);
    CHECK(!eflmail_store_messages_page(s,&plain.scope,0,1,&page)); CHECK(page.rows[0].uid==102); eflmail_message_page_clear(&page);
    CHECK(!eflmail_store_mailbox_observe(s,a,"INBOX",18,&normalized));
    CHECK(normalized.scope.generation==inbox.scope.generation+1 && !normalized.last_uid && !*normalized.cursor && !normalized.headers_complete);
-   CHECK(eflmail_store_batch_begin(s,&inbox.scope,NULL)==EFLMAIL_STORE_STALE);
-   CHECK(eflmail_store_messages_page(s,&inbox.scope,0,100,&page)==EFLMAIL_STORE_STALE);
+   CHECK(eflmail_store_batch_begin(s,&inbox.scope,NULL)==BEACON_STORE_STALE);
+   CHECK(eflmail_store_messages_page(s,&inbox.scope,0,100,&page)==BEACON_STORE_STALE);
    CHECK(!eflmail_store_messages_page(s,&normalized.scope,0,100,&page) && !page.count); eflmail_message_page_clear(&page);
    char reused[33]; write_one(s,&normalized.scope,1,"Reused UID",NULL,reused); CHECK(strcmp(reused,first));
    CHECK(!eflmail_store_close(s)); s=NULL;
@@ -160,14 +160,14 @@ static void concurrent_checkpoints(const char *path)
    eflmail_message_page_clear(&page);
    CHECK(!eflmail_store_mailbox_get(reader,account,state.scope.mailbox_id,&seen));
    CHECK(seen.last_uid==1 && !strcmp(seen.cursor,"checkpoint"));
-   CHECK(eflmail_store_batch_begin(reader,&state.scope,NULL)==EFLMAIL_STORE_BUSY);
+   CHECK(eflmail_store_batch_begin(reader,&state.scope,NULL)==BEACON_STORE_BUSY);
    CHECK(!eflmail_store_batch_commit(writer,2,"new checkpoint",1));
    CHECK(!eflmail_store_messages_page(reader,&state.scope,0,100,&page) && page.count==2);
    eflmail_message_page_clear(&page);
    CHECK(!eflmail_store_mailbox_get(reader,account,state.scope.mailbox_id,&seen));
    CHECK(seen.last_uid==2 && !strcmp(seen.cursor,"new checkpoint") && seen.headers_complete);
    CHECK(!eflmail_store_mailbox_observe(reader,account,"INBOX",2,&seen));
-   CHECK(eflmail_store_messages_page(writer,&state.scope,0,100,&page)==EFLMAIL_STORE_STALE);
+   CHECK(eflmail_store_messages_page(writer,&state.scope,0,100,&page)==BEACON_STORE_STALE);
    CHECK(!eflmail_store_close(reader)); CHECK(!eflmail_store_close(writer)); unlink(path);
 }
 
@@ -227,12 +227,12 @@ static void migrations(const char *path, const char *fixture)
    sqlite3 *db=NULL; CHECK(sqlite3_open(path,&db)==SQLITE_OK);
    CHECK(sqlite3_exec(db,"PRAGMA user_version=99",NULL,NULL,NULL)==SQLITE_OK); sqlite3_close(db);
    uint64_t before=file_hash(path);
-   CHECK(eflmail_store_open(path,&s)==EFLMAIL_STORE_SCHEMA && !s);
+   CHECK(eflmail_store_open(path,&s)==BEACON_STORE_SCHEMA && !s);
    CHECK(before==file_hash(path)); unlink(path);
    create_v1(path,fixture);
    CHECK(sqlite3_open(path,&db)==SQLITE_OK);
    CHECK(sqlite3_exec(db,"CREATE TABLE messages(keep TEXT)",NULL,NULL,NULL)==SQLITE_OK); sqlite3_close(db);
-   CHECK(eflmail_store_open(path,&s)!=EFLMAIL_STORE_OK && !s);
+   CHECK(eflmail_store_open(path,&s)!=BEACON_STORE_OK && !s);
    CHECK(sqlite3_open(path,&db)==SQLITE_OK); sqlite3_stmt *st=NULL;
    CHECK(sqlite3_prepare_v2(db,"PRAGMA user_version",-1,&st,NULL)==SQLITE_OK);
    CHECK(sqlite3_step(st)==SQLITE_ROW && sqlite3_column_int(st,0)==1); sqlite3_finalize(st);
@@ -247,19 +247,19 @@ static void google_identity(const char *path)
 {
    Eflmail_Store *s=NULL; CHECK(!eflmail_store_open(path,&s)); if (!s) return;
    char a[33],b[33],other[33];
-   CHECK(eflmail_store_google_account(s,"google@example.invalid",NULL,a)==EFLMAIL_STORE_NOT_FOUND);
+   CHECK(eflmail_store_google_account(s,"google@example.invalid",NULL,a)==BEACON_STORE_NOT_FOUND);
    CHECK(!eflmail_store_google_account(s,"google@example.invalid","stable-subject",a));
    CHECK(!eflmail_store_google_account(s,"GOOGLE@example.invalid",NULL,b) && !strcmp(a,b));
    CHECK(!eflmail_store_google_account(s,"google@example.invalid","stable-subject",b) && !strcmp(a,b));
-   CHECK(eflmail_store_google_account(s,"google@example.invalid","different-subject",b)==EFLMAIL_STORE_INVALID);
-   CHECK(eflmail_store_google_account(s,"different@example.invalid","stable-subject",b)==EFLMAIL_STORE_INVALID);
-   CHECK(eflmail_store_google_account(s,"different@example.invalid",NULL,b)==EFLMAIL_STORE_NOT_FOUND);
+   CHECK(eflmail_store_google_account(s,"google@example.invalid","different-subject",b)==BEACON_STORE_INVALID);
+   CHECK(eflmail_store_google_account(s,"different@example.invalid","stable-subject",b)==BEACON_STORE_INVALID);
+   CHECK(eflmail_store_google_account(s,"different@example.invalid",NULL,b)==BEACON_STORE_NOT_FOUND);
    Eflmail_Stored_Account legacy=account_metadata(1); legacy.username="legacy@example.invalid";
    CHECK(!eflmail_store_account_add(s,&legacy,other));
-   CHECK(eflmail_store_google_account(s,legacy.username,"legacy-claim",b)==EFLMAIL_STORE_INVALID);
+   CHECK(eflmail_store_google_account(s,legacy.username,"legacy-claim",b)==BEACON_STORE_INVALID);
    CHECK(!eflmail_store_close(s));
    CHECK(!eflmail_store_open(path,&s));
-   CHECK(eflmail_store_google_account(s,"google@example.invalid","different-subject",b)==EFLMAIL_STORE_INVALID);
+   CHECK(eflmail_store_google_account(s,"google@example.invalid","different-subject",b)==BEACON_STORE_INVALID);
    CHECK(!eflmail_store_google_account(s,"google@example.invalid",NULL,b) && !strcmp(a,b));
    CHECK(!eflmail_store_close(s)); unlink(path);
    /* Exercise the actual v2 -> v3 upgrade, preserving non-Google metadata. */
@@ -302,8 +302,8 @@ static void complete_history(const char *path)
    CHECK(!eflmail_store_history_page(s,&state.scope,revision,4,0,50,&page));
    CHECK(page.count==1 && page.rows[0].uid==3); eflmail_message_page_clear(&page);
    uint64_t next=0; CHECK(!eflmail_store_history_start(s,&state.scope,&next)); CHECK(next!=revision);
-   CHECK(eflmail_store_history_page(s,&state.scope,revision,0,0,50,&page)==EFLMAIL_STORE_STALE);
-   CHECK(eflmail_store_history_batch(s,&state.scope,revision,NULL)==EFLMAIL_STORE_STALE);
+   CHECK(eflmail_store_history_page(s,&state.scope,revision,0,0,50,&page)==BEACON_STORE_STALE);
+   CHECK(eflmail_store_history_batch(s,&state.scope,revision,NULL)==BEACON_STORE_STALE);
    CHECK(!eflmail_store_history_batch(s,&state.scope,next,NULL));
    Eflmail_Stored_Message survivor=row(3,"Survivor",NULL); CHECK(!eflmail_store_batch_put(s,&survivor,NULL));
    CHECK(!eflmail_store_batch_commit(s,3,"",1));
@@ -323,7 +323,7 @@ static void imap_profiles(const char *path)
    CHECK(!eflmail_store_imap_account(s,one,&account,again) && !strcmp(a,again));
    CHECK(!eflmail_store_imap_account(s,two,&account,b) && strcmp(a,b));
    account.username="changed@example.invalid";
-   CHECK(eflmail_store_imap_account(s,one,&account,again)==EFLMAIL_STORE_INVALID);
+   CHECK(eflmail_store_imap_account(s,one,&account,again)==BEACON_STORE_INVALID);
    account.username="test@example.invalid";
    CHECK(!eflmail_store_close(s)); CHECK(!eflmail_store_open(path,&s));
    CHECK(!eflmail_store_imap_account(s,one,&account,again) && !strcmp(a,again));
@@ -346,7 +346,7 @@ static void schema_four(const char *path)
    CHECK(!eflmail_store_close(s));
    CHECK(sqlite3_open(path,&db)==SQLITE_OK);
    CHECK(sqlite3_exec(db,DROP_CACHE_SCHEMA "DROP TABLE imap_profiles; ALTER TABLE mailboxes DROP COLUMN scan_revision; PRAGMA user_version=3",NULL,NULL,NULL)==SQLITE_OK); sqlite3_close(db);
-   CHECK(eflmail_store_open(path,&s)!=EFLMAIL_STORE_OK && !s);
+   CHECK(eflmail_store_open(path,&s)!=BEACON_STORE_OK && !s);
    CHECK(sqlite3_open(path,&db)==SQLITE_OK); sqlite3_stmt *st=NULL;
    CHECK(sqlite3_prepare_v2(db,"PRAGMA user_version",-1,&st,NULL)==SQLITE_OK);
    CHECK(sqlite3_step(st)==SQLITE_ROW && sqlite3_column_int(st,0)==3); sqlite3_finalize(st);
@@ -375,7 +375,7 @@ static void concurrent_creation(const char *path)
 int main(int argc, char **argv)
 {
    if (argc != 2) return 2;
-   char directory[] = "/tmp/eflmail-store-XXXXXX"; CHECK(mkdtemp(directory));
+   char directory[] = "/tmp/beacon-store-XXXXXX"; CHECK(mkdtemp(directory));
    char path[256]; snprintf(path,sizeof path,"%s/store.sqlite",directory);
    Eflmail_Store *s = NULL;
    CHECK(!eflmail_store_open(path,&s));
@@ -383,10 +383,10 @@ int main(int argc, char **argv)
    struct stat st; CHECK(!stat(path,&st) && (st.st_mode&0777) == 0600);
    Eflmail_Account_Page empty={0}; CHECK(!eflmail_store_accounts_page(s,NULL,1,&empty) && !empty.count);
    eflmail_account_page_clear(&empty);
-   Eflmail_Stored_Account account = {.label="Synthetic account",.provider=EFLMAIL_PROVIDER_IMAP,
+   Eflmail_Stored_Account account = {.label="Synthetic account",.provider=BEACON_PROVIDER_IMAP,
       .username="test@example.invalid",.imap_host="imap.example.invalid",.imap_port=993,.imap_tls=1,
       .smtp_host="smtp.example.invalid",.smtp_port=465,.smtp_tls=1};
-   char a[EFLMAIL_STORE_ID_SIZE], b[EFLMAIL_STORE_ID_SIZE];
+   char a[BEACON_STORE_ID_SIZE], b[BEACON_STORE_ID_SIZE];
    CHECK(!eflmail_store_account_add(s,&account,a));
    CHECK(!eflmail_store_account_add(s,&account,b));
    CHECK(strlen(a)==32 && strcmp(a,b));
@@ -401,14 +401,14 @@ int main(int argc, char **argv)
    CHECK(!strcmp(read.id,a) && !strcmp(read.label,"Renamed account")); eflmail_stored_account_clear(&read);
    Eflmail_Account_Page page = {0};
    CHECK(!eflmail_store_accounts_page(s,NULL,1,&page) && page.count==1);
-   char cursor[EFLMAIL_STORE_ID_SIZE]; memcpy(cursor,page.rows[0].id,sizeof cursor); eflmail_account_page_clear(&page);
+   char cursor[BEACON_STORE_ID_SIZE]; memcpy(cursor,page.rows[0].id,sizeof cursor); eflmail_account_page_clear(&page);
    CHECK(!eflmail_store_accounts_page(s,cursor,1,&page) && page.count==1);
    CHECK(strcmp(cursor,page.rows[0].id)<0); eflmail_account_page_clear(&page);
-   CHECK(eflmail_store_accounts_page(s,NULL,33,&page) == EFLMAIL_STORE_INVALID);
-   CHECK(eflmail_store_account_get(s,"not-an-id",&read) == EFLMAIL_STORE_INVALID);
-   account.imap_port=0; CHECK(eflmail_store_account_add(s,&account,cursor) == EFLMAIL_STORE_INVALID);
+   CHECK(eflmail_store_accounts_page(s,NULL,33,&page) == BEACON_STORE_INVALID);
+   CHECK(eflmail_store_account_get(s,"not-an-id",&read) == BEACON_STORE_INVALID);
+   account.imap_port=0; CHECK(eflmail_store_account_add(s,&account,cursor) == BEACON_STORE_INVALID);
    CHECK(!eflmail_store_close(s));
-   CHECK(!chmod(path,0644)); CHECK(eflmail_store_open(path,&s) == EFLMAIL_STORE_IO); CHECK(!s);
+   CHECK(!chmod(path,0644)); CHECK(eflmail_store_open(path,&s) == BEACON_STORE_IO); CHECK(!s);
    unlink(path);
    concurrent_creation(path);
    schema_four(path);
@@ -420,7 +420,7 @@ int main(int argc, char **argv)
    interrupted_writer(path);
    migrations(path,argv[1]);
    char link[256]; snprintf(link,sizeof link,"%s/link.sqlite",directory);
-   CHECK(!symlink(path,link)); CHECK(eflmail_store_open(link,&s)==EFLMAIL_STORE_IO); CHECK(!s); unlink(link);
+   CHECK(!symlink(path,link)); CHECK(eflmail_store_open(link,&s)==BEACON_STORE_IO); CHECK(!s); unlink(link);
    CHECK(!rmdir(directory));
    return failures ? 1 : 0;
 }

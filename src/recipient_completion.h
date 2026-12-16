@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_RECIPIENT_COMPLETION_H
-#define EFLMAIL_RECIPIENT_COMPLETION_H
+#ifndef BEACON_RECIPIENT_COMPLETION_H
+#define BEACON_RECIPIENT_COMPLETION_H
 #include "recipients.h"
 typedef struct { size_t start,end;char *query; } Eflmail_Completion_Context;
 /* Cursor and boundaries are UTF-8 byte offsets, never markup offsets. The

@@ -27,7 +27,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try: self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError, ssl.SSLError): pass
 
-with tempfile.TemporaryDirectory(prefix='eflmail-signature-tls-') as name:
+with tempfile.TemporaryDirectory(prefix='beacon-signature-tls-') as name:
     directory = pathlib.Path(name)
     cert, key = directory / 'cert.pem', directory / 'key.pem'
     subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory(prefix='eflmail-signature-tls-') as name:
     server.socket = context.wrap_socket(server.socket, server_side=True)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    environment = dict(os.environ, EFLMAIL_FIXTURE_CA=str(cert))
+    environment = dict(os.environ, BEACON_FIXTURE_CA=str(cert))
     try:
         wrong_cert, wrong_key = directory / 'wrong.pem', directory / 'wrong.key'
         subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory(prefix='eflmail-signature-tls-') as name:
         html = directory / 'signature.html'
         html.write_text(f'<img src="https://127.0.0.1:{server.server_port}/logo">')
         rejected = subprocess.run([sys.argv[1], str(html), 'fail'],
-                                  env=dict(environment, EFLMAIL_FIXTURE_CA=str(wrong_cert)),
+                                  env=dict(environment, BEACON_FIXTURE_CA=str(wrong_cert)),
                                   capture_output=True, text=True, timeout=30)
         assert rejected.returncode == 0 and not hits, rejected.stderr
         for path, mode in (('/logo', 'ok'), ('/redirect', 'fail'), ('/large', 'fail')):

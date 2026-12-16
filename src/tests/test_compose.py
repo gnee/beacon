@@ -9,7 +9,7 @@ from test_smtp import transaction
 
 for mode in ['success', 'recipient-reject']:
     errors = []
-    with tempfile.TemporaryDirectory(prefix='eflmail-compose-') as tmp, socket.socket() as listener:
+    with tempfile.TemporaryDirectory(prefix='beacon-compose-') as tmp, socket.socket() as listener:
         listener.bind(('127.0.0.1', 0)); listener.listen(1); listener.settimeout(8)
         path = pathlib.Path(tmp) / 'fixture.conf'
         path.write_text(f'name=Fixture\nimap_host=127.0.0.1\nsmtp_host=127.0.0.1\nsmtp_port={listener.getsockname()[1]}\nsmtp_tls=false\nusername=test\npassword=synthetic\n')

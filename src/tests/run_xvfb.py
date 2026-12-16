@@ -20,7 +20,7 @@ if args and args[0] in ('-a', '--auto-servernum') and '--auto-display' in help_t
 else:
     # Older wrappers cannot allocate atomically; serialize their complete UI
     # fixtures across this user's project checkouts. Keep the lock across exec.
-    path = os.path.join(tempfile.gettempdir(), f'eflmail-xvfb-{os.getuid()}.lock')
+    path = os.path.join(tempfile.gettempdir(), f'beacon-xvfb-{os.getuid()}.lock')
     lock = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     info = os.fstat(lock)
     if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
@@ -32,5 +32,5 @@ else:
 # DBUS_SESSION_BUS_ADDRESS here: secrets/OAuth fixtures run this wrapper
 # inside their own private dbus-run-session.
 environment = os.environ.copy()
-environment['EFLMAIL_TRAY_XEMBED'] = '1'
+environment['BEACON_TRAY_XEMBED'] = '1'
 os.execve(backend, [backend, *args], environment)

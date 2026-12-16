@@ -16,13 +16,13 @@ static const char *label_destination_name(const Eflmail_Connection *c,unsigned r
 }
 int eflmail_connection_labels_available(const Eflmail_Connection *c,Eflmail_Label_Action action)
 {
-   unsigned destination=action==EFLMAIL_LABEL_TRASH ? EFLMAIL_FOLDER_TRASH : EFLMAIL_FOLDER_ALL;
+   unsigned destination=action==BEACON_LABEL_TRASH ? BEACON_FOLDER_TRASH : BEACON_FOLDER_ALL;
    if (!c || !c->supports_gmail || !c->mailbox || !label_destination_name(c,destination)) return 0;
    unsigned role=eflmail_connection_folder_role(c,c->mailbox);
-   if (role&(EFLMAIL_FOLDER_TRASH|EFLMAIL_FOLDER_JUNK|EFLMAIL_FOLDER_DRAFTS)) return 0;
-   if (action==EFLMAIL_LABEL_TRASH) return strcmp(c->mailbox,label_destination_name(c,destination))!=0;
-   if (action==EFLMAIL_LABEL_ARCHIVE) return 1;
-   return action==EFLMAIL_LABEL_REMOVE && !role && strcasecmp(c->mailbox,"INBOX") &&
+   if (role&(BEACON_FOLDER_TRASH|BEACON_FOLDER_JUNK|BEACON_FOLDER_DRAFTS)) return 0;
+   if (action==BEACON_LABEL_TRASH) return strcmp(c->mailbox,label_destination_name(c,destination))!=0;
+   if (action==BEACON_LABEL_ARCHIVE) return 1;
+   return action==BEACON_LABEL_REMOVE && !role && strcasecmp(c->mailbox,"INBOX") &&
       strncmp(c->mailbox,"[Gmail]",7) && strncmp(c->mailbox,"[GoogleMail]",12);
 }
 static const char *label_attribute(const char *text,const char *name)
@@ -84,13 +84,13 @@ static int label_preflight(Eflmail_Connection *c,const char *text)
 static void label_destination(Eflmail_Connection *c)
 {
    char *name=quote(c->action_destination);
-   if (!name) { action_restore(c,EFLMAIL_ACTION_UNCERTAIN); return; }
+   if (!name) { action_restore(c,BEACON_ACTION_UNCERTAIN); return; }
    c->action_selected_validity=0; c->action_select_invalid=0; c->action_writable=0;
    c->state=ST_ACTION_DEST_SELECT; send_line(c,"A015 EXAMINE %s\r\n",name); free(name); arm_timeout(c);
 }
 static int label_response(Eflmail_Connection *c,Eflmail_Imap_Response *r)
 {
-   if (r->kind==EFLMAIL_IMAP_UNTAGGED) {
+   if (r->kind==BEACON_IMAP_UNTAGGED) {
       if (!strcasecmp(r->name,"BYE")) { transient_fail(c,"Label operation disconnected"); return 1; }
       if (c->state==ST_ACTION_DEST_SELECT && !strcasecmp(r->name,"OK")) action_observe_selection(c,r->rest);
       if (c->state==ST_ACTION_DEST_SEARCH && !strcasecmp(r->name,"SEARCH")) {
@@ -107,7 +107,7 @@ static int label_response(Eflmail_Connection *c,Eflmail_Imap_Response *r)
          if (uid!=c->action_dest_uid) { if (!r->literal && label_attribute(r->rest,"FLAGS")) flags_refresh_pending(c);return 1; }
          const char *p=label_attribute(r->rest,"X-GM-MSGID"); char *gmid=p ? gmail_identifier(p) : NULL;
          int valid=0; Eina_List *labels=label_list(r->rest,&valid);
-         int trash=c->action_kind==EFLMAIL_LABEL_TRASH;
+         int trash=c->action_kind==BEACON_LABEL_TRASH;
          int ok=!r->literal && valid && gmid && !strcmp(gmid,c->action_gmid) &&
             (trash ? label_contains(labels,"\\Trash") && !label_contains(labels,"\\Drafts") : !label_contains(labels,c->action_target) && !label_contains(labels,"\\Trash"));
          for (Eina_List *l=c->action_labels;ok && !trash && l;l=eina_list_next(l)) {
@@ -122,18 +122,18 @@ static int label_response(Eflmail_Connection *c,Eflmail_Imap_Response *r)
       return 1;
    }
    const char *tag=c->state==ST_ACTION_DEST_SELECT ? "A015" : c->state==ST_ACTION_DEST_SEARCH ? "A016" : "A017";
-   if (r->kind!=EFLMAIL_IMAP_TAGGED || strcmp(r->tag,tag)) { transient_fail(c,"Invalid label verification reply"); return 1; }
-   if (strcasecmp(r->name,"OK")) { action_restore(c,EFLMAIL_ACTION_UNCERTAIN); return 1; }
+   if (r->kind!=BEACON_IMAP_TAGGED || strcmp(r->tag,tag)) { transient_fail(c,"Invalid label verification reply"); return 1; }
+   if (strcasecmp(r->name,"OK")) { action_restore(c,BEACON_ACTION_UNCERTAIN); return 1; }
    if (c->state==ST_ACTION_DEST_SELECT) {
       action_observe_selection(c,r->rest);
-      if (c->action_select_invalid || !c->action_selected_validity || c->action_writable!=-1) { action_restore(c,EFLMAIL_ACTION_UNCERTAIN); return 1; }
+      if (c->action_select_invalid || !c->action_selected_validity || c->action_writable!=-1) { action_restore(c,BEACON_ACTION_UNCERTAIN); return 1; }
       c->action_dest_validity=c->action_selected_validity; c->action_dest_matches=0; c->action_dest_uid=0;
       c->state=ST_ACTION_DEST_SEARCH; send_line(c,"A016 UID SEARCH X-GM-MSGID %s\r\n",c->action_gmid); arm_timeout(c);
    } else if (c->state==ST_ACTION_DEST_SEARCH) {
-      if (c->action_dest_matches!=1) { action_restore(c,EFLMAIL_ACTION_UNCERTAIN); return 1; }
+      if (c->action_dest_matches!=1) { action_restore(c,BEACON_ACTION_UNCERTAIN); return 1; }
       c->action_found=0; c->state=ST_ACTION_DEST_FETCH;
       send_line(c,"A017 UID FETCH %u (UID FLAGS X-GM-MSGID X-GM-LABELS)\r\n",c->action_dest_uid); arm_timeout(c);
-   } else action_restore(c,c->action_found ? EFLMAIL_ACTION_CONFIRMED : EFLMAIL_ACTION_UNCERTAIN);
+   } else action_restore(c,c->action_found ? BEACON_ACTION_CONFIRMED : BEACON_ACTION_UNCERTAIN);
    return 1;
 }
 int eflmail_connection_labels(Eflmail_Connection *c,uint64_t serial,uint32_t validity,uint32_t uid,const char *gmid,Eflmail_Label_Action action)
@@ -141,8 +141,8 @@ int eflmail_connection_labels(Eflmail_Connection *c,uint64_t serial,uint32_t val
    if (!eflmail_connection_seen_ready(c) || !eflmail_connection_labels_available(c,action) || serial!=c->history_serial ||
        !serial || validity!=c->uidvalidity || !uid || !gmid || !*gmid || strlen(gmid)>20 || gmid[0]=='0' || strspn(gmid,"0123456789")!=strlen(gmid) ||
        (strlen(gmid)==20 && strcmp(gmid,"18446744073709551615")>0)) return -1;
-   c->action_target=strdup(action==EFLMAIL_LABEL_TRASH ? "\\Trash" : action==EFLMAIL_LABEL_ARCHIVE ? "\\Inbox" : c->mailbox);
-   c->action_destination=strdup(label_destination_name(c,action==EFLMAIL_LABEL_TRASH ? EFLMAIL_FOLDER_TRASH : EFLMAIL_FOLDER_ALL));
+   c->action_target=strdup(action==BEACON_LABEL_TRASH ? "\\Trash" : action==BEACON_LABEL_ARCHIVE ? "\\Inbox" : c->mailbox);
+   c->action_destination=strdup(label_destination_name(c,action==BEACON_LABEL_TRASH ? BEACON_FOLDER_TRASH : BEACON_FOLDER_ALL));
    c->action_kind=action; memcpy(c->action_gmid,gmid,strlen(gmid)+1);
    c->action_reconcile=0;
    c->action_pending=1; c->action_cancel=0; c->action_store_sent=0;
@@ -160,9 +160,9 @@ static void label_reconcile(Eflmail_Connection *c)
    c->action_target=c->verify_target; c->verify_target=NULL;
    c->action_destination=c->verify_destination; c->verify_destination=NULL;
    c->action_labels=c->verify_labels; c->verify_labels=NULL;
-   const char *destination=label_destination_name(c,c->action_kind==EFLMAIL_LABEL_TRASH ? EFLMAIL_FOLDER_TRASH : EFLMAIL_FOLDER_ALL);
+   const char *destination=label_destination_name(c,c->action_kind==BEACON_LABEL_TRASH ? BEACON_FOLDER_TRASH : BEACON_FOLDER_ALL);
    if (!c->supports_gmail || !destination || strcmp(destination,c->action_destination)) {
-      action_report(c,EFLMAIL_ACTION_UNCERTAIN);return;
+      action_report(c,BEACON_ACTION_UNCERTAIN);return;
    }
    label_destination(c);
 }

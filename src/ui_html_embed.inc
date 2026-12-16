@@ -1,6 +1,6 @@
 /* Native XEmbed slot: trusted helper in another process, owned by this reader.
  * Content/request policy stays entirely in the existing protected WebKit helper. */
-#ifdef EFLMAIL_HAVE_X11_EMBED
+#ifdef BEACON_HAVE_X11_EMBED
 #include <Ecore_X.h>
 #define html_embed (app.embed)
 static void html_embed_message(int operation,long first,long second)

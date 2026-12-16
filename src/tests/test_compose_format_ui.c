@@ -46,8 +46,8 @@ static Eina_Bool exercise(void *data)
    /* The native dialog applies a trimmed address or leaves the editor unchanged. */
    elm_entry_select_all(c->body);
    evas_object_smart_callback_call(c->link_button,"clicked",NULL);CHECK(c->link_dialog);
-   Evas_Object *entry=evas_object_data_get(c->link_dialog,"eflmail-link-entry");
-   Evas_Object *ok=evas_object_data_get(c->link_dialog,"eflmail-link-ok");
+   Evas_Object *entry=evas_object_data_get(c->link_dialog,"beacon-link-entry");
+   Evas_Object *ok=evas_object_data_get(c->link_dialog,"beacon-link-ok");
    CHECK(entry && ok);
    elm_entry_entry_set(entry,"javascript:bad");
    evas_object_smart_callback_call(ok,"clicked",NULL);CHECK(c->link_dialog && !strstr(elm_entry_entry_get(c->body),"javascript"));

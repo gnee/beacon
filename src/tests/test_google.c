@@ -31,10 +31,10 @@ static void next(void *data)
    (void)data; eflmail_google_free(active); active=NULL;
    char *error=NULL;
    if (phase==1) options.oauth.token_url=token_url;
-   active=eflmail_google_start(&options,phase==0 ? EFLMAIL_GOOGLE_AUTHORIZE : phase==2 ? EFLMAIL_GOOGLE_REVOKE : EFLMAIL_GOOGLE_CONNECT,done,NULL,&error);
+   active=eflmail_google_start(&options,phase==0 ? BEACON_GOOGLE_AUTHORIZE : phase==2 ? BEACON_GOOGLE_REVOKE : BEACON_GOOGLE_CONNECT,done,NULL,&error);
    if (!active) { fprintf(stderr,"%s\n",error); free(error); failed=1; ecore_main_loop_quit(); }
    else {
-      Eflmail_Google *overlap=eflmail_google_start(&options,EFLMAIL_GOOGLE_CONNECT,done,NULL,&error);
+      Eflmail_Google *overlap=eflmail_google_start(&options,BEACON_GOOGLE_CONNECT,done,NULL,&error);
       if (overlap || !error || !strstr(error,"Another operation")) failed=1;
       eflmail_google_free(overlap);free(error);
    }

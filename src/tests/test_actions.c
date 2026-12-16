@@ -25,9 +25,9 @@ static void history(void *data,const Eflmail_History_Page *page)
 static void result(void *data,uint64_t scope,uint32_t uid,int seen,Eflmail_Action_Result outcome)
 {
    (void)data; assert(scope==serial && uid==400 && (seen==0 || seen==1)); actions++;
-   if (!strcmp(scenario,"drop") || !strcmp(scenario,"timeout") || !strcmp(scenario,"drop-before")) { assert(outcome==(!strcmp(scenario,"drop-before") ? EFLMAIL_ACTION_FAILED : EFLMAIL_ACTION_UNCERTAIN)); return; }
-   Eflmail_Action_Result expected=(!strcmp(scenario,"success") || !strcmp(scenario,"already") || !strcmp(scenario,"spoof-flags")) ? EFLMAIL_ACTION_CONFIRMED :
-      !strcmp(scenario,"switch") ? EFLMAIL_ACTION_CANCELLED : (!strcmp(scenario,"missing-after") || !strcmp(scenario,"conflict") || !strcmp(scenario,"restore-changed") || !strcmp(scenario,"restore-writable")) ? EFLMAIL_ACTION_UNCERTAIN : EFLMAIL_ACTION_FAILED;
+   if (!strcmp(scenario,"drop") || !strcmp(scenario,"timeout") || !strcmp(scenario,"drop-before")) { assert(outcome==(!strcmp(scenario,"drop-before") ? BEACON_ACTION_FAILED : BEACON_ACTION_UNCERTAIN)); return; }
+   Eflmail_Action_Result expected=(!strcmp(scenario,"success") || !strcmp(scenario,"already") || !strcmp(scenario,"spoof-flags")) ? BEACON_ACTION_CONFIRMED :
+      !strcmp(scenario,"switch") ? BEACON_ACTION_CANCELLED : (!strcmp(scenario,"missing-after") || !strcmp(scenario,"conflict") || !strcmp(scenario,"restore-changed") || !strcmp(scenario,"restore-writable")) ? BEACON_ACTION_UNCERTAIN : BEACON_ACTION_FAILED;
    assert(outcome==expected);
    if (!strcmp(scenario,"success") && actions==1) {
       assert(!eflmail_connection_set_seen(conn,serial,validity,400,0)); return;

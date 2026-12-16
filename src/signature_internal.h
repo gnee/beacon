@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_SIGNATURE_INTERNAL_H
-#define EFLMAIL_SIGNATURE_INTERNAL_H
+#ifndef BEACON_SIGNATURE_INTERNAL_H
+#define BEACON_SIGNATURE_INTERNAL_H
 #include "signature.h"
 /* resolve returns an existing/new asset index; used only for img sources. */
 int eflmail_signature_normalize(const char *,Eflmail_Signature *,

@@ -1,9 +1,9 @@
-#ifndef EFLMAIL_ACCOUNTS_H
-#define EFLMAIL_ACCOUNTS_H
+#ifndef BEACON_ACCOUNTS_H
+#define BEACON_ACCOUNTS_H
 #include "store.h"
 #include "config.h"
 typedef struct Eflmail_Accounts Eflmail_Accounts;
-typedef enum { EFLMAIL_ACCOUNTS_LIST,EFLMAIL_ACCOUNTS_CHOOSE,EFLMAIL_ACCOUNTS_REGISTER,EFLMAIL_ACCOUNTS_PROFILE } Eflmail_Accounts_Operation;
+typedef enum { BEACON_ACCOUNTS_LIST,BEACON_ACCOUNTS_CHOOSE,BEACON_ACCOUNTS_REGISTER,BEACON_ACCOUNTS_PROFILE } Eflmail_Accounts_Operation;
 typedef struct {
    Eflmail_Accounts_Operation op;uint64_t serial;
    const char *id,*after,*path;int online;
@@ -13,7 +13,7 @@ typedef struct {
    Eflmail_Accounts_Operation op;uint64_t serial;int status;
    char id[33];
    Eflmail_Account_Page page;
-   Eflmail_Account_Preferences preferences[EFLMAIL_STORE_ACCOUNT_PAGE];
+   Eflmail_Account_Preferences preferences[BEACON_STORE_ACCOUNT_PAGE];
    Eflmail_Stored_Account selected;
    Eflmail_Account_Preferences selected_preferences;
    Eflmail_Account profile; /* PROFILE only; borrowed credentials, wiped on release. */

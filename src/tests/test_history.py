@@ -9,7 +9,7 @@ import tempfile
 import threading
 
 for scenario in ['static','expunge','missing','duplicate','gmail','append','gmail-generic']:
-    with tempfile.TemporaryDirectory(prefix='eflmail-history-') as tmp,socket.socket() as listener:
+    with tempfile.TemporaryDirectory(prefix='beacon-history-') as tmp,socket.socket() as listener:
         listener.bind(('127.0.0.1',0));listener.listen(1);listener.settimeout(8)
         failures=[]
         def serve():

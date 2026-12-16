@@ -1,4 +1,4 @@
-/* Standalone API reference, not the eflmail implementation. */
+/* Standalone API reference, not the beacon implementation. */
 #include <Elementary.h>
 #include <stdlib.h>
 #include <string.h>

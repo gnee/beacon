@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_OFFLINE_H
-#define EFLMAIL_OFFLINE_H
+#ifndef BEACON_OFFLINE_H
+#define BEACON_OFFLINE_H
 #include "cache.h"
 #include "message.h"
 typedef struct Eflmail_Offline Eflmail_Offline;
@@ -7,9 +7,9 @@ typedef struct {
    const char *directory,*account_id,*profile_key,*google_email;
    Eflmail_Stored_Account metadata;
 } Eflmail_Offline_Config;
-typedef enum { EFLMAIL_CACHE_OPEN,EFLMAIL_CACHE_SELECT,EFLMAIL_CACHE_PAGE,EFLMAIL_CACHE_GET,
-   EFLMAIL_CACHE_PUT,EFLMAIL_CACHE_ERROR,EFLMAIL_CACHE_STATS,EFLMAIL_CACHE_POLICY,EFLMAIL_CACHE_BUDGET,
-   EFLMAIL_CACHE_PIN,EFLMAIL_CACHE_RETRY,EFLMAIL_CACHE_CLEAR,EFLMAIL_CACHE_SEEN,EFLMAIL_CACHE_LABEL,EFLMAIL_CACHE_OBSERVED_SEEN,EFLMAIL_CACHE_DIRECTORY } Eflmail_Cache_Operation;
+typedef enum { BEACON_CACHE_OPEN,BEACON_CACHE_SELECT,BEACON_CACHE_PAGE,BEACON_CACHE_GET,
+   BEACON_CACHE_PUT,BEACON_CACHE_ERROR,BEACON_CACHE_STATS,BEACON_CACHE_POLICY,BEACON_CACHE_BUDGET,
+   BEACON_CACHE_PIN,BEACON_CACHE_RETRY,BEACON_CACHE_CLEAR,BEACON_CACHE_SEEN,BEACON_CACHE_LABEL,BEACON_CACHE_OBSERVED_SEEN,BEACON_CACHE_DIRECTORY } Eflmail_Cache_Operation;
 typedef struct {
    Eflmail_Cache_Operation op;
    const char *const *directory_names;size_t directory_count;uint64_t directory_revision;

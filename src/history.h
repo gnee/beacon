@@ -1,8 +1,8 @@
-#ifndef EFLMAIL_HISTORY_H
-#define EFLMAIL_HISTORY_H
+#ifndef BEACON_HISTORY_H
+#define BEACON_HISTORY_H
 #include "connection.h"
 #include "store.h"
-#define EFLMAIL_HISTORY_PAGE 50
+#define BEACON_HISTORY_PAGE 50
 typedef struct Eflmail_History Eflmail_History;
 typedef struct {
    const char *directory,*account_id,*profile_key;

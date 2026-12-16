@@ -3,29 +3,29 @@
 #include <assert.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#ifndef EFLMAIL_TEST_PYTHON
-#define EFLMAIL_TEST_PYTHON "/usr/bin/python3"
+#ifndef BEACON_TEST_PYTHON
+#define BEACON_TEST_PYTHON "/usr/bin/python3"
 #endif
 static void worker_done(void *data,Ecore_Thread *thread)
 { (void)data; (void)thread; ecore_main_loop_quit(); }
 int main(void)
 {
-   char directory[]="/tmp/eflmail-renderer-env-XXXXXX"; assert(mkdtemp(directory));
+   char directory[]="/tmp/beacon-renderer-env-XXXXXX"; assert(mkdtemp(directory));
    char helper[512]; snprintf(helper,sizeof helper,"%s/helper.py",directory);
-   const char script[]="#!" EFLMAIL_TEST_PYTHON "\n"
+   const char script[]="#!" BEACON_TEST_PYTHON "\n"
       "import json,os,sys\n"
       "data=json.load(sys.stdin)\n"
       "assert data['html']=='<p>Synthetic renderer</p>'\n"
-      "assert not any(k.startswith('EFLMAIL_') for k in os.environ)\n"
+      "assert not any(k.startswith('BEACON_') for k in os.environ)\n"
       "assert os.environ.get('DISPLAY')=='synthetic-display'\n"
       "try:\n os.fstat(198)\n raise AssertionError('inherited descriptor')\n"
       "except OSError as error:\n assert error.errno==9\n";
    assert(g_file_set_contents(helper,script,-1,NULL)); assert(!chmod(helper,0700));
    /* No actual values are queried or printed: only fixture sentinels. */
-   assert(!setenv("EFLMAIL_PASSWORD","synthetic-renderer-secret",1));
-   assert(!setenv("EFLMAIL_GOOGLE_CLIENT_ID","synthetic-client",1));
-   assert(!setenv("EFLMAIL_CALENDAR_FILE","/synthetic/calendar.ics",1));
-   assert(!setenv("EFLMAIL_FUTURE_OVERRIDE","synthetic",1)); assert(!setenv("DISPLAY","synthetic-display",1));
+   assert(!setenv("BEACON_PASSWORD","synthetic-renderer-secret",1));
+   assert(!setenv("BEACON_GOOGLE_CLIENT_ID","synthetic-client",1));
+   assert(!setenv("BEACON_CALENDAR_FILE","/synthetic/calendar.ics",1));
+   assert(!setenv("BEACON_FUTURE_OVERRIDE","synthetic",1)); assert(!setenv("DISPLAY","synthetic-display",1));
    const char raw[]="Content-Type: text/html\r\n\r\n<p>Synthetic renderer</p>";
    char *error=NULL; Eflmail_Content *content=eflmail_message_parse(raw,sizeof raw-1,&error); assert(content && !error);
    Html_Job job={.content=content,.sender="fixture@example.invalid",.directory=directory,.helper=helper};

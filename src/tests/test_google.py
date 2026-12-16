@@ -9,7 +9,7 @@ import urllib.parse
 import urllib.request
 from test_oauth import Server, Handler
 
-with tempfile.TemporaryDirectory(prefix='eflmail-google-') as tmp:
+with tempfile.TemporaryDirectory(prefix='beacon-google-') as tmp:
     if len(sys.argv) == 2:
         env = dict(os.environ, GIO_USE_VFS='local', GSETTINGS_BACKEND='memory', GVFS_DISABLE_FUSE='1', HOME=tmp, XDG_DATA_HOME=tmp+'/data', XDG_CONFIG_HOME=tmp+'/config', XDG_CACHE_HOME=tmp+'/cache', XDG_RUNTIME_DIR=tmp+'/run')
         pathlib.Path(env['XDG_RUNTIME_DIR']).mkdir(mode=0o700)

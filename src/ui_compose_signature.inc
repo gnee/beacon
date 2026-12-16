@@ -155,6 +155,6 @@ int eflmail_compose_signatures_set(Eflmail_Compose *c,const char *directory)
    c->signature_settings=elm_button_add(box);elm_object_text_set(c->signature_settings,"Signature settings…");evas_object_smart_callback_add(c->signature_settings,"clicked",signature_settings_clicked,c);elm_box_pack_end(box,c->signature_settings);evas_object_show(c->signature_settings);
    evas_object_smart_callback_add(c->from,"changed",signature_from_changed,c);
    signature_ready(c);
-   if (!*c->draft_account && !c->draft_busy) { c->draft_busy=1;c->draft_operation=EFLMAIL_DRAFT_RESOLVE;if (eflmail_drafts_resolve(c->drafts)) c->draft_busy=0; }
+   if (!*c->draft_account && !c->draft_busy) { c->draft_busy=1;c->draft_operation=BEACON_DRAFT_RESOLVE;if (eflmail_drafts_resolve(c->drafts)) c->draft_busy=0; }
    signature_display(c);draft_controls(c);return 0;
 }

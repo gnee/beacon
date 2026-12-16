@@ -226,7 +226,7 @@ static char *callback_code(Job *j,int client)
    }
 answer:
    {
-      const char *reply=valid ? "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\nAuthorization received. Return to eflmail." :
+      const char *reply=valid ? "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\nAuthorization received. Return to beacon." :
                                "HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\nInvalid authorization callback.";
       (void)send(client,reply,strlen(reply),MSG_NOSIGNAL); close(client);
    }

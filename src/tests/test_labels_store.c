@@ -15,7 +15,7 @@ static size_t count(Eflmail_Store *s,const Eflmail_Store_Scope *scope)
 }
 int main(void)
 {
- char dir[]="/tmp/eflmail-label-store-XXXXXX",path[512],id[33],other[33]; assert(mkdtemp(dir));snprintf(path,sizeof path,"%s/account.sqlite",dir);
+ char dir[]="/tmp/beacon-label-store-XXXXXX",path[512],id[33],other[33]; assert(mkdtemp(dir));snprintf(path,sizeof path,"%s/account.sqlite",dir);
  Eflmail_Store *s=NULL;assert(!eflmail_store_open(path,&s));assert(!eflmail_store_google_account(s,"fixture@example.invalid","synthetic",id));
  assert(!eflmail_store_google_account(s,"other@example.invalid","other",other));
  Eflmail_Mailbox_State in={0},work={0},all={0},alien={0};
@@ -24,7 +24,7 @@ int main(void)
  const char raw[]="Subject: Synthetic\r\n\r\nProtected copy";assert(!eflmail_store_body_put(s,&in.scope,400,raw,sizeof raw-1,NULL));
  assert(!eflmail_store_body_pin(s,&in.scope,400,1,NULL));
  Eflmail_Label_Mirror q={.source=in.scope,.uid=400,.provider_id="123456",.removed_folder="INBOX",.destination="[Synthetic]/All Mail",.destination_validity=335,.destination_uid=700};
- atomic_bool cancel=1;assert(eflmail_store_label_apply(s,&q,&cancel)==EFLMAIL_STORE_CANCELLED);assert(count(s,&in.scope)==1);
+ atomic_bool cancel=1;assert(eflmail_store_label_apply(s,&q,&cancel)==BEACON_STORE_CANCELLED);assert(count(s,&in.scope)==1);
  assert(!eflmail_store_label_apply(s,&q,NULL));assert(!count(s,&in.scope) && count(s,&work.scope)==1 && count(s,&alien.scope)==1);
  assert(!eflmail_store_mailbox_find(s,id,q.destination,&all));assert(count(s,&all.scope)==1);
  Eflmail_Cache_Stats stats={0};assert(!eflmail_store_cache_stats(s,&all.scope,&stats));assert(stats.account_headers==1 && stats.account_unread==1);
@@ -33,6 +33,6 @@ int main(void)
  assert(!eflmail_store_label_apply(s,&q,NULL));
  put(s,&in.scope,400);q.source=work.scope;q.removed_folder="Work";
  assert(!eflmail_store_label_apply(s,&q,NULL));assert(count(s,&in.scope)==1 && !count(s,&work.scope));
- q.provider_id="987654";assert(eflmail_store_label_apply(s,&q,NULL)==EFLMAIL_STORE_STALE);assert(count(s,&in.scope)==1);
+ q.provider_id="987654";assert(eflmail_store_label_apply(s,&q,NULL)==BEACON_STORE_STALE);assert(count(s,&in.scope)==1);
  assert(!eflmail_store_close(s));unlink(path);rmdir(dir);return 0;
 }

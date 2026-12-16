@@ -39,7 +39,7 @@ static Eina_Bool exercise(void *data)
       app.conn=eflmail_connection_new("127.0.0.1",port,0,"fixture","synthetic",&cb);CHECK(app.conn);
       CHECK(!eflmail_connection_history_set(app.conn,1));CHECK(!eflmail_connection_monitor_options_set(app.conn,10,10,.02));CHECK(!eflmail_connection_start(app.conn));phase=1;
    } else if (phase==1 && settled()) {
-      CHECK(app.selected_uid==400 && !(app.live_flags[0]&1));CHECK(app.live_flags[0]&EFLMAIL_STORE_FLAG_DRAFT);
+      CHECK(app.selected_uid==400 && !(app.live_flags[0]&1));CHECK(app.live_flags[0]&BEACON_STORE_FLAG_DRAFT);
       original=app.content;original_serial=app.history_serial;
       CHECK(strstr(elm_object_text_get(app.unread_label),"partial coverage"));
       CHECK(strstr(elm_object_text_get(app.unread_label),"folders incomplete"));
@@ -65,7 +65,7 @@ static Eina_Bool exercise(void *data)
       CHECK(app.live_flags[0]&1);
       if (!strcmp(mode,"uid")) { signal_server('0');phase=3; } else return finish();
    } else if (phase==3 && settled() && app.cache_stats.account_unread==1) {
-      CHECK(!(app.live_flags[0]&1) && (app.live_flags[0]&EFLMAIL_STORE_FLAG_DRAFT));
+      CHECK(!(app.live_flags[0]&1) && (app.live_flags[0]&BEACON_STORE_FLAG_DRAFT));
       CHECK(app.content==original && app.history_serial==original_serial);return finish();
    }
    return ECORE_CALLBACK_RENEW;

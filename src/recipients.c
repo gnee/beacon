@@ -77,14 +77,14 @@ int eflmail_address_list_add(Eflmail_Address_List *list,const Eflmail_Mailbox *m
    if (!list || !m || !safe(m->address,254) || !safe(m->name ? m->name : "",512)) return fail(error,"Invalid mailbox");
    char *address=address_normalize(m->address);if (!address) return fail(error,"Invalid mailbox");
    for (size_t i=0;i<list->count;i++) if (!strcmp(list->rows[i].address,address)) { g_free(address);return 0; }
-   if (list->count>=EFLMAIL_RECIPIENT_MAX) { g_free(address);return fail(error,"Too many recipients (maximum 100)"); }
+   if (list->count>=BEACON_RECIPIENT_MAX) { g_free(address);return fail(error,"Too many recipients (maximum 100)"); }
    list->rows[list->count++]=(Eflmail_Mailbox){g_strdup(m->name ? m->name : ""),address};return 0;
 }
 int eflmail_address_list_parse(const char *text,Eflmail_Address_List *out,char **error)
 {
    if (error) *error=NULL;
    if (!text) text="";
-   if (!out || !safe(text,EFLMAIL_ADDRESS_FIELD_MAX)) return fail(error,"Invalid recipient text or control character");
+   if (!out || !safe(text,BEACON_ADDRESS_FIELD_MAX)) return fail(error,"Invalid recipient text or control character");
    Eflmail_Address_List list={0};char *copy=g_strdup(text),*start=copy;int quote=0,angle=0,comment=0,delimited=0;
    for (char *p=copy;;p++) {
       char c=*p;
@@ -132,7 +132,7 @@ int eflmail_recipients_parse(const char *from,const char *to,const char *cc,cons
       for (size_t i=0;i<parsed.count;i++) {
          int found=0;for (size_t j=0;j<r.count;j++) if (!strcmp(r.envelope[j],parsed.rows[i].address)) found=1;
          if (found) continue;
-         if (r.count==EFLMAIL_RECIPIENT_MAX) { fail(error,"Too many recipients (maximum 100)");eflmail_address_list_clear(&parsed);goto failed; }
+         if (r.count==BEACON_RECIPIENT_MAX) { fail(error,"Too many recipients (maximum 100)");eflmail_address_list_clear(&parsed);goto failed; }
          if (eflmail_address_list_add(lists[f],&parsed.rows[i],error)) { eflmail_address_list_clear(&parsed);goto failed; }
          r.envelope[r.count++]=g_strdup(parsed.rows[i].address);
       }

@@ -17,7 +17,7 @@ static Eflmail_Attachment image(const char *name,const char *type,const char *ci
 static void basic(void)
 {
    static const unsigned char four[]={0,1,2,255};
-   static unsigned char large[EFLMAIL_PREVIEW_IMAGE_MAX+1];
+   static unsigned char large[BEACON_PREVIEW_IMAGE_MAX+1];
    Eflmail_Attachment parts[]={
       image("already.png","image/png","already",four,sizeof four),
       image("photo & \"one\".jpg","image/jpeg",NULL,four,sizeof four),
@@ -35,10 +35,10 @@ static void basic(void)
    assert(!eflmail_attachment_preview_build(&content,content.html,&preview,&error));
    assert(!error && preview.count==2 && preview.html);
    assert(preview.images[0].attachment==1);
-   assert(!strncmp(preview.images[0].cid,"eflmail-preview-",16));
+   assert(!strncmp(preview.images[0].cid,"beacon-preview-",strlen("beacon-preview-")));
    assert(strstr(preview.html,"photo &amp; &quot;one&quot;.jpg"));
    assert(strstr(preview.html,"image/jpeg, 4 bytes"));
-   assert(strstr(preview.html,"cid:eflmail-preview-"));
+   assert(strstr(preview.html,"cid:beacon-preview-"));
    assert(!strstr(preview.html,"already.png"));
    assert(!strstr(preview.html,"doc.pdf") && !strstr(preview.html,"vector.svg"));
    assert(preview.images[1].attachment==6 && strchr(preview.images[1].cid,'"')==NULL);
@@ -60,7 +60,7 @@ static void count_limit(void)
    Eflmail_Content content={.attachments=parts,.count=20};
    Eflmail_Preview preview={0};
    assert(!eflmail_attachment_preview_build(&content,NULL,&preview,NULL));
-   assert(preview.count==EFLMAIL_PREVIEW_COUNT_MAX && preview.html);
+   assert(preview.count==BEACON_PREVIEW_COUNT_MAX && preview.html);
    eflmail_attachment_preview_clear(&preview);
 }
 

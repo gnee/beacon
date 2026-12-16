@@ -43,7 +43,7 @@ bodies and incomplete header coverage are shown separately.
 For a generic IMAP configuration, explicit offline startup is also supported:
 
 ```sh
-build/eflmail --offline /path/to/private/account.conf
+build/beacon --offline /path/to/private/account.conf
 ```
 
 The account welcome offers **Open configuration offline** and **Open cached

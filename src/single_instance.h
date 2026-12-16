@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_SINGLE_INSTANCE_H
-#define EFLMAIL_SINGLE_INSTANCE_H
+#ifndef BEACON_SINGLE_INSTANCE_H
+#define BEACON_SINGLE_INSTANCE_H
 
 /* Per-user, per-display single-instance gate for the desktop application.
  *

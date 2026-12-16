@@ -20,12 +20,12 @@ static void local_equal(Eflmail_Store *s,const char *account,const char *id,Eflm
 static int body_exists(Eflmail_Store *s,const Eflmail_Store_Scope *scope,uint32_t uid)
 {
    void *data=NULL; size_t n=0; int rc=eflmail_store_body_get(s,scope,uid,&data,&n);
-   if (rc==EFLMAIL_STORE_NOT_FOUND) return 0;
+   if (rc==BEACON_STORE_NOT_FOUND) return 0;
    assert(!rc && n==sizeof raw-1 && !memcmp(data,raw,n)); free(data); return 1;
 }
 static void add_account(Eflmail_Store *s,char id[33])
 {
-   Eflmail_Stored_Account account={.label="Synthetic storage",.username="fixture",.provider=EFLMAIL_PROVIDER_IMAP,
+   Eflmail_Stored_Account account={.label="Synthetic storage",.username="fixture",.provider=BEACON_PROVIDER_IMAP,
       .imap_host="imap.example.invalid",.imap_port=993,.imap_tls=1,.smtp_host="smtp.example.invalid",.smtp_port=465,.smtp_tls=1};
    assert(!eflmail_store_account_add(s,&account,id));
 }
@@ -33,7 +33,7 @@ static void migration(const char *path)
 {
    Eflmail_Store *s=NULL; assert(!eflmail_store_open(path,&s)); char account[33]; add_account(s,account);
    Eflmail_Mailbox_State box={0}; assert(!eflmail_store_mailbox_observe(s,account,"INBOX",1,&box));
-   header(s,&box.scope,1,EFLMAIL_STORE_FLAG_DRAFT); header(s,&box.scope,2,0);
+   header(s,&box.scope,1,BEACON_STORE_FLAG_DRAFT); header(s,&box.scope,2,0);
    assert(!eflmail_store_body_put(s,&box.scope,1,raw,sizeof raw-1,NULL));
    assert(!eflmail_store_body_pin(s,&box.scope,2,1,NULL)); assert(!eflmail_store_body_put(s,&box.scope,2,raw,sizeof raw-1,NULL));
    assert(!eflmail_store_cache_budget(s,account,12345,NULL));
@@ -54,53 +54,53 @@ static void migration(const char *path)
 }
 int main(void)
 {
-   char tmp[]="/tmp/eflmail-storage-classes-XXXXXX"; assert(mkdtemp(tmp)); char path[512]; snprintf(path,sizeof path,"%s/accounts.sqlite",tmp);
+   char tmp[]="/tmp/beacon-storage-classes-XXXXXX"; assert(mkdtemp(tmp)); char path[512]; snprintf(path,sizeof path,"%s/accounts.sqlite",tmp);
    Eflmail_Store *s=NULL; assert(!eflmail_store_open(path,&s)); char a[33],b[33]; add_account(s,a); add_account(s,b);
    Eflmail_Mailbox_State box={0},other={0}; assert(!eflmail_store_mailbox_observe(s,a,"INBOX",7,&box)); assert(!eflmail_store_mailbox_observe(s,b,"INBOX",7,&other));
    Eflmail_Cache_Stats stats={0}; assert(!eflmail_store_cache_stats(s,&box.scope,&stats)); assert(stats.budget==UINT64_C(1000000000));
-   for (uint32_t uid=1;uid<=4;uid++) { header(s,&box.scope,uid,uid==3 ? EFLMAIL_STORE_FLAG_DRAFT : 0); assert(!eflmail_store_body_put(s,&box.scope,uid,raw,sizeof raw-1,NULL)); }
+   for (uint32_t uid=1;uid<=4;uid++) { header(s,&box.scope,uid,uid==3 ? BEACON_STORE_FLAG_DRAFT : 0); assert(!eflmail_store_body_put(s,&box.scope,uid,raw,sizeof raw-1,NULL)); }
    assert(!eflmail_store_body_pin(s,&box.scope,2,1,NULL)); assert(!eflmail_store_body_pin(s,&box.scope,3,1,NULL));
-   header(s,&box.scope,4,EFLMAIL_STORE_FLAG_DRAFT); /* Already cached body becomes a Draft. */
-   assert(!eflmail_store_local_put(s,a,did,EFLMAIL_LOCAL_DRAFT,draft,sizeof draft,NULL));
-   assert(!eflmail_store_local_put(s,a,iid,EFLMAIL_LOCAL_IMPORT,imported,sizeof imported-1,NULL));
+   header(s,&box.scope,4,BEACON_STORE_FLAG_DRAFT); /* Already cached body becomes a Draft. */
+   assert(!eflmail_store_local_put(s,a,did,BEACON_LOCAL_DRAFT,draft,sizeof draft,NULL));
+   assert(!eflmail_store_local_put(s,a,iid,BEACON_LOCAL_IMPORT,imported,sizeof imported-1,NULL));
    assert(!eflmail_store_cache_stats(s,&box.scope,&stats));
    assert(stats.evictable_bytes==sizeof raw-1 && stats.pinned_bytes==sizeof raw-1);
    assert(stats.draft_bytes==2*(sizeof raw-1)+sizeof draft && stats.draft_count==3);
    assert(stats.local_only_bytes==sizeof imported-1 && stats.local_only_count==1);
-   assert(eflmail_store_local_put(s,a,did,EFLMAIL_LOCAL_IMPORT,raw,sizeof raw-1,NULL)==EFLMAIL_STORE_INVALID);
-   assert(eflmail_store_local_put(s,a,iid,EFLMAIL_LOCAL_IMPORT,NULL,0,NULL)==EFLMAIL_STORE_INVALID);
-   assert(eflmail_store_local_put(s,a,did,EFLMAIL_LOCAL_DRAFT,raw,EFLMAIL_LOCAL_PAYLOAD_MAX+1u,NULL)==EFLMAIL_STORE_INVALID);
-   assert(eflmail_store_local_put(s,a,did,(Eflmail_Local_Kind)8,raw,sizeof raw-1,NULL)==EFLMAIL_STORE_INVALID);
-   void *data=NULL; size_t n=0; assert(eflmail_store_local_get(s,b,did,EFLMAIL_LOCAL_DRAFT,&data,&n)==EFLMAIL_STORE_NOT_FOUND);
-   assert(!eflmail_store_local_put(s,b,did,EFLMAIL_LOCAL_DRAFT,raw,sizeof raw-1,NULL));
+   assert(eflmail_store_local_put(s,a,did,BEACON_LOCAL_IMPORT,raw,sizeof raw-1,NULL)==BEACON_STORE_INVALID);
+   assert(eflmail_store_local_put(s,a,iid,BEACON_LOCAL_IMPORT,NULL,0,NULL)==BEACON_STORE_INVALID);
+   assert(eflmail_store_local_put(s,a,did,BEACON_LOCAL_DRAFT,raw,BEACON_LOCAL_PAYLOAD_MAX+1u,NULL)==BEACON_STORE_INVALID);
+   assert(eflmail_store_local_put(s,a,did,(Eflmail_Local_Kind)8,raw,sizeof raw-1,NULL)==BEACON_STORE_INVALID);
+   void *data=NULL; size_t n=0; assert(eflmail_store_local_get(s,b,did,BEACON_LOCAL_DRAFT,&data,&n)==BEACON_STORE_NOT_FOUND);
+   assert(!eflmail_store_local_put(s,b,did,BEACON_LOCAL_DRAFT,raw,sizeof raw-1,NULL));
    header(s,&other.scope,1,0); assert(!eflmail_store_body_put(s,&other.scope,1,raw,sizeof raw-1,NULL));
    atomic_bool cancel; atomic_init(&cancel,1);
-   assert(eflmail_store_local_put(s,a,did,EFLMAIL_LOCAL_DRAFT,raw,sizeof raw-1,&cancel)==EFLMAIL_STORE_CANCELLED);
-   local_equal(s,a,did,EFLMAIL_LOCAL_DRAFT,draft,sizeof draft);
+   assert(eflmail_store_local_put(s,a,did,BEACON_LOCAL_DRAFT,raw,sizeof raw-1,&cancel)==BEACON_STORE_CANCELLED);
+   local_equal(s,a,did,BEACON_LOCAL_DRAFT,draft,sizeof draft);
    assert(!eflmail_store_cache_budget(s,a,0,NULL)); assert(!body_exists(s,&box.scope,1) && body_exists(s,&box.scope,2) && body_exists(s,&box.scope,3));
-   assert(!eflmail_store_policy_set(s,a,NULL,(Eflmail_Offline_Policy){EFLMAIL_OFFLINE_ALL,1000},NULL));
-   assert(!eflmail_store_policy_set(s,a,NULL,(Eflmail_Offline_Policy){EFLMAIL_OFFLINE_DEMAND,1000},NULL));
+   assert(!eflmail_store_policy_set(s,a,NULL,(Eflmail_Offline_Policy){BEACON_OFFLINE_ALL,1000},NULL));
+   assert(!eflmail_store_policy_set(s,a,NULL,(Eflmail_Offline_Policy){BEACON_OFFLINE_DEMAND,1000},NULL));
    assert(!eflmail_store_body_pin(s,&box.scope,3,0,NULL));
    assert(!eflmail_store_cache_clear(s,a,NULL));
    assert(body_exists(s,&box.scope,2) && body_exists(s,&box.scope,3) && body_exists(s,&box.scope,4) && body_exists(s,&other.scope,1));
-   local_equal(s,a,did,EFLMAIL_LOCAL_DRAFT,draft,sizeof draft); local_equal(s,a,iid,EFLMAIL_LOCAL_IMPORT,imported,sizeof imported-1);
-   local_equal(s,b,did,EFLMAIL_LOCAL_DRAFT,raw,sizeof raw-1);
+   local_equal(s,a,did,BEACON_LOCAL_DRAFT,draft,sizeof draft); local_equal(s,a,iid,BEACON_LOCAL_IMPORT,imported,sizeof imported-1);
+   local_equal(s,b,did,BEACON_LOCAL_DRAFT,raw,sizeof raw-1);
    /* Cache budget zero never applies to new durable writes, including empty drafts. */
-   assert(!eflmail_store_local_put(s,a,did,EFLMAIL_LOCAL_DRAFT,NULL,0,NULL)); local_equal(s,a,did,EFLMAIL_LOCAL_DRAFT,"",0);
-   assert(!eflmail_store_local_put(s,a,did,EFLMAIL_LOCAL_DRAFT,draft,sizeof draft,NULL));
+   assert(!eflmail_store_local_put(s,a,did,BEACON_LOCAL_DRAFT,NULL,0,NULL)); local_equal(s,a,did,BEACON_LOCAL_DRAFT,"",0);
+   assert(!eflmail_store_local_put(s,a,did,BEACON_LOCAL_DRAFT,draft,sizeof draft,NULL));
    /* FULL and interrupted replacement preserve the previously committed draft. */
    int pages=0; assert(!scalar(s,"PRAGMA page_count",&pages)); char pragma[80]; snprintf(pragma,sizeof pragma,"PRAGMA max_page_count=%d",pages); assert(!execute(s,pragma));
    char *large=malloc(1024*1024); assert(large); memset(large,'x',1024*1024);
-   assert(eflmail_store_local_put(s,a,did,EFLMAIL_LOCAL_DRAFT,large,1024*1024,NULL)==EFLMAIL_STORE_FULL); free(large);
-   local_equal(s,a,did,EFLMAIL_LOCAL_DRAFT,draft,sizeof draft); assert(!execute(s,"PRAGMA max_page_count=1073741823"));
+   assert(eflmail_store_local_put(s,a,did,BEACON_LOCAL_DRAFT,large,1024*1024,NULL)==BEACON_STORE_FULL); free(large);
+   local_equal(s,a,did,BEACON_LOCAL_DRAFT,draft,sizeof draft); assert(!execute(s,"PRAGMA max_page_count=1073741823"));
    assert(!eflmail_store_cache_budget(s,a,17,NULL));
    assert(!execute(s,"BEGIN IMMEDIATE; UPDATE local_payloads SET raw=x'616263' WHERE kind=0")); assert(!eflmail_store_close(s));
-   assert(!eflmail_store_open(path,&s)); local_equal(s,a,did,EFLMAIL_LOCAL_DRAFT,draft,sizeof draft); local_equal(s,b,did,EFLMAIL_LOCAL_DRAFT,raw,sizeof raw-1);
+   assert(!eflmail_store_open(path,&s)); local_equal(s,a,did,BEACON_LOCAL_DRAFT,draft,sizeof draft); local_equal(s,b,did,BEACON_LOCAL_DRAFT,raw,sizeof raw-1);
    assert(!eflmail_store_cache_stats(s,&box.scope,&stats)); assert(stats.budget==17 && stats.draft_count==3 && !stats.evictable_bytes);
    assert(!eflmail_store_cache_stats(s,&other.scope,&stats)); assert(stats.budget==UINT64_C(1000000000) && stats.draft_count==1 && !stats.local_only_bytes);
    /* No UID-generation change can retire durable user records or draft retention. */
    assert(!eflmail_store_mailbox_observe(s,a,"INBOX",8,&box)); assert(!eflmail_store_cache_clear(s,a,NULL));
-   local_equal(s,a,did,EFLMAIL_LOCAL_DRAFT,draft,sizeof draft); local_equal(s,a,iid,EFLMAIL_LOCAL_IMPORT,imported,sizeof imported-1);
+   local_equal(s,a,did,BEACON_LOCAL_DRAFT,draft,sizeof draft); local_equal(s,a,iid,BEACON_LOCAL_IMPORT,imported,sizeof imported-1);
    assert(!eflmail_store_cache_stats(s,&box.scope,&stats)); assert(stats.draft_count==3 && stats.draft_bytes==2*(sizeof raw-1)+sizeof draft);
    assert(!eflmail_store_close(s)); unlink(path);
    snprintf(path,sizeof path,"%s/migration.sqlite",tmp); migration(path); rmdir(tmp);

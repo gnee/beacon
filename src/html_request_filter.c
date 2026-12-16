@@ -7,7 +7,7 @@ static gboolean request(WebKitWebPage *page,WebKitURIRequest *request,WebKitURIR
 {
    (void)redirect; (void)data;
    const char *uri=webkit_uri_request_get_uri(request);
-   if (!strcmp(uri,"eflmail://message/") || g_str_has_prefix(uri,"cid:") || g_str_has_prefix(uri,"data:image/")) return FALSE;
+   if (!strcmp(uri,"beacon://message/") || g_str_has_prefix(uri,"cid:") || g_str_has_prefix(uri,"data:image/")) return FALSE;
    if (!g_object_get_data(G_OBJECT(page),"remote")) return TRUE;
    GUri *parsed=g_uri_parse(uri,G_URI_FLAGS_NONE,NULL);
    gboolean allowed=parsed && !g_uri_get_userinfo(parsed) && g_uri_get_host(parsed) &&

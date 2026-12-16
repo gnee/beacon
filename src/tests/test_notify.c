@@ -12,7 +12,7 @@
 
 static char *directory(void)
 {
-   char *dir=g_dir_make_tmp("eflmail-notify-XXXXXX",NULL);
+   char *dir=g_dir_make_tmp("beacon-notify-XXXXXX",NULL);
    assert(dir);
    assert(!chmod(dir,0700));
    return dir;
@@ -159,8 +159,8 @@ static void persistence(void)
    char *path=g_build_filename(dir,"notifications.seen",NULL);
    struct stat st; assert(!stat(path,&st) && (st.st_mode&0777)==0600);
    char *state=NULL; gsize state_length=0; assert(g_file_get_contents(path,&state,&state_length,NULL));
-   assert(g_str_has_prefix(state,"eflmail-notify 1\n"));
-   assert(state_length==strlen("eflmail-notify 1\n")+65);
+   assert(g_str_has_prefix(state,"beacon-notify 1\n"));
+   assert(state_length==strlen("beacon-notify 1\n")+65);
    g_free(state);
    GDir *entries=g_dir_open(dir,0,NULL); const char *name;
    while ((name=g_dir_read_name(entries))) assert(!strcmp(name,"notifications.seen"));
@@ -217,7 +217,7 @@ static void failures(void)
    char *path=g_build_filename(dir,"notifications.seen",NULL);
    assert(g_file_set_contents(path,"invalid\n",-1,NULL)); assert(!chmod(path,0600));
    assert(!eflmail_notify_new(dir,NULL,NULL,&error) && error); g_free(error); error=NULL;
-   const char *valid="eflmail-notify 1\n";
+   const char *valid="beacon-notify 1\n";
    assert(g_file_set_contents(path,valid,-1,NULL)); assert(!chmod(path,0644));
    assert(!eflmail_notify_new(dir,NULL,NULL,&error) && error); g_free(error); error=NULL;
    assert(!chmod(path,0600));

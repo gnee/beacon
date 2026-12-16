@@ -96,7 +96,7 @@ static Eina_Bool exercise(void *data)
    if (!phase) {
       Eflmail_Account profile;eflmail_account_init(&profile);profile.name=strdup("Synthetic profile");profile.username=strdup("profile-user");profile.imap_host=strdup("127.0.0.1");profile.smtp_host=strdup("127.0.0.1");
       profile_editor=eflmail_compose_open(app.win,&profile,profile_closed,NULL);eflmail_account_free(&profile);
-      Eflmail_Stored_Account metadata={.provider=EFLMAIL_PROVIDER_IMAP,.label="Synthetic profile",.username="profile-user",.imap_host="127.0.0.1",.imap_port=993,.imap_tls=1,.smtp_host="127.0.0.1",.smtp_port=465,.smtp_tls=1};
+      Eflmail_Stored_Account metadata={.provider=BEACON_PROVIDER_IMAP,.label="Synthetic profile",.username="profile-user",.imap_host="127.0.0.1",.imap_port=993,.imap_tls=1,.smtp_host="127.0.0.1",.smtp_port=465,.smtp_tls=1};
       char *key=g_compute_checksum_for_string(G_CHECKSUM_SHA256,"synthetic-contact-profile",-1);
       CHECK(!eflmail_compose_profile_drafts_set(profile_editor,directory,key,&metadata));free(key);
       CHECK(!eflmail_compose_contacts_set(profile_editor,directory,NULL));CHECK(profile_editor->draft_busy);phase=1;
@@ -219,7 +219,7 @@ int main(int argc,char **argv)
    CHECK(!eflmail_store_google_account(s,"first@example.invalid","synthetic-a",account_a));CHECK(!eflmail_store_google_account(s,"second@example.invalid","synthetic-b",account_b));eflmail_store_close(s);
    listener=socket(AF_INET,SOCK_STREAM,0);CHECK(listener>=0);struct sockaddr_in bound={.sin_family=AF_INET,.sin_addr.s_addr=htonl(INADDR_LOOPBACK)};
    CHECK(!bind(listener,(struct sockaddr *)&bound,sizeof bound) && !listen(listener,1));
-   setenv("EFLMAIL_CONTACTS","1",1);setenv("EFLMAIL_RESTORE_ACCOUNTS","0",1);app.history_directory=directory;
+   setenv("BEACON_CONTACTS","1",1);setenv("BEACON_RESTORE_ACCOUNTS","0",1);app.history_directory=directory;
    elm_init(1,argv);ecore_timer_add(.01,exercise,NULL);char *args[]={argv[0],"--demo",NULL};int rc=eflmail_ui_run(2,args);
    CHECK(finished && !app.contacts && !app.compose && !eflmail_contact_work_active());elm_shutdown();close(listener);free(saved_to);free(saved_cc);free(clicked_email);return rc;
 }

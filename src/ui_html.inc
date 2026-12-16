@@ -1,7 +1,7 @@
 /* One helper per selected message. Bundle serialization and pipe I/O run on an
  * Ecore worker; a mutex closes the cancellation/launch race. */
-#ifndef EFLMAIL_HTML_HELPER_NAME
-#define EFLMAIL_HTML_HELPER_NAME "eflmail-html-view"
+#ifndef BEACON_HTML_HELPER_NAME
+#define BEACON_HTML_HELPER_NAME "beacon-html-view"
 #endif
 #include <poll.h>
 #include <fcntl.h>
@@ -100,7 +100,7 @@ static void html_work(void *data,Ecore_Thread *thread)
       g_free(input); j->failed=1; return;
    }
    int errors=-1;
-#ifndef EFLMAIL_TEST_HTML_HOST
+#ifndef BEACON_TEST_HTML_HOST
    errors=open("/dev/null",O_WRONLY|O_CLOEXEC);
    if (errors<0) {
       close(output[0]); close(output[1]); close(input_pair[0]); close(input_pair[1]);
@@ -108,7 +108,7 @@ static void html_work(void *data,Ecore_Thread *thread)
    }
 #endif
    char **environment=g_get_environ(),**names=g_listenv();
-   for (size_t n=0;names[n];n++) if (g_str_has_prefix(names[n],"EFLMAIL_")) environment=g_environ_unsetenv(environment,names[n]);
+   for (size_t n=0;names[n];n++) if (g_str_has_prefix(names[n],"BEACON_")) environment=g_environ_unsetenv(environment,names[n]);
    g_strfreev(names);
    Html_Spawn spawn={j,args,environment,input_pair[0],output[1],errors};
    ecore_main_loop_thread_safe_call_sync(html_process_spawn,&spawn);
@@ -206,10 +206,10 @@ static void on_html(void *data,Evas_Object *obj,void *event)
    j->sender=g_strdup("");
    for (int i=0;i<app.message_count;i++) if (app.live_messages[i].uid==app.selected_uid) { g_free(j->sender); j->sender=g_strdup(app.live_messages[i].from); break; }
    memcpy(j->account,app.storage_id,33);
-   j->directory=app.history_directory ? g_strdup(app.history_directory) : g_build_filename(g_get_user_data_dir(),"eflmail",NULL);
+   j->directory=app.history_directory ? g_strdup(app.history_directory) : g_build_filename(g_get_user_data_dir(),"beacon",NULL);
    char *exe=g_file_read_link("/proc/self/exe",NULL),*dir=exe ? g_path_get_dirname(exe) : NULL; g_free(exe);
-   j->helper=dir ? g_build_filename(dir,EFLMAIL_HTML_HELPER_NAME,NULL) : NULL; g_free(dir);
-   if (!j->helper || !g_file_test(j->helper,G_FILE_TEST_IS_EXECUTABLE)) { g_free(j->helper); j->helper=g_find_program_in_path(EFLMAIL_HTML_HELPER_NAME); }
+   j->helper=dir ? g_build_filename(dir,BEACON_HTML_HELPER_NAME,NULL) : NULL; g_free(dir);
+   if (!j->helper || !g_file_test(j->helper,G_FILE_TEST_IS_EXECUTABLE)) { g_free(j->helper); j->helper=g_find_program_in_path(BEACON_HTML_HELPER_NAME); }
    j->socket_id=html_embed_begin();
    app.html_job=j; html_workers++;
    if (j->socket_id) html_controls_show();

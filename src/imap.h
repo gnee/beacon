@@ -1,14 +1,14 @@
-#ifndef EFLMAIL_IMAP_H
-#define EFLMAIL_IMAP_H
+#ifndef BEACON_IMAP_H
+#define BEACON_IMAP_H
 
 #include <stddef.h>
 
 typedef enum
 {
-   EFLMAIL_IMAP_TAGGED,    /* "A001 OK ..." — server reply to a command */
-   EFLMAIL_IMAP_UNTAGGED,  /* "* 12 EXISTS" — server-initiated data */
-   EFLMAIL_IMAP_CONT,      /* "+ ..." — continuation request */
-   EFLMAIL_IMAP_MALFORMED  /* line did not match any known shape */
+   BEACON_IMAP_TAGGED,    /* "A001 OK ..." — server reply to a command */
+   BEACON_IMAP_UNTAGGED,  /* "* 12 EXISTS" — server-initiated data */
+   BEACON_IMAP_CONT,      /* "+ ..." — continuation request */
+   BEACON_IMAP_MALFORMED  /* line did not match any known shape */
 } Eflmail_Imap_Kind;
 
 typedef struct Eflmail_Imap_Parser Eflmail_Imap_Parser;

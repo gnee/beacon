@@ -78,10 +78,10 @@ int main(void)
    assert(eflmail_attachment_name_valid("notes.txt"));
    assert(eflmail_attachment_name_valid("café notes.txt"));
    assert(eflmail_attachment_name_valid("100% & \"quoted\" ☕.bin"));
-   char max_name[EFLMAIL_ATTACHMENT_NAME_MAX + 2];
+   char max_name[BEACON_ATTACHMENT_NAME_MAX + 2];
    memset(max_name, 'a', sizeof max_name - 1); max_name[sizeof max_name - 1] = 0;
    assert(!eflmail_attachment_name_valid(max_name));
-   max_name[EFLMAIL_ATTACHMENT_NAME_MAX] = 0;
+   max_name[BEACON_ATTACHMENT_NAME_MAX] = 0;
    assert(eflmail_attachment_name_valid(max_name));
    assert(!eflmail_attachment_name_valid(NULL));
    assert(!eflmail_attachment_name_valid(""));
@@ -104,10 +104,10 @@ int main(void)
    assert(!eflmail_attachment_type_valid("text/plain; charset=UTF-8"));
    assert(!eflmail_attachment_type_valid("text/plain "));
    assert(!eflmail_attachment_type_valid("text/pl ain"));
-   char max_type[EFLMAIL_ATTACHMENT_TYPE_MAX + 2];
+   char max_type[BEACON_ATTACHMENT_TYPE_MAX + 2];
    memset(max_type, 'a', sizeof max_type - 1); max_type[1] = '/'; max_type[sizeof max_type - 1] = 0;
    assert(!eflmail_attachment_type_valid(max_type));
-   max_type[EFLMAIL_ATTACHMENT_TYPE_MAX] = 0;
+   max_type[BEACON_ATTACHMENT_TYPE_MAX] = 0;
    assert(eflmail_attachment_type_valid(max_type));
 
    char *type = eflmail_attachment_type_for_name("REPORT.TXT");
@@ -137,7 +137,7 @@ int main(void)
    assert(!eflmail_attachment_valid(&invalid));
    invalid = good; invalid.type = "invalid";
    assert(!eflmail_attachment_valid(&invalid));
-   invalid = good; invalid.length = EFLMAIL_ATTACHMENT_FILE_MAX + 1;
+   invalid = good; invalid.length = BEACON_ATTACHMENT_FILE_MAX + 1;
    assert(!eflmail_attachment_valid(&invalid));
    assert(!eflmail_attachment_valid(NULL));
 
@@ -155,7 +155,7 @@ int main(void)
    assert(eflmail_attachment_list_valid(total, 2));
    assert(!eflmail_attachment_list_valid(total, 3));
    Eflmail_Attachment too_large = {.name="large", .type="application/octet-stream", .data=bytes,
-      .length=EFLMAIL_ATTACHMENT_FILE_MAX + 1};
+      .length=BEACON_ATTACHMENT_FILE_MAX + 1};
    assert(!eflmail_attachment_list_valid(&too_large, 1));
 
    Eflmail_Attachment *copy = NULL;
@@ -181,7 +181,7 @@ int main(void)
    assert(!eflmail_attachment_list_copy(&none, &copy_count, NULL, 0));
    assert(!none && copy_count == 0);
 
-   char directory[] = "/tmp/eflmail-attachment-XXXXXX";
+   char directory[] = "/tmp/beacon-attachment-XXXXXX";
    assert(mkdtemp(directory));
    char path[1024];
    const unsigned char payload[] = {0x00, 0x01, 0x02, 0xff, 0x7f, 'x', 'y'};
@@ -221,7 +221,7 @@ int main(void)
    snprintf(path, sizeof path, "%s/too-large.bin", directory);
    int fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
    assert(fd >= 0);
-   assert(!ftruncate(fd, (off_t)EFLMAIL_ATTACHMENT_FILE_MAX + 1));
+   assert(!ftruncate(fd, (off_t)BEACON_ATTACHMENT_FILE_MAX + 1));
    assert(!close(fd));
    failed_file(path, "exceeds");
    char bad_utf8[1024];
@@ -234,8 +234,8 @@ int main(void)
    snprintf(long_path, sizeof long_path, "%s/%s", directory, long_name);
    write_file(long_path, "long", 4);
    assert(!eflmail_attachment_file_read(long_path, &read, &error));
-   assert(!error && read.name && strlen(read.name) == EFLMAIL_ATTACHMENT_NAME_MAX);
-   assert(!strncmp(read.name, long_name, EFLMAIL_ATTACHMENT_NAME_MAX));
+   assert(!error && read.name && strlen(read.name) == BEACON_ATTACHMENT_NAME_MAX);
+   assert(!strncmp(read.name, long_name, BEACON_ATTACHMENT_NAME_MAX));
    assert(read.type && !strcmp(read.type, "application/octet-stream"));
    eflmail_attachment_clear(&read);
 

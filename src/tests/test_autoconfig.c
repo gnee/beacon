@@ -78,19 +78,19 @@ int main(int argc,char **argv)
 {
    ecore_init();
    if (argc==4 || argc==5) {
-      int cancel=atoi(argv[3])==2;expect_error=atoi(argv[3])==1;expected_source=EFLMAIL_AUTOCONFIG_ISPDB;
+      int cancel=atoi(argv[3])==2;expect_error=atoi(argv[3])==1;expected_source=BEACON_AUTOCONFIG_ISPDB;
       Eflmail_Autoconfig_Options options={.directory=argv[1],.thunderbird_root="/does-not-exist",.ispdb_base=argv[2],.allow_network=1,.ca_file=argc==5 ? argv[4] : NULL};
       job=eflmail_autoconfig_start(&options,"user@example.invalid",password,done,&calls);assert(job);if (cancel) ecore_timer_add(.05,cancel_job,NULL);drain();assert(calls==(cancel ? 0 : 1));
       if (saved) { assert(!unlink(saved));free(saved); }ecore_shutdown();return 0;
    }
-   assert(argc==1);parser_tests();char directory[]="/tmp/eflmail-autoconfig-XXXXXX";assert(mkdtemp(directory));
+   assert(argc==1);parser_tests();char directory[]="/tmp/beacon-autoconfig-XXXXXX";assert(mkdtemp(directory));
    char *root=g_build_filename(directory,"tb",NULL);seed_tb(root);
    Eflmail_Account account;int oauth=0;assert(!eflmail_autoconfig_thunderbird(root,"user@example.invalid",&account,&oauth));
    assert(!account.password && !oauth && !strcmp(account.imap_host,"imap.example.invalid"));eflmail_account_free(&account);
-   Eflmail_Autoconfig_Options options={.directory=directory,.thunderbird_root=root};expected_source=EFLMAIL_AUTOCONFIG_THUNDERBIRD;
+   Eflmail_Autoconfig_Options options={.directory=directory,.thunderbird_root=root};expected_source=BEACON_AUTOCONFIG_THUNDERBIRD;
    job=eflmail_autoconfig_start(&options,"user@example.invalid",password,done,&calls);assert(job);drain();assert(calls==1 && saved);
    char *original=g_strdup(saved);FILE *file=fopen(original,"a");assert(file);assert(fputs("# Preserve this comment\ncustom_option=unchanged\n",file)>=0);assert(!fclose(file));
-   assert(!eflmail_config_parse_file(original,&account,NULL));options.manual=&account;options.profile_path=original;password=" replacement # exact = é ";expected_source=EFLMAIL_AUTOCONFIG_MANUAL;
+   assert(!eflmail_config_parse_file(original,&account,NULL));options.manual=&account;options.profile_path=original;password=" replacement # exact = é ";expected_source=BEACON_AUTOCONFIG_MANUAL;
    free(saved);saved=NULL;job=eflmail_autoconfig_start(&options,"user@example.invalid",password,done,&calls);assert(job);eflmail_account_free(&account);drain();assert(calls==2 && !strcmp(saved,original));
    char *contents=NULL;assert(g_file_get_contents(saved,&contents,NULL,NULL) && strstr(contents,"# Preserve this comment") && strstr(contents,"custom_option=unchanged"));free(contents);
    assert(!eflmail_config_parse_file(original,&account,NULL));options.manual=&account;

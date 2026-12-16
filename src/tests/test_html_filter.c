@@ -4,7 +4,7 @@ int main(void)
 {
    GObject *page=g_object_new(G_TYPE_OBJECT,NULL);
    struct { const char *uri; int remote,denied; } cases[]={
-      {"eflmail://message/",0,0},{"cid:picture",0,0},{"data:image/png;base64,AA==",0,0},
+      {"beacon://message/",0,0},{"cid:picture",0,0},{"data:image/png;base64,AA==",0,0},
       {"file:///tmp/fixture.png",0,1},{"file:///tmp/fixture.png",1,1},
       {"http://127.0.0.1/image",0,1},{"http://127.0.0.1/image",1,0},
       {"https://example.invalid/image",1,0},{"https://user:secret@example.invalid/image",1,1},

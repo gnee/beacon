@@ -31,28 +31,28 @@ static int owned(Eflmail_Store *s)
 static int sql_result(int result)
 {
    switch (result & 255) {
-      case SQLITE_OK: case SQLITE_DONE: case SQLITE_ROW: return EFLMAIL_STORE_OK;
-      case SQLITE_BUSY: case SQLITE_LOCKED: return EFLMAIL_STORE_BUSY;
-      case SQLITE_IOERR: case SQLITE_CANTOPEN: case SQLITE_READONLY: return EFLMAIL_STORE_IO;
-      case SQLITE_FULL: return EFLMAIL_STORE_FULL;
-      case SQLITE_CONSTRAINT: case SQLITE_TOOBIG: return EFLMAIL_STORE_INVALID;
-      default: return EFLMAIL_STORE_ERROR;
+      case SQLITE_OK: case SQLITE_DONE: case SQLITE_ROW: return BEACON_STORE_OK;
+      case SQLITE_BUSY: case SQLITE_LOCKED: return BEACON_STORE_BUSY;
+      case SQLITE_IOERR: case SQLITE_CANTOPEN: case SQLITE_READONLY: return BEACON_STORE_IO;
+      case SQLITE_FULL: return BEACON_STORE_FULL;
+      case SQLITE_CONSTRAINT: case SQLITE_TOOBIG: return BEACON_STORE_INVALID;
+      default: return BEACON_STORE_ERROR;
    }
 }
 const char *eflmail_store_result_string(int result)
 {
    switch (result) {
-      case EFLMAIL_STORE_OK: return "Storage operation completed";
-      case EFLMAIL_STORE_INVALID: return "Invalid storage input";
-      case EFLMAIL_STORE_NOT_FOUND: return "Storage record not found";
-      case EFLMAIL_STORE_BUSY: return "Storage is busy";
-      case EFLMAIL_STORE_IO: return "Storage file operation failed";
-      case EFLMAIL_STORE_FULL: return "Storage device is full";
-      case EFLMAIL_STORE_QUOTA: return "Cache budget exceeded; pin this message or increase the cache budget";
-      case EFLMAIL_STORE_SCHEMA: return "Unsupported storage schema";
-      case EFLMAIL_STORE_THREAD: return "Storage used from the wrong worker";
-      case EFLMAIL_STORE_STALE: return "Stale mailbox generation";
-      case EFLMAIL_STORE_CANCELLED: return "Storage operation cancelled";
+      case BEACON_STORE_OK: return "Storage operation completed";
+      case BEACON_STORE_INVALID: return "Invalid storage input";
+      case BEACON_STORE_NOT_FOUND: return "Storage record not found";
+      case BEACON_STORE_BUSY: return "Storage is busy";
+      case BEACON_STORE_IO: return "Storage file operation failed";
+      case BEACON_STORE_FULL: return "Storage device is full";
+      case BEACON_STORE_QUOTA: return "Cache budget exceeded; pin this message or increase the cache budget";
+      case BEACON_STORE_SCHEMA: return "Unsupported storage schema";
+      case BEACON_STORE_THREAD: return "Storage used from the wrong worker";
+      case BEACON_STORE_STALE: return "Stale mailbox generation";
+      case BEACON_STORE_CANCELLED: return "Storage operation cancelled";
       default: return "Storage database error";
    }
 }
@@ -81,19 +81,19 @@ static int text_valid(const char *s, size_t max, int empty)
       if (*p < 32 || *p == 127) return 0;
    return 1;
 }
-static int new_id(char id[EFLMAIL_STORE_ID_SIZE])
+static int new_id(char id[BEACON_STORE_ID_SIZE])
 {
    unsigned char bytes[16]; size_t used = 0;
    while (used < sizeof bytes) {
       ssize_t n = getrandom(bytes+used,sizeof bytes-used,0);
       if (n < 0 && errno == EINTR) continue;
-      if (n <= 0) return EFLMAIL_STORE_IO;
+      if (n <= 0) return BEACON_STORE_IO;
       used += (size_t)n;
    }
    const char *digits = "0123456789abcdef";
    for (int i=0;i<16;i++) { id[i*2] = digits[bytes[i]>>4]; id[i*2+1] = digits[bytes[i]&15]; }
    id[32] = 0;
-   return EFLMAIL_STORE_OK;
+   return BEACON_STORE_OK;
 }
 static int upgrade_v2(Eflmail_Store *s)
 {
@@ -218,10 +218,10 @@ static int schema_header(Eflmail_Store *s,int *version)
    int app=0,count=0,rc=scalar(s,"PRAGMA application_id",&app);
    if (!rc) rc=scalar(s,"PRAGMA user_version",version);
    if (rc) return rc;
-   if ((app && app!=STORE_APPLICATION_ID) || *version<0 || *version>STORE_SCHEMA_VERSION) return EFLMAIL_STORE_SCHEMA;
-   if (*version) return app==STORE_APPLICATION_ID ? 0 : EFLMAIL_STORE_SCHEMA;
+   if ((app && app!=STORE_APPLICATION_ID) || *version<0 || *version>STORE_SCHEMA_VERSION) return BEACON_STORE_SCHEMA;
+   if (*version) return app==STORE_APPLICATION_ID ? 0 : BEACON_STORE_SCHEMA;
    rc=scalar(s,"SELECT count(*) FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'",&count);
-   return rc ? rc : (count || app) ? EFLMAIL_STORE_SCHEMA : 0;
+   return rc ? rc : (count || app) ? BEACON_STORE_SCHEMA : 0;
 }
 static int schema(Eflmail_Store *s)
 {
@@ -259,18 +259,18 @@ static int schema(Eflmail_Store *s)
 }
 int eflmail_store_open(const char *path, Eflmail_Store **out)
 {
-   if (!out) return EFLMAIL_STORE_INVALID;
+   if (!out) return BEACON_STORE_INVALID;
    *out = NULL;
-   if (!path || !*path) return EFLMAIL_STORE_INVALID;
+   if (!path || !*path) return BEACON_STORE_INVALID;
    int fd = open(path,O_RDWR|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);
    if (fd < 0 && errno == EEXIST) fd = open(path,O_RDWR|O_NOFOLLOW|O_CLOEXEC);
-   if (fd < 0) return EFLMAIL_STORE_IO;
+   if (fd < 0) return BEACON_STORE_IO;
    struct stat st;
    int safe = !fstat(fd,&st) && S_ISREG(st.st_mode) && st.st_uid == geteuid() && !(st.st_mode&0077);
    close(fd);
-   if (!safe) return EFLMAIL_STORE_IO;
+   if (!safe) return BEACON_STORE_IO;
    Eflmail_Store *s = calloc(1,sizeof *s);
-   if (!s) return EFLMAIL_STORE_ERROR;
+   if (!s) return BEACON_STORE_ERROR;
    s->owner = pthread_self();
    int rc = sqlite3_open_v2(path,&s->db,SQLITE_OPEN_READWRITE|SQLITE_OPEN_NOMUTEX|SQLITE_OPEN_NOFOLLOW,NULL);
    if (rc == SQLITE_OK) {
@@ -278,12 +278,12 @@ int eflmail_store_open(const char *path, Eflmail_Store **out)
       rc = schema(s);
    } else rc = sql_result(rc);
    if (rc) { sqlite3_close(s->db); free(s); return rc; }
-   *out = s; return EFLMAIL_STORE_OK;
+   *out = s; return BEACON_STORE_OK;
 }
 int eflmail_store_close(Eflmail_Store *s)
 {
-   if (!s) return EFLMAIL_STORE_OK;
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
+   if (!s) return BEACON_STORE_OK;
+   if (!owned(s)) return BEACON_STORE_THREAD;
    if (s->in_batch) execute(s,"ROLLBACK");
    int rc = sql_result(sqlite3_close(s->db));
    if (!rc) free(s);
@@ -301,13 +301,13 @@ void eflmail_account_page_clear(Eflmail_Account_Page *page)
 }
 static int account_read(sqlite3_stmt *st, Eflmail_Stored_Account *a)
 {
-   if (sqlite3_column_count(st) != 10) return EFLMAIL_STORE_SCHEMA;
+   if (sqlite3_column_count(st) != 10) return BEACON_STORE_SCHEMA;
    const int fields[] = {0,1,3,4,7};
    for (size_t i=0;i<sizeof fields/sizeof fields[0];i++)
-      if (!sqlite3_column_text(st,fields[i])) return EFLMAIL_STORE_SCHEMA;
+      if (!sqlite3_column_text(st,fields[i])) return BEACON_STORE_SCHEMA;
    const char *id = (const char *)sqlite3_column_text(st,0);
-   if (!id_valid(id)) return EFLMAIL_STORE_SCHEMA;
-   memcpy(a->id,id,EFLMAIL_STORE_ID_SIZE);
+   if (!id_valid(id)) return BEACON_STORE_SCHEMA;
+   memcpy(a->id,id,BEACON_STORE_ID_SIZE);
    a->label = strdup((const char *)sqlite3_column_text(st,1));
    a->provider = sqlite3_column_int(st,2);
    a->username = strdup((const char *)sqlite3_column_text(st,3));
@@ -316,21 +316,21 @@ static int account_read(sqlite3_stmt *st, Eflmail_Stored_Account *a)
    a->smtp_host = strdup((const char *)sqlite3_column_text(st,7));
    a->smtp_port = sqlite3_column_int(st,8); a->smtp_tls = sqlite3_column_int(st,9);
    if (!a->label || !a->username || !a->imap_host || !a->smtp_host) {
-      eflmail_stored_account_clear(a); return EFLMAIL_STORE_ERROR;
+      eflmail_stored_account_clear(a); return BEACON_STORE_ERROR;
    }
-   return EFLMAIL_STORE_OK;
+   return BEACON_STORE_OK;
 }
-int eflmail_store_account_add(Eflmail_Store *s, const Eflmail_Stored_Account *a, char id[EFLMAIL_STORE_ID_SIZE])
+int eflmail_store_account_add(Eflmail_Store *s, const Eflmail_Stored_Account *a, char id[BEACON_STORE_ID_SIZE])
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
-   if (s->in_batch) return EFLMAIL_STORE_INVALID;
+   if (!owned(s)) return BEACON_STORE_THREAD;
+   if (s->in_batch) return BEACON_STORE_INVALID;
    if (!a || !id || !text_valid(a->label,256,0) || !text_valid(a->username,1024,0) ||
        !text_valid(a->imap_host,253,0) || !text_valid(a->smtp_host,253,0) ||
        a->imap_port<1 || a->imap_port>65535 || a->smtp_port<1 || a->smtp_port>65535 ||
        (a->imap_tls != 0 && a->imap_tls != 1) || (a->smtp_tls != 0 && a->smtp_tls != 1) ||
-       (a->provider != EFLMAIL_PROVIDER_IMAP && a->provider != EFLMAIL_PROVIDER_GMAIL)) return EFLMAIL_STORE_INVALID;
+       (a->provider != BEACON_PROVIDER_IMAP && a->provider != BEACON_PROVIDER_GMAIL)) return BEACON_STORE_INVALID;
    id[0] = 0;
-   char generated[EFLMAIL_STORE_ID_SIZE];
+   char generated[BEACON_STORE_ID_SIZE];
    int rc = new_id(generated); if (rc) return rc;
    sqlite3_stmt *st = NULL;
    rc = sqlite3_prepare_v2(s->db,"INSERT INTO accounts VALUES(?,?,?,?,?,?,?,?,?,?)",-1,&st,NULL);
@@ -343,41 +343,41 @@ int eflmail_store_account_add(Eflmail_Store *s, const Eflmail_Stored_Account *a,
       rc = sqlite3_step(st);
    }
    sqlite3_finalize(st);
-   if (rc == SQLITE_DONE) memcpy(id,generated,EFLMAIL_STORE_ID_SIZE);
+   if (rc == SQLITE_DONE) memcpy(id,generated,BEACON_STORE_ID_SIZE);
    return sql_result(rc);
 }
 int eflmail_store_account_get(Eflmail_Store *s, const char *id, Eflmail_Stored_Account *out)
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
-   if (s->in_batch) return EFLMAIL_STORE_INVALID;
-   if (!out || !id_valid(id)) return EFLMAIL_STORE_INVALID;
-   char id_copy[EFLMAIL_STORE_ID_SIZE]; memcpy(id_copy,id,sizeof id_copy);
+   if (!owned(s)) return BEACON_STORE_THREAD;
+   if (s->in_batch) return BEACON_STORE_INVALID;
+   if (!out || !id_valid(id)) return BEACON_STORE_INVALID;
+   char id_copy[BEACON_STORE_ID_SIZE]; memcpy(id_copy,id,sizeof id_copy);
    memset(out,0,sizeof *out); sqlite3_stmt *st = NULL;
    int rc = sqlite3_prepare_v2(s->db,"SELECT * FROM accounts WHERE id=?",-1,&st,NULL);
    int result;
    if (rc == SQLITE_OK) { sqlite3_bind_text(st,1,id_copy,-1,SQLITE_TRANSIENT); rc = sqlite3_step(st); }
    if (rc == SQLITE_ROW) result = account_read(st,out);
-   else result = rc == SQLITE_DONE ? EFLMAIL_STORE_NOT_FOUND : sql_result(rc);
+   else result = rc == SQLITE_DONE ? BEACON_STORE_NOT_FOUND : sql_result(rc);
    sqlite3_finalize(st); return result;
 }
 int eflmail_store_account_rename(Eflmail_Store *s, const char *id, const char *label)
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
-   if (s->in_batch) return EFLMAIL_STORE_INVALID;
-   if (!id_valid(id) || !text_valid(label,256,0)) return EFLMAIL_STORE_INVALID;
+   if (!owned(s)) return BEACON_STORE_THREAD;
+   if (s->in_batch) return BEACON_STORE_INVALID;
+   if (!id_valid(id) || !text_valid(label,256,0)) return BEACON_STORE_INVALID;
    sqlite3_stmt *st = NULL;
    int rc = sqlite3_prepare_v2(s->db,"UPDATE accounts SET label=? WHERE id=?",-1,&st,NULL);
    if (rc == SQLITE_OK) {
       sqlite3_bind_text(st,1,label,-1,SQLITE_TRANSIENT); sqlite3_bind_text(st,2,id,-1,SQLITE_TRANSIENT); rc = sqlite3_step(st);
    }
-   int result = rc == SQLITE_DONE && !sqlite3_changes(s->db) ? EFLMAIL_STORE_NOT_FOUND : sql_result(rc);
+   int result = rc == SQLITE_DONE && !sqlite3_changes(s->db) ? BEACON_STORE_NOT_FOUND : sql_result(rc);
    sqlite3_finalize(st); return result;
 }
 int eflmail_store_accounts_page(Eflmail_Store *s, const char *after, size_t limit, Eflmail_Account_Page *out)
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
-   if (s->in_batch) return EFLMAIL_STORE_INVALID;
-   if (!out || (after && !id_valid(after)) || !limit || limit>EFLMAIL_STORE_ACCOUNT_PAGE) return EFLMAIL_STORE_INVALID;
+   if (!owned(s)) return BEACON_STORE_THREAD;
+   if (s->in_batch) return BEACON_STORE_INVALID;
+   if (!out || (after && !id_valid(after)) || !limit || limit>BEACON_STORE_ACCOUNT_PAGE) return BEACON_STORE_INVALID;
    memset(out,0,sizeof *out); sqlite3_stmt *st = NULL;
    int rc = sqlite3_prepare_v2(s->db,"SELECT * FROM accounts WHERE id>? ORDER BY id LIMIT ?",-1,&st,NULL);
    int result = sql_result(rc);
@@ -414,13 +414,13 @@ static int state_read(sqlite3_stmt *st, Eflmail_Mailbox_State *out)
    const char *cursor = (const char *)sqlite3_column_text(st,6);
    sqlite3_int64 validity = sqlite3_column_int64(st,2), generation = sqlite3_column_int64(st,3);
    if (!id_valid(account) || !id_valid(mailbox) || !cursor || strlen(cursor)>256 ||
-       validity<=0 || validity>UINT32_MAX || generation<=0) return EFLMAIL_STORE_SCHEMA;
-   memcpy(out->scope.account_id,account,EFLMAIL_STORE_ID_SIZE);
-   memcpy(out->scope.mailbox_id,mailbox,EFLMAIL_STORE_ID_SIZE);
+       validity<=0 || validity>UINT32_MAX || generation<=0) return BEACON_STORE_SCHEMA;
+   memcpy(out->scope.account_id,account,BEACON_STORE_ID_SIZE);
+   memcpy(out->scope.mailbox_id,mailbox,BEACON_STORE_ID_SIZE);
    out->scope.uidvalidity = (uint32_t)validity; out->scope.generation = (uint64_t)generation;
    out->last_uid = (uint32_t)sqlite3_column_int64(st,4); out->headers_complete = sqlite3_column_int(st,5);
    out->scan_revision=(uint64_t)sqlite3_column_int64(st,7);
-   memcpy(out->cursor,cursor,strlen(cursor)+1); return EFLMAIL_STORE_OK;
+   memcpy(out->cursor,cursor,strlen(cursor)+1); return BEACON_STORE_OK;
 }
 static int state_get(Eflmail_Store *s, const char *account, const char *mailbox, Eflmail_Mailbox_State *out)
 {
@@ -431,7 +431,7 @@ static int state_get(Eflmail_Store *s, const char *account, const char *mailbox,
       sqlite3_bind_text(st,1,account,-1,SQLITE_TRANSIENT); sqlite3_bind_text(st,2,mailbox,-1,SQLITE_TRANSIENT);
       rc = sqlite3_step(st);
    }
-   int result = rc == SQLITE_ROW ? state_read(st,out) : rc == SQLITE_DONE ? EFLMAIL_STORE_NOT_FOUND : sql_result(rc);
+   int result = rc == SQLITE_ROW ? state_read(st,out) : rc == SQLITE_DONE ? BEACON_STORE_NOT_FOUND : sql_result(rc);
    sqlite3_finalize(st); return result;
 }
 static int current_scope(Eflmail_Store *s, const Eflmail_Store_Scope *scope)
@@ -440,14 +440,14 @@ static int current_scope(Eflmail_Store *s, const Eflmail_Store_Scope *scope)
    int rc = state_get(s,scope->account_id,scope->mailbox_id,&state);
    if (rc) return rc;
    return state.scope.uidvalidity == scope->uidvalidity && state.scope.generation == scope->generation ?
-      EFLMAIL_STORE_OK : EFLMAIL_STORE_STALE;
+      BEACON_STORE_OK : BEACON_STORE_STALE;
 }
 int eflmail_store_mailbox_get(Eflmail_Store *s, const char *account, const char *mailbox, Eflmail_Mailbox_State *out)
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
-   if (s->in_batch || !id_valid(account) || !id_valid(mailbox) || !out) return EFLMAIL_STORE_INVALID;
+   if (!owned(s)) return BEACON_STORE_THREAD;
+   if (s->in_batch || !id_valid(account) || !id_valid(mailbox) || !out) return BEACON_STORE_INVALID;
    /* The caller may refresh a state in place using its own scope IDs. */
-   char account_copy[EFLMAIL_STORE_ID_SIZE], mailbox_copy[EFLMAIL_STORE_ID_SIZE];
+   char account_copy[BEACON_STORE_ID_SIZE], mailbox_copy[BEACON_STORE_ID_SIZE];
    memcpy(account_copy,account,sizeof account_copy); memcpy(mailbox_copy,mailbox,sizeof mailbox_copy);
    memset(out,0,sizeof *out); return state_get(s,account_copy,mailbox_copy,out);
 }
@@ -456,15 +456,15 @@ int eflmail_store_mailbox_get(Eflmail_Store *s, const char *account, const char 
 static int mailbox_observe_in_transaction(Eflmail_Store *s, const char *account, const char *name,
    uint32_t validity, Eflmail_Mailbox_State *out)
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
-   if (s->in_batch || !out || !id_valid(account) || !validity || !text_valid(name,4096,0)) return EFLMAIL_STORE_INVALID;
-   char account_copy[EFLMAIL_STORE_ID_SIZE], wire_copy[4097];
+   if (!owned(s)) return BEACON_STORE_THREAD;
+   if (s->in_batch || !out || !id_valid(account) || !validity || !text_valid(name,4096,0)) return BEACON_STORE_INVALID;
+   char account_copy[BEACON_STORE_ID_SIZE], wire_copy[4097];
    memcpy(account_copy,account,sizeof account_copy);
    strcpy(wire_copy,!strcasecmp(name,"INBOX") ? "INBOX" : name);
    account = account_copy;
    memset(out,0,sizeof *out);
    const char *wire = wire_copy;
-   int result = EFLMAIL_STORE_OK;
+   int result = BEACON_STORE_OK;
    sqlite3_stmt *st = NULL;
    int rc = sqlite3_prepare_v2(s->db,
       "SELECT account_id,id,uidvalidity,generation,last_uid,headers_complete,sync_cursor,scan_revision FROM mailboxes WHERE account_id=? AND wire_name=?",-1,&st,NULL);
@@ -478,7 +478,7 @@ static int mailbox_observe_in_transaction(Eflmail_Store *s, const char *account,
    sqlite3_finalize(st); st = NULL;
    if (result) goto fail;
    if (!found) {
-      memcpy(out->scope.account_id,account,EFLMAIL_STORE_ID_SIZE);
+      memcpy(out->scope.account_id,account,BEACON_STORE_ID_SIZE);
       result = new_id(out->scope.mailbox_id); if (result) goto fail;
       out->scope.uidvalidity = validity; out->scope.generation = 1;
       rc = sqlite3_prepare_v2(s->db,"INSERT INTO mailboxes(account_id,id,wire_name,uidvalidity,generation) VALUES(?,?,?,?,1)",-1,&st,NULL);
@@ -488,7 +488,7 @@ static int mailbox_observe_in_transaction(Eflmail_Store *s, const char *account,
       }
       result = sql_result(rc); sqlite3_finalize(st); st = NULL;
    } else if (out->scope.uidvalidity != validity) {
-      if (out->scope.generation >= INT64_MAX) { result = EFLMAIL_STORE_INVALID; goto fail; }
+      if (out->scope.generation >= INT64_MAX) { result = BEACON_STORE_INVALID; goto fail; }
       rc = sqlite3_prepare_v2(s->db,"DELETE FROM memberships WHERE account_id=? AND mailbox_id=?",-1,&st,NULL);
       if (rc == SQLITE_OK) {
          sqlite3_bind_text(st,1,account,-1,SQLITE_TRANSIENT); sqlite3_bind_text(st,2,out->scope.mailbox_id,-1,SQLITE_TRANSIENT); rc = sqlite3_step(st);
@@ -505,15 +505,15 @@ static int mailbox_observe_in_transaction(Eflmail_Store *s, const char *account,
       out->headers_complete = 0; out->cursor[0] = 0;
    }
    if (result) goto fail;
-   return EFLMAIL_STORE_OK;
+   return BEACON_STORE_OK;
 fail:
    memset(out,0,sizeof *out); return result;
 }
 int eflmail_store_mailbox_observe(Eflmail_Store *s, const char *account, const char *name,
    uint32_t validity, Eflmail_Mailbox_State *out)
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
-   if (s->in_batch || !out || !id_valid(account) || !validity || !text_valid(name,4096,0)) return EFLMAIL_STORE_INVALID;
+   if (!owned(s)) return BEACON_STORE_THREAD;
+   if (s->in_batch || !out || !id_valid(account) || !validity || !text_valid(name,4096,0)) return BEACON_STORE_INVALID;
    int result=execute(s,"BEGIN IMMEDIATE");
    if (!result) {
       result=mailbox_observe_in_transaction(s,account,name,validity,out);
@@ -525,8 +525,8 @@ int eflmail_store_mailbox_observe(Eflmail_Store *s, const char *account, const c
 }
 int eflmail_store_batch_abort(Eflmail_Store *s)
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
-   int rc = s->in_batch ? execute(s,"ROLLBACK") : EFLMAIL_STORE_OK;
+   if (!owned(s)) return BEACON_STORE_THREAD;
+   int rc = s->in_batch ? execute(s,"ROLLBACK") : BEACON_STORE_OK;
    s->in_batch = 0; s->cancelled = NULL; s->batch_count = 0;
    return rc;
 }
@@ -536,14 +536,14 @@ static int cancelled(Eflmail_Store *s)
 { return s->cancelled && atomic_load(s->cancelled); }
 int eflmail_store_batch_begin(Eflmail_Store *s, const Eflmail_Store_Scope *scope, const atomic_bool *cancel)
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
-   if (s->in_batch || !scope_valid(scope)) return EFLMAIL_STORE_INVALID;
-   if (cancel && atomic_load(cancel)) return EFLMAIL_STORE_CANCELLED;
+   if (!owned(s)) return BEACON_STORE_THREAD;
+   if (s->in_batch || !scope_valid(scope)) return BEACON_STORE_INVALID;
+   if (cancel && atomic_load(cancel)) return BEACON_STORE_CANCELLED;
    int result = execute(s,"BEGIN IMMEDIATE"); if (result) return result;
    result = current_scope(s,scope);
    if (result) { execute(s,"ROLLBACK"); return result; }
    s->batch_scope = *scope; s->in_batch = 1; s->batch_count = 0; s->batch_revision=0; s->cancelled = cancel;
-   return EFLMAIL_STORE_OK;
+   return BEACON_STORE_OK;
 }
 static int provider_valid(const char *id)
 {
@@ -552,22 +552,22 @@ static int provider_valid(const char *id)
    return n && n<=20 && (n==1 || id[0]!='0') && strspn(id,"0123456789")==n &&
       (n<20 || strcmp(id,"18446744073709551615")<=0);
 }
-int eflmail_store_batch_put(Eflmail_Store *s, const Eflmail_Stored_Message *m, char id[EFLMAIL_STORE_ID_SIZE])
+int eflmail_store_batch_put(Eflmail_Store *s, const Eflmail_Stored_Message *m, char id[BEACON_STORE_ID_SIZE])
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
+   if (!owned(s)) return BEACON_STORE_THREAD;
    if (id) id[0] = 0;
-   if (!s->in_batch) return EFLMAIL_STORE_INVALID;
-   if (cancelled(s)) return abort_error(s,EFLMAIL_STORE_CANCELLED);
+   if (!s->in_batch) return BEACON_STORE_INVALID;
+   if (cancelled(s)) return abort_error(s,BEACON_STORE_CANCELLED);
    if (!m || !m->uid || m->size>INT64_MAX || !provider_valid(m->provider_id) ||
        !text_valid(m->subject,16384,1) || !text_valid(m->sender,16384,1) || !text_valid(m->date,16384,1) ||
-       s->batch_count>=EFLMAIL_STORE_BATCH_MAX) return abort_error(s,EFLMAIL_STORE_INVALID);
+       s->batch_count>=BEACON_STORE_BATCH_MAX) return abort_error(s,BEACON_STORE_INVALID);
    const Eflmail_Store_Scope *scope = &s->batch_scope;
-   sqlite3_stmt *st = NULL; char chosen[EFLMAIL_STORE_ID_SIZE] = {0}, previous_provider[21] = {0};
+   sqlite3_stmt *st = NULL; char chosen[BEACON_STORE_ID_SIZE] = {0}, previous_provider[21] = {0};
    int result = 0;
    if (m->provider_id) {
       int rc = sqlite3_prepare_v2(s->db,"SELECT provider FROM accounts WHERE id=?",-1,&st,NULL);
       if (rc == SQLITE_OK) { sqlite3_bind_text(st,1,scope->account_id,-1,SQLITE_TRANSIENT); rc = sqlite3_step(st); }
-      if (rc != SQLITE_ROW || sqlite3_column_int(st,0) != EFLMAIL_PROVIDER_GMAIL) result = EFLMAIL_STORE_INVALID;
+      if (rc != SQLITE_ROW || sqlite3_column_int(st,0) != BEACON_PROVIDER_GMAIL) result = BEACON_STORE_INVALID;
       sqlite3_finalize(st); st = NULL; if (result) return abort_error(s,result);
    }
    int rc = sqlite3_prepare_v2(s->db,
@@ -576,7 +576,7 @@ int eflmail_store_batch_put(Eflmail_Store *s, const Eflmail_Stored_Message *m, c
    if (rc == SQLITE_OK) { bind_scope(st,1,scope); sqlite3_bind_int64(st,5,m->uid); rc = sqlite3_step(st); }
    if (rc == SQLITE_ROW) {
       const char *existing = (const char *)sqlite3_column_text(st,0), *provider = (const char *)sqlite3_column_text(st,1);
-      if (!id_valid(existing) || !provider_valid(provider)) result = EFLMAIL_STORE_SCHEMA;
+      if (!id_valid(existing) || !provider_valid(provider)) result = BEACON_STORE_SCHEMA;
       else {
          memcpy(chosen,existing,sizeof chosen);
          if (provider) memcpy(previous_provider,provider,strlen(provider)+1);
@@ -584,7 +584,7 @@ int eflmail_store_batch_put(Eflmail_Store *s, const Eflmail_Stored_Message *m, c
    } else if (rc != SQLITE_DONE) result = sql_result(rc);
    sqlite3_finalize(st); st = NULL;
    if (result) return abort_error(s,result);
-   if (m->provider_id && *previous_provider && strcmp(m->provider_id,previous_provider)) return abort_error(s,EFLMAIL_STORE_INVALID);
+   if (m->provider_id && *previous_provider && strcmp(m->provider_id,previous_provider)) return abort_error(s,BEACON_STORE_INVALID);
    if (m->provider_id) {
       rc = sqlite3_prepare_v2(s->db,"SELECT id FROM messages WHERE account_id=? AND provider_id=?",-1,&st,NULL);
       if (rc == SQLITE_OK) {
@@ -593,7 +593,7 @@ int eflmail_store_batch_put(Eflmail_Store *s, const Eflmail_Stored_Message *m, c
       }
       if (rc == SQLITE_ROW) {
          const char *existing = (const char *)sqlite3_column_text(st,0);
-         if (!id_valid(existing)) result = EFLMAIL_STORE_SCHEMA; else memcpy(chosen,existing,sizeof chosen);
+         if (!id_valid(existing)) result = BEACON_STORE_SCHEMA; else memcpy(chosen,existing,sizeof chosen);
       } else if (rc != SQLITE_DONE) result = sql_result(rc);
       sqlite3_finalize(st); st = NULL; if (result) return abort_error(s,result);
    }
@@ -621,21 +621,21 @@ int eflmail_store_batch_put(Eflmail_Store *s, const Eflmail_Stored_Message *m, c
       /* A fresh Gmail observation also reconciles older cached label copies. */
       rc=sqlite3_prepare_v2(s->db,"UPDATE memberships SET flags=(flags & ~1) | ? WHERE account_id=? AND message_id=?",-1,&st,NULL);
       if (rc==SQLITE_OK) {
-         sqlite3_bind_int(st,1,!!(m->flags&EFLMAIL_STORE_FLAG_SEEN));
+         sqlite3_bind_int(st,1,!!(m->flags&BEACON_STORE_FLAG_SEEN));
          sqlite3_bind_text(st,2,scope->account_id,-1,SQLITE_TRANSIENT); sqlite3_bind_text(st,3,chosen,-1,SQLITE_TRANSIENT); rc=sqlite3_step(st);
       }
       result=sql_result(rc); sqlite3_finalize(st);
    }
    if (result) return abort_error(s,result);
    s->batch_count++; if (id) memcpy(id,chosen,sizeof chosen);
-   return EFLMAIL_STORE_OK;
+   return BEACON_STORE_OK;
 }
 int eflmail_store_batch_commit(Eflmail_Store *s, uint32_t last_uid, const char *cursor, int complete)
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
-   if (!s->in_batch) return EFLMAIL_STORE_INVALID;
-   if (cancelled(s)) return abort_error(s,EFLMAIL_STORE_CANCELLED);
-   if (!text_valid(cursor,256,1) || (complete != 0 && complete != 1)) return abort_error(s,EFLMAIL_STORE_INVALID);
+   if (!owned(s)) return BEACON_STORE_THREAD;
+   if (!s->in_batch) return BEACON_STORE_INVALID;
+   if (cancelled(s)) return abort_error(s,BEACON_STORE_CANCELLED);
+   if (!text_valid(cursor,256,1) || (complete != 0 && complete != 1)) return abort_error(s,BEACON_STORE_INVALID);
    sqlite3_stmt *st = NULL;
    if (s->batch_revision && complete) {
       int rc=sqlite3_prepare_v2(s->db,"DELETE FROM memberships WHERE account_id=? AND mailbox_id=? AND uidvalidity=? AND generation=? AND scan_revision<>?",-1,&st,NULL);
@@ -651,15 +651,15 @@ int eflmail_store_batch_commit(Eflmail_Store *s, uint32_t last_uid, const char *
    }
    int result = sql_result(rc); sqlite3_finalize(st);
    if (result) return abort_error(s,result);
-   if (!sqlite3_changes(s->db)) return abort_error(s,EFLMAIL_STORE_STALE);
+   if (!sqlite3_changes(s->db)) return abort_error(s,BEACON_STORE_STALE);
    result=refresh_pins(s,s->batch_scope.account_id,s->batch_scope.mailbox_id);
    if (!result) result=retain_drafts(s,s->batch_scope.account_id);
    if (!result) result=evict_cache(s,s->batch_scope.account_id,s->cancelled);
    if (result) return abort_error(s,result);
-   if (cancelled(s)) return abort_error(s,EFLMAIL_STORE_CANCELLED);
+   if (cancelled(s)) return abort_error(s,BEACON_STORE_CANCELLED);
    result = execute(s,"COMMIT"); if (result) return abort_error(s,result);
    s->in_batch = 0; s->cancelled = NULL; s->batch_count = 0;
-   return EFLMAIL_STORE_OK;
+   return BEACON_STORE_OK;
 }
 void eflmail_message_page_clear(Eflmail_Message_Page *page)
 {
@@ -672,14 +672,14 @@ void eflmail_message_page_clear(Eflmail_Message_Page *page)
 static int messages_page(Eflmail_Store *s, const Eflmail_Store_Scope *scope,
    uint64_t revision,uint32_t before,int newer,size_t limit,Eflmail_Message_Page *out)
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
-   if (s->in_batch || !scope_valid(scope) || !out || !limit || limit>EFLMAIL_STORE_MESSAGE_PAGE) return EFLMAIL_STORE_INVALID;
+   if (!owned(s)) return BEACON_STORE_THREAD;
+   if (s->in_batch || !scope_valid(scope) || !out || !limit || limit>BEACON_STORE_MESSAGE_PAGE) return BEACON_STORE_INVALID;
    memset(out,0,sizeof *out);
    int result = execute(s,"BEGIN"); if (result) return result;
    result = current_scope(s,scope); if (result) goto done;
    if (revision) {
       Eflmail_Mailbox_State state={0}; result=state_get(s,scope->account_id,scope->mailbox_id,&state);
-      if (!result && state.scan_revision!=revision) result=EFLMAIL_STORE_STALE;
+      if (!result && state.scan_revision!=revision) result=BEACON_STORE_STALE;
       if (result) goto done;
    }
    sqlite3_stmt *st = NULL;
@@ -700,12 +700,12 @@ static int messages_page(Eflmail_Store *s, const Eflmail_Store_Scope *scope,
          Eflmail_Stored_Message *m = &out->rows[out->count++];
          const char *id = (const char *)sqlite3_column_text(st,2), *provider = (const char *)sqlite3_column_text(st,3);
          const char *subject = (const char *)sqlite3_column_text(st,4), *sender = (const char *)sqlite3_column_text(st,5), *date = (const char *)sqlite3_column_text(st,6);
-         if (!id_valid(id) || !provider_valid(provider) || !subject || !sender || !date) { result = EFLMAIL_STORE_SCHEMA; break; }
+         if (!id_valid(id) || !provider_valid(provider) || !subject || !sender || !date) { result = BEACON_STORE_SCHEMA; break; }
          m->body_cached=sqlite3_column_int(st,8); m->body_pinned=sqlite3_column_int(st,9); m->body_blocked=sqlite3_column_int(st,10);
          m->uid = (uint32_t)sqlite3_column_int64(st,0); m->flags = (uint32_t)sqlite3_column_int64(st,1);
-         memcpy(m->id,id,EFLMAIL_STORE_ID_SIZE); m->provider_id = provider ? strdup(provider) : NULL;
+         memcpy(m->id,id,BEACON_STORE_ID_SIZE); m->provider_id = provider ? strdup(provider) : NULL;
          m->subject = strdup(subject); m->sender = strdup(sender); m->date = strdup(date); m->size = (uint64_t)sqlite3_column_int64(st,7);
-         if (!m->subject || !m->sender || !m->date || (provider && !m->provider_id)) { result = EFLMAIL_STORE_ERROR; break; }
+         if (!m->subject || !m->sender || !m->date || (provider && !m->provider_id)) { result = BEACON_STORE_ERROR; break; }
       }
    }
    if (!result && rc != SQLITE_DONE) result = sql_result(rc);
@@ -719,10 +719,10 @@ done:
    return result;
 }
 
-int eflmail_store_google_account(Eflmail_Store *s,const char *email,const char *subject,char id[EFLMAIL_STORE_ID_SIZE])
+int eflmail_store_google_account(Eflmail_Store *s,const char *email,const char *subject,char id[BEACON_STORE_ID_SIZE])
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
-   if (s->in_batch || !id || !text_valid(email,254,0) || (subject && !text_valid(subject,255,0))) return EFLMAIL_STORE_INVALID;
+   if (!owned(s)) return BEACON_STORE_THREAD;
+   if (s->in_batch || !id || !text_valid(email,254,0) || (subject && !text_valid(subject,255,0))) return BEACON_STORE_INVALID;
    id[0]=0;
    int result=execute(s,"BEGIN IMMEDIATE"); if (result) return result;
    sqlite3_stmt *st=NULL;
@@ -731,14 +731,14 @@ int eflmail_store_google_account(Eflmail_Store *s,const char *email,const char *
    if (rc==SQLITE_OK) { sqlite3_bind_text(st,1,email,-1,SQLITE_TRANSIENT); rc=sqlite3_step(st); }
    if (rc==SQLITE_ROW) {
       const char *found=(const char *)sqlite3_column_text(st,0), *stable=(const char *)sqlite3_column_text(st,1);
-      if (!id_valid(found) || !stable || (subject && strcmp(subject,stable))) result=EFLMAIL_STORE_INVALID;
-      else memcpy(id,found,EFLMAIL_STORE_ID_SIZE);
-      if (sqlite3_step(st)!=SQLITE_DONE) result=EFLMAIL_STORE_INVALID;
-   } else if (rc==SQLITE_DONE) result=EFLMAIL_STORE_NOT_FOUND;
+      if (!id_valid(found) || !stable || (subject && strcmp(subject,stable))) result=BEACON_STORE_INVALID;
+      else memcpy(id,found,BEACON_STORE_ID_SIZE);
+      if (sqlite3_step(st)!=SQLITE_DONE) result=BEACON_STORE_INVALID;
+   } else if (rc==SQLITE_DONE) result=BEACON_STORE_NOT_FOUND;
    else result=sql_result(rc);
    sqlite3_finalize(st); st=NULL;
-   if (result==EFLMAIL_STORE_NOT_FOUND && subject) {
-      Eflmail_Stored_Account account={.label=(char *)email,.username=(char *)email,.provider=EFLMAIL_PROVIDER_GMAIL,
+   if (result==BEACON_STORE_NOT_FOUND && subject) {
+      Eflmail_Stored_Account account={.label=(char *)email,.username=(char *)email,.provider=BEACON_PROVIDER_GMAIL,
          .imap_host="imap.gmail.com",.imap_port=993,.imap_tls=1,.smtp_host="smtp.gmail.com",.smtp_port=465,.smtp_tls=1};
       result=eflmail_store_account_add(s,&account,id);
       if (!result) {
@@ -756,18 +756,18 @@ int eflmail_store_messages_page(Eflmail_Store *s,const Eflmail_Store_Scope *scop
 { return messages_page(s,scope,0,before,0,limit,out); }
 int eflmail_store_history_page(Eflmail_Store *s,const Eflmail_Store_Scope *scope,uint64_t rev,uint32_t cursor,int newer,size_t limit,Eflmail_Message_Page *out)
 {
-   if (!rev || rev>INT64_MAX || (newer!=0 && newer!=1)) return EFLMAIL_STORE_INVALID;
+   if (!rev || rev>INT64_MAX || (newer!=0 && newer!=1)) return BEACON_STORE_INVALID;
    return messages_page(s,scope,rev,cursor,newer,limit,out);
 }
 int eflmail_store_history_start(Eflmail_Store *s,const Eflmail_Store_Scope *scope,uint64_t *revision)
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
-   if (s->in_batch || !scope_valid(scope) || !revision) return EFLMAIL_STORE_INVALID;
+   if (!owned(s)) return BEACON_STORE_THREAD;
+   if (s->in_batch || !scope_valid(scope) || !revision) return BEACON_STORE_INVALID;
    int result=execute(s,"BEGIN IMMEDIATE"); if (result) return result;
    result=current_scope(s,scope);
    Eflmail_Mailbox_State state={0};
    if (!result) result=state_get(s,scope->account_id,scope->mailbox_id,&state);
-   if (!result && state.scan_revision>=INT64_MAX) result=EFLMAIL_STORE_INVALID;
+   if (!result && state.scan_revision>=INT64_MAX) result=BEACON_STORE_INVALID;
    if (!result) {
       sqlite3_stmt *st=NULL; int rc=sqlite3_prepare_v2(s->db,"UPDATE mailboxes SET scan_revision=scan_revision+1,last_uid=0,headers_complete=0,sync_cursor='' WHERE account_id=? AND id=?",-1,&st,NULL);
       if (rc==SQLITE_OK) { sqlite3_bind_text(st,1,scope->account_id,-1,SQLITE_TRANSIENT); sqlite3_bind_text(st,2,scope->mailbox_id,-1,SQLITE_TRANSIENT); rc=sqlite3_step(st); }
@@ -779,29 +779,29 @@ int eflmail_store_history_start(Eflmail_Store *s,const Eflmail_Store_Scope *scop
 }
 int eflmail_store_history_batch(Eflmail_Store *s,const Eflmail_Store_Scope *scope,uint64_t revision,const atomic_bool *cancel)
 {
-   if (!revision || revision>INT64_MAX) return EFLMAIL_STORE_INVALID;
+   if (!revision || revision>INT64_MAX) return BEACON_STORE_INVALID;
    int result=eflmail_store_batch_begin(s,scope,cancel); if (result) return result;
    Eflmail_Mailbox_State state={0}; result=state_get(s,scope->account_id,scope->mailbox_id,&state);
-   if (!result && state.scan_revision!=revision) result=EFLMAIL_STORE_STALE;
+   if (!result && state.scan_revision!=revision) result=BEACON_STORE_STALE;
    if (result) return abort_error(s,result);
    s->batch_revision=revision; return 0;
 }
 
-int eflmail_store_imap_account(Eflmail_Store *s,const char *key,const Eflmail_Stored_Account *account,char id[EFLMAIL_STORE_ID_SIZE])
+int eflmail_store_imap_account(Eflmail_Store *s,const char *key,const Eflmail_Stored_Account *account,char id[BEACON_STORE_ID_SIZE])
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
+   if (!owned(s)) return BEACON_STORE_THREAD;
    if (s->in_batch || !key || strlen(key)!=64 || strspn(key,"0123456789abcdef")!=64 || !account ||
-       account->provider!=EFLMAIL_PROVIDER_IMAP || !account->username || !account->imap_host || !id) return EFLMAIL_STORE_INVALID;
+       account->provider!=BEACON_PROVIDER_IMAP || !account->username || !account->imap_host || !id) return BEACON_STORE_INVALID;
    id[0]=0; int result=execute(s,"BEGIN IMMEDIATE"); if (result) return result;
    sqlite3_stmt *st=NULL; int rc=sqlite3_prepare_v2(s->db,"SELECT account_id FROM imap_profiles WHERE profile_key=?",-1,&st,NULL);
    if (rc==SQLITE_OK) { sqlite3_bind_text(st,1,key,-1,SQLITE_TRANSIENT); rc=sqlite3_step(st); }
    if (rc==SQLITE_ROW) {
       const char *found=(const char *)sqlite3_column_text(st,0);
-      if (!id_valid(found)) result=EFLMAIL_STORE_SCHEMA; else memcpy(id,found,EFLMAIL_STORE_ID_SIZE);
+      if (!id_valid(found)) result=BEACON_STORE_SCHEMA; else memcpy(id,found,BEACON_STORE_ID_SIZE);
       sqlite3_finalize(st); st=NULL;
       Eflmail_Stored_Account saved={0}; if (!result) result=eflmail_store_account_get(s,id,&saved);
       if (!result && (strcmp(saved.username,account->username) || strcasecmp(saved.imap_host,account->imap_host) ||
-          saved.imap_port!=account->imap_port || saved.imap_tls!=account->imap_tls)) result=EFLMAIL_STORE_INVALID;
+          saved.imap_port!=account->imap_port || saved.imap_tls!=account->imap_tls)) result=BEACON_STORE_INVALID;
       eflmail_stored_account_clear(&saved);
    } else if (rc==SQLITE_DONE) {
       sqlite3_finalize(st); st=NULL;
@@ -821,16 +821,16 @@ int eflmail_store_imap_account(Eflmail_Store *s,const char *key,const Eflmail_St
 /* Cache operations below are synchronous worker-side transactions. */
 static int cache_end(Eflmail_Store *s,int result,const atomic_bool *cancel)
 {
-   if (!result && cancel && atomic_load(cancel)) result=EFLMAIL_STORE_CANCELLED;
+   if (!result && cancel && atomic_load(cancel)) result=BEACON_STORE_CANCELLED;
    if (!result) result=execute(s,"COMMIT");
    if (result) execute(s,"ROLLBACK");
    return result;
 }
 static int cache_begin(Eflmail_Store *s,const atomic_bool *cancel)
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
-   if (s->in_batch) return EFLMAIL_STORE_INVALID;
-   if (cancel && atomic_load(cancel)) return EFLMAIL_STORE_CANCELLED;
+   if (!owned(s)) return BEACON_STORE_THREAD;
+   if (s->in_batch) return BEACON_STORE_INVALID;
+   if (cancel && atomic_load(cancel)) return BEACON_STORE_CANCELLED;
    return execute(s,"BEGIN IMMEDIATE");
 }
 static int account_exists(Eflmail_Store *s,const char *account)
@@ -839,7 +839,7 @@ static int account_exists(Eflmail_Store *s,const char *account)
 }
 static int resolve_message(Eflmail_Store *s,const Eflmail_Store_Scope *scope,uint32_t uid,char id[33],uint64_t *bytes)
 {
-   if (!scope_valid(scope) || !uid) return EFLMAIL_STORE_INVALID;
+   if (!scope_valid(scope) || !uid) return BEACON_STORE_INVALID;
    int result=current_scope(s,scope); if (result) return result;
    sqlite3_stmt *st=NULL; int rc=sqlite3_prepare_v2(s->db,
       "SELECT b.message_id,m.bytes FROM memberships b JOIN messages m ON m.account_id=b.account_id AND m.id=b.message_id "
@@ -847,12 +847,12 @@ static int resolve_message(Eflmail_Store *s,const Eflmail_Store_Scope *scope,uin
    if (rc==SQLITE_OK) { bind_scope(st,1,scope); sqlite3_bind_int64(st,5,uid); rc=sqlite3_step(st); }
    if (rc==SQLITE_ROW && id_valid((const char *)sqlite3_column_text(st,0))) {
       memcpy(id,sqlite3_column_text(st,0),33); if (bytes) *bytes=(uint64_t)sqlite3_column_int64(st,1); result=0;
-   } else result=rc==SQLITE_DONE ? EFLMAIL_STORE_NOT_FOUND : rc==SQLITE_ROW ? EFLMAIL_STORE_SCHEMA : sql_result(rc);
+   } else result=rc==SQLITE_DONE ? BEACON_STORE_NOT_FOUND : rc==SQLITE_ROW ? BEACON_STORE_SCHEMA : sql_result(rc);
    sqlite3_finalize(st); return result;
 }
 static int effective_policy(Eflmail_Store *s,const char *account,const char *mailbox,Eflmail_Offline_Policy *policy)
 {
-   *policy=(Eflmail_Offline_Policy){EFLMAIL_OFFLINE_DEMAND,1000};
+   *policy=(Eflmail_Offline_Policy){BEACON_OFFLINE_DEMAND,1000};
    sqlite3_stmt *st=NULL; int rc=sqlite3_prepare_v2(s->db,
       "SELECT mode,recent FROM offline_policies WHERE account_id=? AND mailbox_id IN('',?) ORDER BY length(mailbox_id) DESC LIMIT 1",-1,&st,NULL);
    if (rc==SQLITE_OK) { sqlite3_bind_text(st,1,account,-1,SQLITE_TRANSIENT); sqlite3_bind_text(st,2,mailbox,-1,SQLITE_TRANSIENT); rc=sqlite3_step(st); }
@@ -863,18 +863,18 @@ static int refresh_folder_pins(Eflmail_Store *s,const char *account,const char *
 {
    Eflmail_Offline_Policy policy; int result=effective_policy(s,account,mailbox,&policy); if (result) return result;
    sqlite3_stmt *st=NULL; int rc;
-   if (policy.mode!=EFLMAIL_OFFLINE_ALL) {
+   if (policy.mode!=BEACON_OFFLINE_ALL) {
       rc=sqlite3_prepare_v2(s->db,"DELETE FROM body_pins WHERE account_id=? AND mailbox_id=? AND kind=1",-1,&st,NULL);
       if (rc==SQLITE_OK) { sqlite3_bind_text(st,1,account,-1,SQLITE_TRANSIENT); sqlite3_bind_text(st,2,mailbox,-1,SQLITE_TRANSIENT); rc=sqlite3_step(st); }
       result=sql_result(rc); sqlite3_finalize(st); if (result) return result;
    }
-   if (policy.mode==EFLMAIL_OFFLINE_DEMAND) return 0;
+   if (policy.mode==BEACON_OFFLINE_DEMAND) return 0;
    rc=sqlite3_prepare_v2(s->db,
       "INSERT OR IGNORE INTO body_pins(account_id,mailbox_id,message_id,kind) "
       "SELECT account_id,mailbox_id,message_id,1 FROM memberships WHERE account_id=? AND mailbox_id=? ORDER BY uid DESC LIMIT ?",-1,&st,NULL);
    if (rc==SQLITE_OK) {
       sqlite3_bind_text(st,1,account,-1,SQLITE_TRANSIENT); sqlite3_bind_text(st,2,mailbox,-1,SQLITE_TRANSIENT);
-      sqlite3_bind_int64(st,3,policy.mode==EFLMAIL_OFFLINE_ALL ? (sqlite3_int64)-1 : (sqlite3_int64)policy.recent); rc=sqlite3_step(st);
+      sqlite3_bind_int64(st,3,policy.mode==BEACON_OFFLINE_ALL ? (sqlite3_int64)-1 : (sqlite3_int64)policy.recent); rc=sqlite3_step(st);
    }
    result=sql_result(rc); sqlite3_finalize(st); return result;
 }
@@ -893,7 +893,7 @@ static int refresh_pins(Eflmail_Store *s,const char *account,const char *mailbox
 }
 static int budget_get(Eflmail_Store *s,const char *account,uint64_t *budget)
 {
-   *budget=EFLMAIL_CACHE_DEFAULT_BUDGET;
+   *budget=BEACON_CACHE_DEFAULT_BUDGET;
    sqlite3_stmt *st=NULL; int rc=sqlite3_prepare_v2(s->db,"SELECT budget FROM cache_settings WHERE account_id=?",-1,&st,NULL);
    if (rc==SQLITE_OK) { sqlite3_bind_text(st,1,account,-1,SQLITE_TRANSIENT); rc=sqlite3_step(st); }
    if (rc==SQLITE_ROW) *budget=(uint64_t)sqlite3_column_int64(st,0);
@@ -908,13 +908,13 @@ static int evict_cache(Eflmail_Store *s,const char *account,const atomic_bool *c
    if (rc==SQLITE_ROW) used=(uint64_t)sqlite3_column_int64(st,0);
    result=rc==SQLITE_ROW ? 0 : sql_result(rc); sqlite3_finalize(st); if (result) return result;
    while (used>budget) {
-      if (cancel && atomic_load(cancel)) return EFLMAIL_STORE_CANCELLED;
+      if (cancel && atomic_load(cancel)) return BEACON_STORE_CANCELLED;
       char id[33]; uint64_t bytes=0;
       rc=sqlite3_prepare_v2(s->db,"SELECT message_id,length(raw) FROM bodies b WHERE account_id=? "
          "AND NOT EXISTS(SELECT 1 FROM body_protection p WHERE p.account_id=b.account_id AND p.message_id=b.message_id) ORDER BY touched,message_id LIMIT 1",-1,&st,NULL);
       if (rc==SQLITE_OK) { sqlite3_bind_text(st,1,account,-1,SQLITE_TRANSIENT); rc=sqlite3_step(st); }
       if (rc==SQLITE_ROW) { memcpy(id,sqlite3_column_text(st,0),33); bytes=(uint64_t)sqlite3_column_int64(st,1); }
-      result=rc==SQLITE_ROW ? 0 : rc==SQLITE_DONE ? EFLMAIL_STORE_QUOTA : sql_result(rc);
+      result=rc==SQLITE_ROW ? 0 : rc==SQLITE_DONE ? BEACON_STORE_QUOTA : sql_result(rc);
       sqlite3_finalize(st); if (result) return result;
       rc=sqlite3_prepare_v2(s->db,"DELETE FROM bodies WHERE account_id=? AND message_id=?",-1,&st,NULL);
       if (rc==SQLITE_OK) { sqlite3_bind_text(st,1,account,-1,SQLITE_TRANSIENT); sqlite3_bind_text(st,2,id,-1,SQLITE_TRANSIENT); rc=sqlite3_step(st); }
@@ -925,8 +925,8 @@ static int evict_cache(Eflmail_Store *s,const char *account,const atomic_bool *c
 }
 int eflmail_store_policy_set(Eflmail_Store *s,const char *account,const char *folder,Eflmail_Offline_Policy policy,const atomic_bool *cancel)
 {
-   if (!id_valid(account) || (folder && !id_valid(folder)) || policy.mode<EFLMAIL_OFFLINE_INHERIT || policy.mode>EFLMAIL_OFFLINE_ALL ||
-       (!folder && policy.mode==EFLMAIL_OFFLINE_INHERIT) || policy.recent<1 || policy.recent>1000000) return EFLMAIL_STORE_INVALID;
+   if (!id_valid(account) || (folder && !id_valid(folder)) || policy.mode<BEACON_OFFLINE_INHERIT || policy.mode>BEACON_OFFLINE_ALL ||
+       (!folder && policy.mode==BEACON_OFFLINE_INHERIT) || policy.recent<1 || policy.recent>1000000) return BEACON_STORE_INVALID;
    int result=cache_begin(s,cancel); if (result) return result;
    result=account_exists(s,account);
    if (!result && folder) { Eflmail_Mailbox_State state={0}; result=state_get(s,account,folder,&state); }
@@ -937,12 +937,12 @@ int eflmail_store_policy_set(Eflmail_Store *s,const char *account,const char *fo
       result=sql_result(rc); sqlite3_finalize(st); st=NULL;
    }
    if (!result) {
-      const char *sql=policy.mode==EFLMAIL_OFFLINE_INHERIT ? "DELETE FROM offline_policies WHERE account_id=? AND mailbox_id=?" :
+      const char *sql=policy.mode==BEACON_OFFLINE_INHERIT ? "DELETE FROM offline_policies WHERE account_id=? AND mailbox_id=?" :
          "INSERT INTO offline_policies VALUES(?,?,?,?) ON CONFLICT(account_id,mailbox_id) DO UPDATE SET mode=excluded.mode,recent=excluded.recent";
       rc=sqlite3_prepare_v2(s->db,sql,-1,&st,NULL);
       if (rc==SQLITE_OK) {
          sqlite3_bind_text(st,1,account,-1,SQLITE_TRANSIENT); sqlite3_bind_text(st,2,folder ? folder : "",-1,SQLITE_TRANSIENT);
-         if (policy.mode!=EFLMAIL_OFFLINE_INHERIT) { sqlite3_bind_int(st,3,policy.mode); sqlite3_bind_int(st,4,(int)policy.recent); }
+         if (policy.mode!=BEACON_OFFLINE_INHERIT) { sqlite3_bind_int(st,3,policy.mode); sqlite3_bind_int(st,4,(int)policy.recent); }
          rc=sqlite3_step(st);
       }
       result=sql_result(rc); sqlite3_finalize(st);
@@ -953,7 +953,7 @@ int eflmail_store_policy_set(Eflmail_Store *s,const char *account,const char *fo
 }
 int eflmail_store_cache_budget(Eflmail_Store *s,const char *account,uint64_t bytes,const atomic_bool *cancel)
 {
-   if (!id_valid(account) || bytes>INT64_MAX) return EFLMAIL_STORE_INVALID;
+   if (!id_valid(account) || bytes>INT64_MAX) return BEACON_STORE_INVALID;
    int result=cache_begin(s,cancel); if (result) return result;
    sqlite3_stmt *st=NULL; int rc=sqlite3_prepare_v2(s->db,"INSERT INTO cache_settings VALUES(?,?) ON CONFLICT(account_id) DO UPDATE SET budget=excluded.budget",-1,&st,NULL);
    if (rc==SQLITE_OK) { sqlite3_bind_text(st,1,account,-1,SQLITE_TRANSIENT); sqlite3_bind_int64(st,2,(sqlite3_int64)bytes); rc=sqlite3_step(st); }
@@ -963,12 +963,12 @@ int eflmail_store_cache_budget(Eflmail_Store *s,const char *account,uint64_t byt
 }
 static int seen_mirror(Eflmail_Store *s,const Eflmail_Store_Scope *scope,uint32_t uid,int seen,const uint64_t *revision,const atomic_bool *cancel)
 {
-   if (seen!=0 && seen!=1) return EFLMAIL_STORE_INVALID;
+   if (seen!=0 && seen!=1) return BEACON_STORE_INVALID;
    int result=cache_begin(s,cancel); if (result) return result;
    char id[33]; result=resolve_message(s,scope,uid,id,NULL);
    if (!result && revision) {
       Eflmail_Mailbox_State state={0};result=state_get(s,scope->account_id,scope->mailbox_id,&state);
-      if (!result && state.scan_revision!=*revision) result=EFLMAIL_STORE_STALE;
+      if (!result && state.scan_revision!=*revision) result=BEACON_STORE_STALE;
    }
    if (!result) {
       sqlite3_stmt *st=NULL; int rc=sqlite3_prepare_v2(s->db,
@@ -987,7 +987,7 @@ int eflmail_store_seen_observe(Eflmail_Store *s,const Eflmail_Store_Scope *scope
 { return seen_mirror(s,scope,uid,seen,&revision,cancel); }
 int eflmail_store_body_pin(Eflmail_Store *s,const Eflmail_Store_Scope *scope,uint32_t uid,int pin,const atomic_bool *cancel)
 {
-   if (pin!=0 && pin!=1) return EFLMAIL_STORE_INVALID;
+   if (pin!=0 && pin!=1) return BEACON_STORE_INVALID;
    int result=cache_begin(s,cancel); if (result) return result;
    char id[33]; result=resolve_message(s,scope,uid,id,NULL);
    if (!result) {
@@ -1001,10 +1001,10 @@ int eflmail_store_body_pin(Eflmail_Store *s,const Eflmail_Store_Scope *scope,uin
 }
 int eflmail_store_body_put(Eflmail_Store *s,const Eflmail_Store_Scope *scope,uint32_t uid,const void *raw,size_t length,const atomic_bool *cancel)
 {
-   if (!raw || !length || length>EFLMAIL_CACHE_BODY_MAX) return EFLMAIL_STORE_INVALID;
+   if (!raw || !length || length>BEACON_CACHE_BODY_MAX) return BEACON_STORE_INVALID;
    int result=cache_begin(s,cancel); if (result) return result;
    char id[33]; uint64_t expected=0; result=resolve_message(s,scope,uid,id,&expected);
-   if (!result && expected && expected!=length) result=EFLMAIL_STORE_INVALID;
+   if (!result && expected && expected!=length) result=BEACON_STORE_INVALID;
    if (!result) {
       sqlite3_stmt *st=NULL; int rc=sqlite3_prepare_v2(s->db,
          "INSERT INTO bodies VALUES(?,?,?,(SELECT coalesce(max(touched),0)+1 FROM bodies WHERE account_id=?)) "
@@ -1026,13 +1026,13 @@ int eflmail_store_body_put(Eflmail_Store *s,const Eflmail_Store_Scope *scope,uin
    if (!result) {
       sqlite3_stmt *st=NULL; int rc=sqlite3_prepare_v2(s->db,"SELECT 1 FROM bodies WHERE account_id=? AND message_id=?",-1,&st,NULL);
       if (rc==SQLITE_OK) { sqlite3_bind_text(st,1,scope->account_id,-1,SQLITE_TRANSIENT); sqlite3_bind_text(st,2,id,-1,SQLITE_TRANSIENT); rc=sqlite3_step(st); }
-      result=rc==SQLITE_ROW ? 0 : rc==SQLITE_DONE ? EFLMAIL_STORE_QUOTA : sql_result(rc); sqlite3_finalize(st);
+      result=rc==SQLITE_ROW ? 0 : rc==SQLITE_DONE ? BEACON_STORE_QUOTA : sql_result(rc); sqlite3_finalize(st);
    }
    return cache_end(s,result,cancel);
 }
 int eflmail_store_body_get(Eflmail_Store *s,const Eflmail_Store_Scope *scope,uint32_t uid,void **raw,size_t *length)
 {
-   if (!raw || !length) return EFLMAIL_STORE_INVALID;
+   if (!raw || !length) return BEACON_STORE_INVALID;
    *raw=NULL; *length=0;
    int result=cache_begin(s,NULL); if (result) return result;
    char id[33]; result=resolve_message(s,scope,uid,id,NULL); sqlite3_stmt *st=NULL;
@@ -1041,8 +1041,8 @@ int eflmail_store_body_get(Eflmail_Store *s,const Eflmail_Store_Scope *scope,uin
       if (rc==SQLITE_OK) { sqlite3_bind_text(st,1,scope->account_id,-1,SQLITE_TRANSIENT); sqlite3_bind_text(st,2,id,-1,SQLITE_TRANSIENT); rc=sqlite3_step(st); }
       if (rc==SQLITE_ROW) {
          int n=sqlite3_column_bytes(st,0); *raw=malloc((size_t)n+1);
-         if (!*raw) result=EFLMAIL_STORE_ERROR; else { memcpy(*raw,sqlite3_column_blob(st,0),(size_t)n); ((char *)*raw)[n]=0; *length=(size_t)n; }
-      } else result=rc==SQLITE_DONE ? EFLMAIL_STORE_NOT_FOUND : sql_result(rc);
+         if (!*raw) result=BEACON_STORE_ERROR; else { memcpy(*raw,sqlite3_column_blob(st,0),(size_t)n); ((char *)*raw)[n]=0; *length=(size_t)n; }
+      } else result=rc==SQLITE_DONE ? BEACON_STORE_NOT_FOUND : sql_result(rc);
       sqlite3_finalize(st); st=NULL;
    }
    if (!result) {
@@ -1054,7 +1054,7 @@ int eflmail_store_body_get(Eflmail_Store *s,const Eflmail_Store_Scope *scope,uin
 }
 int eflmail_store_body_error(Eflmail_Store *s,const Eflmail_Store_Scope *scope,uint32_t uid,const char *error)
 {
-   if (!text_valid(error,512,0)) return EFLMAIL_STORE_INVALID;
+   if (!text_valid(error,512,0)) return BEACON_STORE_INVALID;
    int result=cache_begin(s,NULL); if (result) return result;
    char id[33]; result=resolve_message(s,scope,uid,id,NULL);
    if (!result) {
@@ -1067,7 +1067,7 @@ int eflmail_store_body_error(Eflmail_Store *s,const Eflmail_Store_Scope *scope,u
 int eflmail_store_body_retry(Eflmail_Store *s,const Eflmail_Store_Scope *scope)
 {
    int result=cache_begin(s,NULL); if (result) return result;
-   result=scope_valid(scope) ? current_scope(s,scope) : EFLMAIL_STORE_INVALID;
+   result=scope_valid(scope) ? current_scope(s,scope) : BEACON_STORE_INVALID;
    if (!result) {
       sqlite3_stmt *st=NULL; int rc=sqlite3_prepare_v2(s->db,"DELETE FROM body_errors WHERE account_id=? AND message_id IN(SELECT message_id FROM memberships WHERE account_id=? AND mailbox_id=? AND uidvalidity=? AND generation=?)",-1,&st,NULL);
       if (rc==SQLITE_OK) { sqlite3_bind_text(st,1,scope->account_id,-1,SQLITE_TRANSIENT); bind_scope(st,2,scope); rc=sqlite3_step(st); }
@@ -1077,8 +1077,8 @@ int eflmail_store_body_retry(Eflmail_Store *s,const Eflmail_Store_Scope *scope)
 }
 int eflmail_store_cache_stats(Eflmail_Store *s,const Eflmail_Store_Scope *scope,Eflmail_Cache_Stats *out)
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
-   if (!out || !scope_valid(scope) || s->in_batch) return EFLMAIL_STORE_INVALID;
+   if (!owned(s)) return BEACON_STORE_THREAD;
+   if (!out || !scope_valid(scope) || s->in_batch) return BEACON_STORE_INVALID;
    memset(out,0,sizeof *out); int result=execute(s,"BEGIN"); if (result) return result;
    result=current_scope(s,scope);
    if (!result) result=budget_get(s,scope->account_id,&out->budget);
@@ -1165,8 +1165,8 @@ int eflmail_store_cache_stats(Eflmail_Store *s,const Eflmail_Store_Scope *scope,
 }
 int eflmail_store_body_next(Eflmail_Store *s,const Eflmail_Store_Scope *scope,uint32_t *uid)
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
-   if (!uid || !scope_valid(scope) || s->in_batch) return EFLMAIL_STORE_INVALID;
+   if (!owned(s)) return BEACON_STORE_THREAD;
+   if (!uid || !scope_valid(scope) || s->in_batch) return BEACON_STORE_INVALID;
    *uid=0; int result=execute(s,"BEGIN"); if (result) return result;
    result=current_scope(s,scope);
    if (!result) {
@@ -1176,7 +1176,7 @@ int eflmail_store_body_next(Eflmail_Store *s,const Eflmail_Store_Scope *scope,ui
          "AND NOT EXISTS(SELECT 1 FROM bodies c WHERE c.account_id=b.account_id AND c.message_id=b.message_id) "
          "AND NOT EXISTS(SELECT 1 FROM body_errors e WHERE e.account_id=b.account_id AND e.message_id=b.message_id) ORDER BY uid DESC LIMIT 1",-1,&st,NULL);
       if (rc==SQLITE_OK) { bind_scope(st,1,scope); rc=sqlite3_step(st); }
-      if (rc==SQLITE_ROW) *uid=(uint32_t)sqlite3_column_int64(st,0); else result=rc==SQLITE_DONE ? EFLMAIL_STORE_NOT_FOUND : sql_result(rc);
+      if (rc==SQLITE_ROW) *uid=(uint32_t)sqlite3_column_int64(st,0); else result=rc==SQLITE_DONE ? BEACON_STORE_NOT_FOUND : sql_result(rc);
       sqlite3_finalize(st);
    }
    return cache_end(s,result,NULL);
@@ -1184,15 +1184,15 @@ int eflmail_store_body_next(Eflmail_Store *s,const Eflmail_Store_Scope *scope,ui
 
 int eflmail_store_cached_page(Eflmail_Store *s,const Eflmail_Store_Scope *scope,uint32_t cursor,int newer,size_t limit,Eflmail_Message_Page *out)
 {
-   if (newer!=0 && newer!=1) return EFLMAIL_STORE_INVALID;
+   if (newer!=0 && newer!=1) return BEACON_STORE_INVALID;
    return messages_page(s,scope,0,cursor,newer,limit,out);
 }
 void eflmail_mailbox_page_clear(Eflmail_Mailbox_Page *p)
 { for (size_t i=0;i<p->count;i++) free(p->rows[i].name); memset(p,0,sizeof *p); }
 int eflmail_store_mailboxes_page(Eflmail_Store *s,const char *account,const char *after,Eflmail_Mailbox_Page *out)
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
-   if (s->in_batch || !id_valid(account) || (after && !id_valid(after)) || !out) return EFLMAIL_STORE_INVALID;
+   if (!owned(s)) return BEACON_STORE_THREAD;
+   if (s->in_batch || !id_valid(account) || (after && !id_valid(after)) || !out) return BEACON_STORE_INVALID;
    memset(out,0,sizeof *out); sqlite3_stmt *st=NULL;
    int rc=sqlite3_prepare_v2(s->db,"SELECT account_id,id,uidvalidity,generation,last_uid,headers_complete,sync_cursor,scan_revision,wire_name "
       "FROM mailboxes WHERE account_id=? AND id>? ORDER BY id LIMIT 32",-1,&st,NULL),result=0;
@@ -1201,7 +1201,7 @@ int eflmail_store_mailboxes_page(Eflmail_Store *s,const char *account,const char
       while ((rc=sqlite3_step(st))==SQLITE_ROW) {
          Eflmail_Stored_Mailbox *m=&out->rows[out->count++]; result=state_read(st,&m->state);
          const char *name=(const char *)sqlite3_column_text(st,8);
-         if (!result && (!text_valid(name,4096,0) || !(m->name=strdup(name)))) result=EFLMAIL_STORE_ERROR;
+         if (!result && (!text_valid(name,4096,0) || !(m->name=strdup(name)))) result=BEACON_STORE_ERROR;
          if (result) break;
       }
    }
@@ -1210,18 +1210,18 @@ int eflmail_store_mailboxes_page(Eflmail_Store *s,const char *account,const char
 }
 int eflmail_store_mailbox_find(Eflmail_Store *s,const char *account,const char *name,Eflmail_Mailbox_State *out)
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
-   if (s->in_batch || !id_valid(account) || !text_valid(name,4096,0) || !out) return EFLMAIL_STORE_INVALID;
+   if (!owned(s)) return BEACON_STORE_THREAD;
+   if (s->in_batch || !id_valid(account) || !text_valid(name,4096,0) || !out) return BEACON_STORE_INVALID;
    memset(out,0,sizeof *out); sqlite3_stmt *st=NULL;
    int rc=sqlite3_prepare_v2(s->db,"SELECT account_id,id,uidvalidity,generation,last_uid,headers_complete,sync_cursor,scan_revision FROM mailboxes WHERE account_id=? AND wire_name=?",-1,&st,NULL);
    if (rc==SQLITE_OK) { sqlite3_bind_text(st,1,account,-1,SQLITE_TRANSIENT); sqlite3_bind_text(st,2,!strcasecmp(name,"INBOX") ? "INBOX" : name,-1,SQLITE_TRANSIENT); rc=sqlite3_step(st); }
-   int result=rc==SQLITE_ROW ? state_read(st,out) : rc==SQLITE_DONE ? EFLMAIL_STORE_NOT_FOUND : sql_result(rc);
+   int result=rc==SQLITE_ROW ? state_read(st,out) : rc==SQLITE_DONE ? BEACON_STORE_NOT_FOUND : sql_result(rc);
    sqlite3_finalize(st); return result;
 }
 
 int eflmail_store_cache_clear(Eflmail_Store *s,const char *account,const atomic_bool *cancel)
 {
-   if (!id_valid(account)) return EFLMAIL_STORE_INVALID;
+   if (!id_valid(account)) return BEACON_STORE_INVALID;
    int result=cache_begin(s,cancel); if (result) return result;
    result=account_exists(s,account);
    if (!result) {
@@ -1239,11 +1239,11 @@ int eflmail_store_cache_clear(Eflmail_Store *s,const char *account,const atomic_
 int eflmail_store_local_put(Eflmail_Store *s,const char *account,const char *id,
    Eflmail_Local_Kind kind,const void *raw,size_t length,const atomic_bool *cancel)
 {
-   if (!id_valid(account) || !id_valid(id) || (kind!=EFLMAIL_LOCAL_DRAFT && kind!=EFLMAIL_LOCAL_IMPORT) ||
-       length>EFLMAIL_LOCAL_PAYLOAD_MAX || (length && !raw) || (kind==EFLMAIL_LOCAL_IMPORT && !length)) return EFLMAIL_STORE_INVALID;
+   if (!id_valid(account) || !id_valid(id) || (kind!=BEACON_LOCAL_DRAFT && kind!=BEACON_LOCAL_IMPORT) ||
+       length>BEACON_LOCAL_PAYLOAD_MAX || (length && !raw) || (kind==BEACON_LOCAL_IMPORT && !length)) return BEACON_STORE_INVALID;
    int result=cache_begin(s,cancel); if (result) return result;
    result=account_exists(s,account);
-   if (!result && kind==EFLMAIL_LOCAL_DRAFT) result=submission_write_guard(s,account,id,raw,length);
+   if (!result && kind==BEACON_LOCAL_DRAFT) result=submission_write_guard(s,account,id,raw,length);
    if (!result) {
       sqlite3_stmt *st=NULL; int rc=sqlite3_prepare_v2(s->db,
          "INSERT INTO local_payloads VALUES(?,?,?,?) ON CONFLICT(account_id,id) "
@@ -1254,7 +1254,7 @@ int eflmail_store_local_put(Eflmail_Store *s,const char *account,const char *id,
          if (rc==SQLITE_OK) rc=sqlite3_step(st);
       }
       result=sql_result(rc);
-      if (!result && !sqlite3_changes(s->db)) result=EFLMAIL_STORE_INVALID;
+      if (!result && !sqlite3_changes(s->db)) result=BEACON_STORE_INVALID;
       sqlite3_finalize(st);
    }
    return cache_end(s,result,cancel);
@@ -1262,9 +1262,9 @@ int eflmail_store_local_put(Eflmail_Store *s,const char *account,const char *id,
 int eflmail_store_local_get(Eflmail_Store *s,const char *account,const char *id,
    Eflmail_Local_Kind kind,void **raw,size_t *length)
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
+   if (!owned(s)) return BEACON_STORE_THREAD;
    if (s->in_batch || !id_valid(account) || !id_valid(id) || !raw || !length ||
-       (kind!=EFLMAIL_LOCAL_DRAFT && kind!=EFLMAIL_LOCAL_IMPORT)) return EFLMAIL_STORE_INVALID;
+       (kind!=BEACON_LOCAL_DRAFT && kind!=BEACON_LOCAL_IMPORT)) return BEACON_STORE_INVALID;
    *raw=NULL; *length=0; sqlite3_stmt *st=NULL;
    int rc=sqlite3_prepare_v2(s->db,"SELECT raw FROM local_payloads WHERE account_id=? AND id=? AND kind=?",-1,&st,NULL),result=0;
    if (rc==SQLITE_OK) {
@@ -1273,9 +1273,9 @@ int eflmail_store_local_get(Eflmail_Store *s,const char *account,const char *id,
    }
    if (rc==SQLITE_ROW) {
       size_t n=(size_t)sqlite3_column_bytes(st,0); unsigned char *data=malloc(n+1);
-      if (!data) result=EFLMAIL_STORE_ERROR;
+      if (!data) result=BEACON_STORE_ERROR;
       else { if (n) memcpy(data,sqlite3_column_blob(st,0),n); data[n]=0; *raw=data; *length=n; }
-   } else result=rc==SQLITE_DONE ? EFLMAIL_STORE_NOT_FOUND : sql_result(rc);
+   } else result=rc==SQLITE_DONE ? BEACON_STORE_NOT_FOUND : sql_result(rc);
    sqlite3_finalize(st); return result;
 }
 

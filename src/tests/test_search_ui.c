@@ -2,7 +2,7 @@
 #define _GNU_SOURCE
 #include "../ui.c"
 static int failures,phase,ticks,completed;
-static char directory[]="/tmp/eflmail-search-ui-XXXXXX";
+static char directory[]="/tmp/beacon-search-ui-XXXXXX";
 static Eflmail_Mailbox_State fixture_state;
 #define CHECK(x) do { if (!(x)) { failures++; fprintf(stderr,"Search UI failure %d: %s\n",__LINE__,#x); } } while (0)
 #include "ui_capture.h"

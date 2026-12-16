@@ -105,7 +105,7 @@ static Eina_Bool step(void *data)
 }
 int main(int argc,char **argv)
 {
-   main_thread=pthread_self();elm_init(argc,argv);directory=g_dir_make_tmp("eflmail-signature-ui-XXXXXX",NULL);CHECK(directory);html_file=g_build_filename(directory,"signature.html",NULL);
+   main_thread=pthread_self();elm_init(argc,argv);directory=g_dir_make_tmp("beacon-signature-ui-XXXXXX",NULL);CHECK(directory);html_file=g_build_filename(directory,"signature.html",NULL);
    const char *encoded[]={"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=","R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="};
    const char *files[]={"logo.png","mark.gif"};
    for (unsigned i=0;i<2;i++) { unsigned char *data=NULL;size_t n=0;CHECK(!eflmail_base64_decode(encoded[i],strlen(encoded[i]),&data,&n));char *file=g_build_filename(directory,files[i],NULL);CHECK(g_file_set_contents(file,(const char *)data,n,NULL));free(data);free(file); }

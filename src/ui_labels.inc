@@ -13,10 +13,10 @@ static void labels_controls(void)
    for (int i=0;i<app.message_count;i++) if (app.live_messages[i].uid==app.selected_uid) { index=i; break; }
    int disabled=app.mode!=UI_ACCOUNT || app.offline_mode || index<0 || !app.body_cache || !app.history_state.headers_complete ||
       app.history_navigation || app.requested_uid || app.seen_pending || app.label_pending || app.observed_pending || app.observed_count || eflmail_history_busy(app.history) || !eflmail_connection_seen_ready(app.conn);
-   if (index>=0 && (!app.live_provider_ids[index] || (app.live_flags[index]&EFLMAIL_STORE_FLAG_DRAFT))) disabled=1;
-   elm_object_disabled_set(app.archive_button,disabled || !eflmail_connection_labels_available(app.conn,EFLMAIL_LABEL_ARCHIVE));
-   elm_object_disabled_set(app.remove_label_button,disabled || !eflmail_connection_labels_available(app.conn,EFLMAIL_LABEL_REMOVE));
-   elm_object_disabled_set(app.trash_button,disabled || !eflmail_connection_labels_available(app.conn,EFLMAIL_LABEL_TRASH));
+   if (index>=0 && (!app.live_provider_ids[index] || (app.live_flags[index]&BEACON_STORE_FLAG_DRAFT))) disabled=1;
+   elm_object_disabled_set(app.archive_button,disabled || !eflmail_connection_labels_available(app.conn,BEACON_LABEL_ARCHIVE));
+   elm_object_disabled_set(app.remove_label_button,disabled || !eflmail_connection_labels_available(app.conn,BEACON_LABEL_REMOVE));
+   elm_object_disabled_set(app.trash_button,disabled || !eflmail_connection_labels_available(app.conn,BEACON_LABEL_TRASH));
 }
 static void label_feedback(const char *text)
 {
@@ -36,19 +36,19 @@ static void conn_on_labels(void *data,const Eflmail_Label_Result *r)
    UI_SCOPE((Eflmail_App *)data);
    (void)data;
    if (r->serial!=app.history_serial || (!r->reconciliation && (app.label_pending!=1 || r->serial!=app.label_serial))) return;
-   if (r->result!=EFLMAIL_ACTION_CONFIRMED) {
+   if (r->result!=BEACON_ACTION_CONFIRMED) {
       labels_reset();
-      label_feedback(r->result==EFLMAIL_ACTION_UNCERTAIN ? "Location uncertain; no automatic retry. Reconnect verifies without rewriting." : "Location change not confirmed; no local message removed.");
-      if (r->result==EFLMAIL_ACTION_UNCERTAIN) app.unread_stale=1;
+      label_feedback(r->result==BEACON_ACTION_UNCERTAIN ? "Location uncertain; no automatic retry. Reconnect verifies without rewriting." : "Location change not confirmed; no local message removed.");
+      if (r->result==BEACON_ACTION_UNCERTAIN) app.unread_stale=1;
       seen_controls(); eflmail_connection_actions_resume(app.conn); return;
    }
    labels_reset(); app.label_pending=2; app.label_cache_pending=1; app.label_serial=r->serial;
    app.label_provider=strdup(r->provider_id);
    app.label_removed=strdup(!strcasecmp(r->removed_folder,"\\Inbox") ? "INBOX" : r->removed_folder);
    app.label_destination=strdup(r->destination);
-   app.label_command=(Eflmail_Offline_Request){.op=EFLMAIL_CACHE_LABEL,.scope=app.history_state.scope,.serial=r->serial,.uid=r->uid,
+   app.label_command=(Eflmail_Offline_Request){.op=BEACON_CACHE_LABEL,.scope=app.history_state.scope,.serial=r->serial,.uid=r->uid,
       .labels={.source=app.history_state.scope,.uid=r->uid,.provider_id=app.label_provider,.removed_folder=app.label_removed,
-         .destination=app.label_destination,.destination_validity=r->destination_validity,.destination_uid=r->destination_uid,.flags=r->flags,.trash=r->action==EFLMAIL_LABEL_TRASH}};
+         .destination=app.label_destination,.destination_validity=r->destination_validity,.destination_uid=r->destination_uid,.flags=r->flags,.trash=r->action==BEACON_LABEL_TRASH}};
    label_feedback("Location verified on server; saving locally…"); cache_drive(); seen_controls();
 }
 static void on_label_clicked(void *data,Evas_Object *obj,void *event)

@@ -34,7 +34,7 @@ static int flags(void *d,uint64_t scope,uint32_t uid,int seen)
 }
 static void changed(void *d,unsigned long count) { (void)d;assert(count==(!strcmp(mode,"action") ? 2u : 1u));changes++; }
 static void seen(void *d,uint64_t scope,uint32_t uid,int value,Eflmail_Action_Result result)
-{ (void)d;assert(!strcmp(mode,"action") && scope==serial && uid==400 && value && result==EFLMAIL_ACTION_CONFIRMED);action_done=1; }
+{ (void)d;assert(!strcmp(mode,"action") && scope==serial && uid==400 && value && result==BEACON_ACTION_CONFIRMED);action_done=1; }
 static void status(void *d,const char *s)
 {
    (void)d;if ((strcmp(mode,"body") && strcmp(mode,"action")) || body_started || !strstr(s,"IDLE")) return;

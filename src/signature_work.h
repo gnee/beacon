@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_SIGNATURE_WORK_H
-#define EFLMAIL_SIGNATURE_WORK_H
+#ifndef BEACON_SIGNATURE_WORK_H
+#define BEACON_SIGNATURE_WORK_H
 #include "signature.h"
 typedef struct Eflmail_Signature_Work Eflmail_Signature_Work;
 /* One copied immutable request; callback result borrowed. NULL path loads;

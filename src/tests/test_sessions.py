@@ -15,7 +15,7 @@ result = subprocess.run([binary, 'unit'], capture_output=True, text=True, timeou
 assert result.returncode == 0, (result.stdout, result.stderr)
 print('lifecycle/capacity: passed', flush=True)
 
-certificates = tempfile.TemporaryDirectory(prefix='eflmail-session-certificates-')
+certificates = tempfile.TemporaryDirectory(prefix='beacon-session-certificates-')
 contexts, cas = [], []
 for index in range(2):
     cert = pathlib.Path(certificates.name) / f'ca-{index}.pem'

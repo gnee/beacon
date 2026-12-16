@@ -6,7 +6,7 @@
 #include <fcntl.h>
 #include "compose_attachment_fixture.h"
 static int phase,ticks,failed,finished,listener;
-static char directory[]="/tmp/eflmail-compose-guard-XXXXXX",identity[33],attachment_path[512];
+static char directory[]="/tmp/beacon-compose-guard-XXXXXX",identity[33],attachment_path[512];
 static const unsigned char attachment_bytes[]={'g','u','a','r','d',' ',0x00,0xff,'\n','.','d','o','t'};
 #define CHECK(x) do { if (!(x)) { failed=1;fprintf(stderr,"Compose guard %d: %s\n",__LINE__,#x); } } while (0)
 static void input(Evas_Object *e,const char *s)
@@ -80,7 +80,7 @@ int main(int argc,char **argv)
  listener=socket(AF_INET,SOCK_STREAM,0);assert(listener>=0);struct sockaddr_in a={.sin_family=AF_INET,.sin_addr.s_addr=htonl(INADDR_LOOPBACK)};
  assert(!bind(listener,(struct sockaddr *)&a,sizeof a));assert(!listen(listener,1));assert(fcntl(listener,F_SETFL,O_NONBLOCK)>=0);
  Eflmail_Store *s=NULL;assert(!eflmail_store_open(path,&s));
- Eflmail_Stored_Account account={.label="Compose guard fixture",.username="sender@example.invalid",.imap_host="127.0.0.1",.imap_port=143,.smtp_host="127.0.0.1",.smtp_port=25,.provider=EFLMAIL_PROVIDER_IMAP};
+ Eflmail_Stored_Account account={.label="Compose guard fixture",.username="sender@example.invalid",.imap_host="127.0.0.1",.imap_port=143,.smtp_host="127.0.0.1",.smtp_port=25,.provider=BEACON_PROVIDER_IMAP};
  assert(!eflmail_store_account_add(s,&account,identity));assert(!eflmail_store_close(s));
  setenv("ELM_ENGINE","software_x11",1);elm_init(1,argv);ecore_timer_add(.01,exercise,NULL);char *args[]={argv[0],"--demo",NULL};int rc=eflmail_ui_run(2,args);elm_shutdown();
  CHECK(finished);assert(!eflmail_store_open(path,&s));Eflmail_Draft_Page page={0};Eflmail_Draft d={0};CHECK(!eflmail_draft_list(s,identity,NULL,&page) && page.count==1);

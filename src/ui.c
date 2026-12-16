@@ -199,7 +199,7 @@ static void multi_offline(Eflmail_App *);
 static void multi_free(void);
 static int multi_google_result(const Eflmail_Google_Result *);
 static void multi_token_result(const char *);
-static Eflmail_Layout layout_mode=EFLMAIL_LAYOUT_STACKED;
+static Eflmail_Layout layout_mode=BEACON_LAYOUT_STACKED;
 static Eflmail_Ui_Preferences *layout_preferences;
 static Evas_Object *layout_selector;
 static Evas_Object *settings_menu,*settings_button;
@@ -333,7 +333,7 @@ static Evas_Object *row_content(void *data,Evas_Object *obj,const char *part)
    int index=-1;
    if (app.live) for (int i=0;i<app.message_count;i++) if (m==&app.live_messages[i]) { index=i;break; }
    Eflmail_Mail_Row row={.subject=m->subject,.correspondent=m->from,.date=m->date,
-      .seen=index<0 || (app.live_flags[index]&EFLMAIL_STORE_FLAG_SEEN),.attachment_state=index>=0 ? app.live_attachment_state[index] : -1};
+      .seen=index<0 || (app.live_flags[index]&BEACON_STORE_FLAG_SEEN),.attachment_state=index>=0 ? app.live_attachment_state[index] : -1};
    if (index>=0) {
       Elm_Object_Item *item=elm_genlist_first_item_get(obj);
       for (int i=0;item && i<index;i++) item=elm_genlist_item_next_get(item);
@@ -545,7 +545,7 @@ static void google_begin(Eflmail_Google_Action action,const char *email,const ch
    options.oauth.login_hint=email; options.oauth.client_id=client; options.oauth.client_secret=secret;
    app.google_refreshing=refresh;
    char *error=NULL; google_busy(1);
-   conn_on_status(&app,action==EFLMAIL_GOOGLE_AUTHORIZE ? "Complete authorization in your browser. Close cancels." : "Accessing protected Google authorization…");
+   conn_on_status(&app,action==BEACON_GOOGLE_AUTHORIZE ? "Complete authorization in your browser. Close cancels." : "Accessing protected Google authorization…");
    app.google=eflmail_google_start(&options,action,google_done,current_app,&error);
    if (!app.google) {
       if (app.managed && !refresh) app.load_pending=0;
@@ -658,15 +658,15 @@ on_account_clicked(void *data, Evas_Object *obj, void *sig)
          "See docs/google-oauth.md for registration and scopes.");
       elm_box_pack_end(box,label);
       a->google_email_entry=google_entry(box,"Google account email",a->google_email,0);
-      a->google_client=google_entry(box,"Desktop client ID",getenv("EFLMAIL_GOOGLE_CLIENT_ID"),0);
+      a->google_client=google_entry(box,"Desktop client ID",getenv("BEACON_GOOGLE_CLIENT_ID"),0);
       a->google_secret=google_entry(box,"Desktop client secret (if issued)",NULL,1);
       Evas_Object *buttons=elm_box_add(box); elm_box_horizontal_set(buttons,EINA_TRUE);
-      a->google_signin=google_button(buttons,"Sign in in browser",EFLMAIL_GOOGLE_AUTHORIZE);
-      a->google_saved=google_button(buttons,"Connect saved account",EFLMAIL_GOOGLE_CONNECT);
+      a->google_signin=google_button(buttons,"Sign in in browser",BEACON_GOOGLE_AUTHORIZE);
+      a->google_saved=google_button(buttons,"Connect saved account",BEACON_GOOGLE_CONNECT);
       evas_object_show(buttons); elm_box_pack_end(box,buttons);
       Evas_Object *offline_google=elm_button_add(box); elm_object_text_set(offline_google,"Open cached Google account (offline)");
       evas_object_smart_callback_add(offline_google,"clicked",on_google_offline,NULL); evas_object_show(offline_google); elm_box_pack_end(box,offline_google);
-      a->google_revoke=google_button(box,"Revoke saved authorization",EFLMAIL_GOOGLE_REVOKE);
+      a->google_revoke=google_button(box,"Revoke saved authorization",BEACON_GOOGLE_REVOKE);
       Evas_Object *legacy=elm_label_add(box); elm_object_text_set(legacy,"<br/><b>Other IMAP account</b> — existing configuration file");
       evas_object_show(legacy); elm_box_pack_end(box,legacy);
       a->setup_path = elm_entry_add(box);
@@ -714,7 +714,7 @@ static void compose_view_sent(void *data,Evas_Object *obj,void *event)
       conn_on_status(a,"Reconnect the draft's original Google account before checking Sent.");return;
    }
    int found=-1;
-   for (int i=0;i<a->live_count;i++) if (eflmail_connection_folder_role(a->conn,a->live_folders[i])&EFLMAIL_FOLDER_SENT) {
+   for (int i=0;i<a->live_count;i++) if (eflmail_connection_folder_role(a->conn,a->live_folders[i])&BEACON_FOLDER_SENT) {
       if (found>=0) { conn_on_status(a,"More than one Sent folder was reported. Choose it explicitly in the folder list.");return; }
       found=i;
    }
@@ -739,7 +739,7 @@ static void on_compose_clicked(void *data, Evas_Object *obj, void *event)
       if (*a->storage_id) rc=eflmail_compose_drafts_set(a->compose,directory,a->storage_id);
       else if (a->profile_key) {
          Eflmail_Stored_Account metadata={.label=a->account.name,.username=a->account.username,.imap_host=a->account.imap_host,.imap_port=a->account.imap_port,.imap_tls=a->account.imap_tls,
-            .smtp_host=a->account.smtp_host,.smtp_port=a->account.smtp_port,.smtp_tls=a->account.smtp_tls,.provider=EFLMAIL_PROVIDER_IMAP};
+            .smtp_host=a->account.smtp_host,.smtp_port=a->account.smtp_port,.smtp_tls=a->account.smtp_tls,.provider=BEACON_PROVIDER_IMAP};
          rc=eflmail_compose_profile_drafts_set(a->compose,directory,a->profile_key,&metadata);
       }
       if (rc<0) conn_on_status(a,"Could not attach durable draft storage");
@@ -749,7 +749,7 @@ static void on_compose_clicked(void *data, Evas_Object *obj, void *event)
          if (eflmail_compose_contacts_set(a->compose,contacts_path,*a->storage_id ? a->storage_id : NULL)) conn_on_status(a,"Contact suggestions are unavailable; you can type addresses.");
          free(contacts_path);
       }
-      const char *signatures=getenv("EFLMAIL_SIGNATURES");
+      const char *signatures=getenv("BEACON_SIGNATURES");
       if (!rc && (!signatures || strcmp(signatures,"0"))) {
          char *signature_path=contacts_directory(a);
          if (eflmail_compose_signatures_set(a->compose,signature_path)) conn_on_status(a,"Signature configuration is unavailable.");
@@ -803,13 +803,13 @@ static void on_calendar_clicked(void *data, Evas_Object *obj, void *event)
    UI_SCOPE(&primary_app);
    Eflmail_App *a = &primary_app; (void)data; (void)obj; (void)event;
    if (a->calendar) { elm_win_raise(a->calendar->win); return; }
-   const char *configured = getenv("EFLMAIL_CALENDAR_FILE");
+   const char *configured = getenv("BEACON_CALENDAR_FILE");
    char *path = NULL, *directory = NULL;
    if (configured) path = strdup(configured);
    else {
       const char *base = getenv("XDG_DATA_HOME"), *home = getenv("HOME");
-      if (base && *base) asprintf(&directory,"%s/eflmail",base);
-      else if (home) asprintf(&directory,"%s/.local/share/eflmail",home);
+      if (base && *base) asprintf(&directory,"%s/beacon",base);
+      else if (home) asprintf(&directory,"%s/.local/share/beacon",home);
       if (directory && ecore_file_mkpath(directory)) asprintf(&path,"%s/calendar.ics",directory);
    }
    if (path) a->calendar = eflmail_calendar_open(a->win,path,calendar_closed,a);
@@ -959,7 +959,7 @@ conn_on_messages(void *data, const Eflmail_Message *messages, int count)
    {
       Eflmail_FixtureMessage *m = &a->live_messages[a->message_count++];
       m->uid = messages[i].uid;
-      a->live_flags[i]=(messages[i].seen ? EFLMAIL_STORE_FLAG_SEEN : 0)|(messages[i].draft ? EFLMAIL_STORE_FLAG_DRAFT : 0);
+      a->live_flags[i]=(messages[i].seen ? BEACON_STORE_FLAG_SEEN : 0)|(messages[i].draft ? BEACON_STORE_FLAG_DRAFT : 0);
       m->subject = strdup(messages[i].subject);
       m->from = strdup(messages[i].from);
       m->date = strdup(messages[i].date);
@@ -1080,7 +1080,7 @@ static void conn_on_history(void *data,const Eflmail_History_Page *page)
          .account_id=*app.storage_id ? app.storage_id : NULL,.profile_key=app.profile_key,
          .metadata={.label=app.account.name,.username=app.account.username,.imap_host=app.account.imap_host,
             .imap_port=app.account.imap_port,.imap_tls=app.account.imap_tls,.smtp_host=app.account.smtp_host,
-            .smtp_port=app.account.smtp_port,.smtp_tls=app.account.smtp_tls,.provider=EFLMAIL_PROVIDER_IMAP}};
+            .smtp_port=app.account.smtp_port,.smtp_tls=app.account.smtp_tls,.provider=BEACON_PROVIDER_IMAP}};
       app.history=eflmail_history_new(&config,history_stored,current_app);
       app.history_serial=page->serial; app.history_cursor=0;
       elm_box_pack_end(app.history_box,app.history_bar); evas_object_show(app.history_bar); app.history_bar_visible=1;
@@ -1202,7 +1202,7 @@ start_loaded_account(const Eflmail_Account *loaded,const char *config_path,int o
    free(host);
    free(user);
    password = acc.password;
-   if (!saved && !offline && !password) password = getenv("EFLMAIL_PASSWORD");
+   if (!saved && !offline && !password) password = getenv("BEACON_PASSWORD");
    if (!acc.password && password) acc.password = strdup(password);
 
    cbs.user_data = &app;
@@ -1244,9 +1244,9 @@ static void google_token_needed(void *data)
    if (app.google_token && app.google_expiry>time(NULL)+30) {
       eflmail_connection_oauth_token(app.conn,app.google_token);
       explicit_bzero(app.google_token,strlen(app.google_token)); free(app.google_token); app.google_token=NULL;
-   } else google_begin(EFLMAIL_GOOGLE_CONNECT,app.google_email,NULL,NULL,1);
+   } else google_begin(BEACON_GOOGLE_CONNECT,app.google_email,NULL,NULL,1);
 }
-#ifdef EFLMAIL_TESTING
+#ifdef BEACON_TESTING
 static const char *google_imap_host="127.0.0.1";
 static int google_imap_port,google_imap_tls;
 #else
@@ -1291,7 +1291,7 @@ static void mail_view_create(Evas_Object *win,int demo)
 
    folders = elm_list_add(win);
    fill(folders);
-   app.folder_list = folders;evas_object_data_set(folders,"eflmail-context",current_app);
+   app.folder_list = folders;evas_object_data_set(folders,"beacon-context",current_app);
    if (demo) /* Fixtures are opt-in and never an account fallback. */
       for (i = 0; i < FIXTURE_COUNT(fixture_folders); i++)
          elm_list_item_append(folders, fixture_folders[i].name, NULL, NULL,
@@ -1305,7 +1305,7 @@ static void mail_view_create(Evas_Object *win,int demo)
    if (app.managed) elm_box_pack_end(panes,inner);
    else elm_object_part_content_set(panes,"right",inner);
 
-   app.messages = elm_genlist_add(win);evas_object_data_set(app.messages,"eflmail-context",current_app);
+   app.messages = elm_genlist_add(win);evas_object_data_set(app.messages,"beacon-context",current_app);
    evas_object_smart_callback_add(app.messages,"realized",on_message_realized,NULL);
    elm_genlist_mode_set(app.messages,ELM_LIST_COMPRESS);
    elm_genlist_homogeneous_set(app.messages,EINA_TRUE);
@@ -1376,14 +1376,14 @@ static void mail_view_create(Evas_Object *win,int demo)
    evas_object_size_hint_align_set(app.reader_advanced,EVAS_HINT_FILL,0.5);
    elm_box_unpack(app.content_bar,app.large_button); elm_box_pack_end(app.reader_advanced,app.large_button);
    Evas_Object *reply_actions=elm_box_add(win);elm_box_horizontal_set(reply_actions,EINA_TRUE);evas_object_size_hint_align_set(reply_actions,EVAS_HINT_FILL,.5);elm_box_pack_end(app.reader_advanced,reply_actions);evas_object_show(reply_actions);
-   app.reply_all_button=elm_button_add(win);elm_object_text_set(app.reply_all_button,"Reply all");evas_object_smart_callback_add(app.reply_all_button,"clicked",on_reply_clicked,(void *)(intptr_t)EFLMAIL_REPLY_ALL);elm_box_pack_end(reply_actions,app.reply_all_button);evas_object_show(app.reply_all_button);
-   app.forward_button=elm_button_add(win);elm_object_text_set(app.forward_button,"Forward");elm_object_tooltip_text_set(app.forward_button,"Prepare a text-only forward. Original formatting, images and attachments are not included.");evas_object_smart_callback_add(app.forward_button,"clicked",on_reply_clicked,(void *)(intptr_t)EFLMAIL_FORWARD);elm_box_pack_end(reply_actions,app.forward_button);evas_object_show(app.forward_button);
+   app.reply_all_button=elm_button_add(win);elm_object_text_set(app.reply_all_button,"Reply all");evas_object_smart_callback_add(app.reply_all_button,"clicked",on_reply_clicked,(void *)(intptr_t)BEACON_REPLY_ALL);elm_box_pack_end(reply_actions,app.reply_all_button);evas_object_show(app.reply_all_button);
+   app.forward_button=elm_button_add(win);elm_object_text_set(app.forward_button,"Forward");elm_object_tooltip_text_set(app.forward_button,"Prepare a text-only forward. Original formatting, images and attachments are not included.");evas_object_smart_callback_add(app.forward_button,"clicked",on_reply_clicked,(void *)(intptr_t)BEACON_FORWARD);elm_box_pack_end(reply_actions,app.forward_button);evas_object_show(app.forward_button);
    app.archive_button=elm_button_add(win); elm_object_text_set(app.archive_button,"Archive (remove Inbox)");
-   evas_object_smart_callback_add(app.archive_button,"clicked",on_label_clicked,(void *)(intptr_t)EFLMAIL_LABEL_ARCHIVE);
+   evas_object_smart_callback_add(app.archive_button,"clicked",on_label_clicked,(void *)(intptr_t)BEACON_LABEL_ARCHIVE);
    app.remove_label_button=elm_button_add(win); elm_object_text_set(app.remove_label_button,"Remove this label");
-   evas_object_smart_callback_add(app.remove_label_button,"clicked",on_label_clicked,(void *)(intptr_t)EFLMAIL_LABEL_REMOVE);
+   evas_object_smart_callback_add(app.remove_label_button,"clicked",on_label_clicked,(void *)(intptr_t)BEACON_LABEL_REMOVE);
    app.trash_button=elm_button_add(win);elm_object_text_set(app.trash_button,"Move to Trash");
-   evas_object_smart_callback_add(app.trash_button,"clicked",on_label_clicked,(void *)(intptr_t)EFLMAIL_LABEL_TRASH);
+   evas_object_smart_callback_add(app.trash_button,"clicked",on_label_clicked,(void *)(intptr_t)BEACON_LABEL_TRASH);
    Evas_Object *label_buttons[]={app.archive_button,app.remove_label_button,app.trash_button};
    for (unsigned i=0;i<3;i++) { evas_object_size_hint_align_set(label_buttons[i],EVAS_HINT_FILL,.5); elm_box_pack_end(app.reader_advanced,label_buttons[i]); evas_object_show(label_buttons[i]); }
    elm_object_tooltip_text_set(app.archive_button,"Gmail: remove only Inbox; keep other labels and the message in All Mail.");
@@ -1431,11 +1431,11 @@ eflmail_ui_run(int argc, char **argv)
    int i;
    int offline_start=argc==3 && !strcmp(argv[1],"--offline");
    if ((!offline_start && argc > 2) || (argc == 2 && !strcmp(argv[1],"--demo") && app.account_ready)) {
-      fprintf(stderr,"Usage: eflmail [--demo | configuration-file | --offline configuration-file]\n");
+      fprintf(stderr,"Usage: beacon [--demo | configuration-file | --offline configuration-file]\n");
       return 2;
    }
    int demo = argc == 2 && !strcmp(argv[1],"--demo");
-   const char *restore=getenv("EFLMAIL_RESTORE_ACCOUNTS"),*concurrent=getenv("EFLMAIL_CONCURRENT_ACCOUNTS");
+   const char *restore=getenv("BEACON_RESTORE_ACCOUNTS"),*concurrent=getenv("BEACON_CONCURRENT_ACCOUNTS");
    int saved_accounts=!demo && (!restore || strcmp(restore,"0"));
    concurrent_enabled=saved_accounts && (!concurrent || strcmp(concurrent,"0"));
    app.managed=concurrent_enabled;app.view_visible=1;
@@ -1448,7 +1448,7 @@ eflmail_ui_run(int argc, char **argv)
    ecore_con_init(); /* Ecore_Con needs its own init (also inits Ecore) */
 
    ui_common_callbacks=1;
-   win = elm_win_util_standard_add("eflmail", "Beacon");
+   win = elm_win_util_standard_add("beacon", "Beacon");
    elm_win_autodel_set(win, EINA_FALSE);
    evas_object_smart_callback_add(win,"delete,request",main_close_requested,&app);
    app.win = win;

@@ -1,17 +1,17 @@
-#ifndef EFLMAIL_RICH_TEXT_H
-#define EFLMAIL_RICH_TEXT_H
+#ifndef BEACON_RICH_TEXT_H
+#define BEACON_RICH_TEXT_H
 /* Restricted rich-text model shared by the composer, drafts and SMTP.
  *
  * The editor uses Elementary entry markup. Only inline emphasis, underline,
  * safe web/mail links, line/paragraph breaks and tabs survive normalization.
  * Unknown tags are dropped; their text content is retained. No HTML, scripts,
  * remote resources or local paths are accepted from the editor. */
-#define EFLMAIL_RICH_URL_MAX 4096u
+#define BEACON_RICH_URL_MAX 4096u
 /* Markup expansion bound: escaping &, < and > costs at most five bytes per
  * byte and <br> at most four, so five times the 8 MiB durable draft
  * plain-text budget lets every legacy plain draft still derive its canonical
  * markup instead of becoming unloadable. */
-#define EFLMAIL_RICH_TEXT_MAX (5u * 8u * 1024u * 1024u)
+#define BEACON_RICH_TEXT_MAX (5u * 8u * 1024u * 1024u)
 
 /* Canonical Entry markup: allowed tags balanced, text entity-escaped.
  * Returns NULL for invalid UTF-8 or when the output exceeds the limit. */

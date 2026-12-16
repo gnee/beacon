@@ -149,7 +149,7 @@ fail(Eflmail_Connection *conn, const char *error)
    if (conn->state == ST_FAILED) return;
    int body_pending = conn->state == ST_BODY_SENT || conn->state == ST_DECODING;
    conn->state = ST_FAILED;
-   if (conn->action_pending) action_report(conn,conn->action_store_sent ? EFLMAIL_ACTION_UNCERTAIN : EFLMAIL_ACTION_FAILED);
+   if (conn->action_pending) action_report(conn,conn->action_store_sent ? BEACON_ACTION_UNCERTAIN : BEACON_ACTION_FAILED);
    if (conn->monitor) ecore_timer_del(conn->monitor);
    conn->monitor = NULL;
    cancel_timeout(conn);
@@ -630,7 +630,7 @@ handle_response(Eflmail_Connection *conn, Eflmail_Imap_Response *r)
    if (action_response(conn,r)) return;
    switch (r->kind)
    {
-      case EFLMAIL_IMAP_UNTAGGED:
+      case BEACON_IMAP_UNTAGGED:
          if (!strcasecmp(r->name, "OK") && conn->state == ST_GREETING)
          {
             if (conn->token_needed) {
@@ -764,7 +764,7 @@ handle_response(Eflmail_Connection *conn, Eflmail_Imap_Response *r)
             if (conn->body_raw || conn->body_error)
             { fail(conn, "Duplicate message body response"); break; }
             if (!r->literal) conn->body_error = strdup("Message body was not returned");
-            else if (r->literal_len > (conn->large_uid==conn->body_uid ? EFLMAIL_BODY_MAX : EFLMAIL_BODY_LIMIT))
+            else if (r->literal_len > (conn->large_uid==conn->body_uid ? BEACON_BODY_MAX : BEACON_BODY_LIMIT))
                conn->body_error = strdup(conn->large_uid==conn->body_uid ? "Message exceeds 64 MiB hard retrieval limit; not downloaded" : "Message exceeds automatic 4 MiB retrieval limit. Use Retrieve larger message (up to 64 MiB).");
             else
             {
@@ -779,7 +779,7 @@ handle_response(Eflmail_Connection *conn, Eflmail_Imap_Response *r)
             transient_fail(conn, "Server closed the connection");
          break;
 
-      case EFLMAIL_IMAP_TAGGED:
+      case BEACON_IMAP_TAGGED:
          if (conn->state == ST_LOGIN_SENT && !strcmp(r->tag, "A001"))
          {
             if (!strcasecmp(r->name, "OK") && !conn->oauth_rejected)
@@ -880,7 +880,7 @@ handle_response(Eflmail_Connection *conn, Eflmail_Imap_Response *r)
          }
          break;
 
-      case EFLMAIL_IMAP_CONT:
+      case BEACON_IMAP_CONT:
          if (conn->state==ST_LOGIN_SENT && conn->token_needed && !conn->oauth_rejected) {
             conn->oauth_rejected=1; send_line(conn,"\r\n"); arm_timeout(conn); break;
          }
@@ -895,7 +895,7 @@ handle_response(Eflmail_Connection *conn, Eflmail_Imap_Response *r)
          }
          fail(conn, "Unexpected IMAP continuation");
          break;
-      case EFLMAIL_IMAP_MALFORMED:
+      case BEACON_IMAP_MALFORMED:
          fail(conn, "Malformed IMAP response");
          break;
       default:
@@ -983,7 +983,7 @@ eflmail_connection_new(const char *host, int port, int use_tls,
    conn->user = strdup(user);
    conn->password = password ? strdup(password) : NULL;
    if (cbs) conn->cbs = *cbs;
-   conn->parser = eflmail_imap_parser_new(EFLMAIL_BODY_MAX + 65536);
+   conn->parser = eflmail_imap_parser_new(BEACON_BODY_MAX + 65536);
    if (!conn->host || !conn->user || !conn->parser)
    {
       eflmail_connection_free(conn);
@@ -1164,7 +1164,7 @@ fetch_body(Eflmail_Connection *conn, unsigned long uid,int trusted)
    conn->body_raw = conn->body_error = NULL;
    conn->body_uid = uid; conn->body_raw_reported=0; conn->body_length=0;
    conn->state = ST_BODY_SENT;
-   send_line(conn, "A005 UID FETCH %lu (UID BODY.PEEK[]<0.%d>)\r\n", uid, (conn->large_uid==uid ? EFLMAIL_BODY_MAX : EFLMAIL_BODY_LIMIT) + 1);
+   send_line(conn, "A005 UID FETCH %lu (UID BODY.PEEK[]<0.%d>)\r\n", uid, (conn->large_uid==uid ? BEACON_BODY_MAX : BEACON_BODY_LIMIT) + 1);
    arm_timeout(conn);
    set_status(conn, "Loading message…");
    return conn->state == ST_FAILED ? -1 : 0;
@@ -1183,7 +1183,7 @@ reconnect_tick(void *data)
    clear_cache(conn);
    EINA_LIST_FREE(conn->folders, folder) free(folder);
    eflmail_imap_parser_free(conn->parser);
-   conn->parser = eflmail_imap_parser_new(EFLMAIL_BODY_MAX + 65536);
+   conn->parser = eflmail_imap_parser_new(BEACON_BODY_MAX + 65536);
    free(conn->queued_mailbox);
    conn->queued_mailbox = NULL;
    conn->queued_uid = 0;

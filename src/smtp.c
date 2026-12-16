@@ -72,14 +72,14 @@ static void complete(Eflmail_Smtp *s, Eflmail_Smtp_Outcome outcome, const char *
    if (s->server) ecore_con_server_del(s->server);
    s->server = NULL;
    status(s, text);
-   if (s->cbs.done) s->cbs.done(s->cbs.data, outcome == EFLMAIL_SMTP_ACCEPTED, text);
+   if (s->cbs.done) s->cbs.done(s->cbs.data, outcome == BEACON_SMTP_ACCEPTED, text);
 }
 
 static void finish(Eflmail_Smtp *s, int ok, const char *text)
 {
    if (!ok && s->state == RESULT)
-      complete(s, EFLMAIL_SMTP_UNCERTAIN, "Delivery status unknown; check before retrying");
-   else complete(s, ok ? EFLMAIL_SMTP_ACCEPTED : EFLMAIL_SMTP_REJECTED, text);
+      complete(s, BEACON_SMTP_UNCERTAIN, "Delivery status unknown; check before retrying");
+   else complete(s, ok ? BEACON_SMTP_ACCEPTED : BEACON_SMTP_REJECTED, text);
 }
 
 static const char *lost_message(Eflmail_Smtp *s)
@@ -126,7 +126,7 @@ static void response(Eflmail_Smtp *s, int code)
 {
    switch (s->state) {
       case GREETING:
-         if (code == 220) send_command(s, EHLO, "EHLO eflmail.local\r\n");
+         if (code == 220) send_command(s, EHLO, "EHLO beacon.local\r\n");
          else finish(s, 0, "SMTP greeting rejected");
          break;
       case EHLO:
@@ -183,7 +183,7 @@ static void response(Eflmail_Smtp *s, int code)
       case RESULT:
          if (code == 250) finish(s, 1, "Message accepted by SMTP server");
          else if (code >= 400 && code <= 599)
-            complete(s, EFLMAIL_SMTP_REJECTED, "SMTP message rejected");
+            complete(s, BEACON_SMTP_REJECTED, "SMTP message rejected");
          else finish(s, 0, "Unexpected SMTP result");
          break;
    }
@@ -349,7 +349,7 @@ static Eflmail_Smtp *new_message(const Eflmail_Account *a,const char *token,cons
    if (!valid_utf8(subject) || !valid_utf8(body)) { *error = strdup("Message must be valid UTF-8"); return NULL; }
    for (const unsigned char *p = (const unsigned char *)subject; *p; p++)
       if (*p < 32 || *p == 127) { *error = strdup("Subject contains a control character"); return NULL; }
-   if (!eflmail_thread_ids_valid(message->in_reply_to,1) || !eflmail_thread_ids_valid(message->references,EFLMAIL_THREAD_IDS) ||
+   if (!eflmail_thread_ids_valid(message->in_reply_to,1) || !eflmail_thread_ids_valid(message->references,BEACON_THREAD_IDS) ||
        !eflmail_thread_ids_valid(message->message_id,1)) {
       *error=strdup("Invalid conversation identifiers");return NULL;
    }
@@ -380,7 +380,7 @@ static Eflmail_Smtp *new_message(const Eflmail_Account *a,const char *token,cons
    if (message->message_id && *message->message_id) {
       char *id=eflmail_thread_ids_copy(message->message_id,1);if (!id) goto failed;
       eina_strbuf_append(msg,id);free(id);
-   } else eina_strbuf_append_printf(msg,"<%ld.%ld.%ld@eflmail.local>",ts.tv_sec,ts.tv_nsec,(long)getpid());
+   } else eina_strbuf_append_printf(msg,"<%ld.%ld.%ld@beacon.local>",ts.tv_sec,ts.tv_nsec,(long)getpid());
    eina_strbuf_append(msg,"\r\nSubject:");
    const unsigned char *p = (const unsigned char *)subject;
    while (*p) {
@@ -391,7 +391,7 @@ static Eflmail_Smtp *new_message(const Eflmail_Account *a,const char *token,cons
       eina_strbuf_append_printf(msg, "\r\n =?UTF-8?B?%s?=", word); free(word); p += n;
    }
    eina_strbuf_append(msg,"\r\n");
-   if (thread_header(msg,"In-Reply-To",message->in_reply_to,1) || thread_header(msg,"References",message->references,EFLMAIL_THREAD_IDS)) goto failed;
+   if (thread_header(msg,"In-Reply-To",message->in_reply_to,1) || thread_header(msg,"References",message->references,BEACON_THREAD_IDS)) goto failed;
    eina_strbuf_append(msg, "MIME-Version: 1.0\r\n");
    if (!message->attachment_count && !html) {
       eina_strbuf_append(msg, "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n");
@@ -466,7 +466,7 @@ Eflmail_Smtp *eflmail_smtp_new_oauth_message(const Eflmail_Account *a,const char
 }
 
 Eflmail_Smtp_Outcome eflmail_smtp_outcome(const Eflmail_Smtp *s)
-{ return s ? s->outcome : EFLMAIL_SMTP_NOT_STARTED; }
+{ return s ? s->outcome : BEACON_SMTP_NOT_STARTED; }
 
 void eflmail_smtp_cancel(Eflmail_Smtp *s)
 {
@@ -476,7 +476,7 @@ void eflmail_smtp_cancel(Eflmail_Smtp *s)
 int eflmail_smtp_start(Eflmail_Smtp *s, double timeout, const char *ca)
 {
    if (!s || s->server || s->state == FINISHED || timeout <= 0) return -1;
-   s->outcome = EFLMAIL_SMTP_PENDING;
+   s->outcome = BEACON_SMTP_PENDING;
    s->seconds = timeout;
    if (s->tls && smtp_tls_prepare(s,ca)) { finish(s, 0, "Could not initialize verified SMTP TLS or load trust anchors"); return -1; }
    s->server = ecore_con_server_connect(ECORE_CON_REMOTE_TCP, s->host, s->port, s);

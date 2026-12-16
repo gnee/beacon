@@ -115,7 +115,7 @@ static void draft_chosen(void *data,Evas_Object *obj,void *event)
    c->dirty=!draft_matches(c,&c->baseline);if (c->dirty) { draft_controls(c);return; }
    char chosen[33];memcpy(chosen,id,33);
    if (eflmail_drafts_load(c->drafts,chosen)<0) { show_status(c,"Could not start restoring the draft");return; }
-   c->draft_operation=EFLMAIL_DRAFT_LOAD;c->draft_busy=c->loading=1;elm_object_disabled_set(c->draft_list,EINA_TRUE);draft_controls(c);show_status(c,"Restoring local draft…");
+   c->draft_operation=BEACON_DRAFT_LOAD;c->draft_busy=c->loading=1;elm_object_disabled_set(c->draft_list,EINA_TRUE);draft_controls(c);show_status(c,"Restoring local draft…");
 }
 static void draft_item_deleted(void *data,Evas_Object *obj,void *event)
 { (void)obj;(void)event;free(data); }
@@ -123,7 +123,7 @@ static void draft_list_request(Eflmail_Compose *c,const char *after)
 {
    if (c->attachment_load || c->draft_busy || c->dirty || c->result==1 || c->result==-2) return;
    if (eflmail_drafts_list(c->drafts,after)<0) { show_status(c,"Could not list saved drafts");return; }
-   c->draft_operation=EFLMAIL_DRAFT_LIST;c->draft_busy=1;draft_controls(c);show_status(c,"Loading this account's saved drafts…");
+   c->draft_operation=BEACON_DRAFT_LIST;c->draft_busy=1;draft_controls(c);show_status(c,"Loading this account's saved drafts…");
    if (c->draft_more) elm_object_disabled_set(c->draft_more,EINA_TRUE);
 }
 static void draft_more_clicked(void *data,Evas_Object *obj,void *event)
@@ -134,10 +134,10 @@ static void draft_completed(void *data,const Eflmail_Draft_Result *r)
 {
    Eflmail_Compose *c=data;c->draft_busy=c->loading=0;c->draft_status=r->status;
    /* Keep the native list alive until its selection dispatch has returned. */
-   if (r->op==EFLMAIL_DRAFT_LOAD && c->draft_popup) evas_object_del(c->draft_popup);
+   if (r->op==BEACON_DRAFT_LOAD && c->draft_popup) evas_object_del(c->draft_popup);
    if (*r->account_id) memcpy(c->draft_account,r->account_id,33);
-   if (r->op==EFLMAIL_DRAFT_SEND_BEGIN) { submission_committed(c,r);return; }
-   if (r->op==EFLMAIL_DRAFT_SEND_FINISH) { submission_finished(c,r);return; }
+   if (r->op==BEACON_DRAFT_SEND_BEGIN) { submission_committed(c,r);return; }
+   if (r->op==BEACON_DRAFT_SEND_FINISH) { submission_finished(c,r);return; }
    if (r->status) {
       cancel_prepared_send(c);c->close_after_save=0;
       char *text=NULL;asprintf(&text,"Draft operation failed: %s. Your text remains in this window.",eflmail_store_result_string(r->status));
@@ -145,8 +145,8 @@ static void draft_completed(void *data,const Eflmail_Draft_Result *r)
       evas_object_smart_callback_call(c->win,"draft,save,error",NULL);return;
    }
    compose_contacts_ready(c);signature_ready(c);
-   if (r->op==EFLMAIL_DRAFT_RESOLVE && c->close_after_save) { eflmail_compose_request_close(c);return; }
-   if (r->op==EFLMAIL_DRAFT_SAVE) {
+   if (r->op==BEACON_DRAFT_RESOLVE && c->close_after_save) { eflmail_compose_request_close(c);return; }
+   if (r->op==BEACON_DRAFT_SAVE) {
       c->dirty=!draft_matches(c,&r->draft);baseline_copy(c,&r->draft);
       show_status(c,c->dirty ? "Earlier text saved locally; newer edits still need saving." : "Draft saved locally; protected from cache clearing.");
       if (c->send_after_save && (!c->send_allowed || c->result==-2 || c->close_after_save)) cancel_prepared_send(c);
@@ -159,7 +159,7 @@ static void draft_completed(void *data,const Eflmail_Draft_Result *r)
       if (c->close_after_save && !c->dirty) { evas_object_del(c->win);return; }
       if (c->close_after_save && c->dirty) { save_draft_clicked(c,NULL,NULL);return; }
       c->close_after_save=0;
-   } else if (r->op==EFLMAIL_DRAFT_LOAD) {
+   } else if (r->op==BEACON_DRAFT_LOAD) {
       if (c->result==1 || c->result==-2) {
          show_status(c,"Saved draft not applied while sending or delivery is uncertain; current text retained.");draft_controls(c);return;
       }
@@ -177,11 +177,11 @@ static void draft_completed(void *data,const Eflmail_Draft_Result *r)
       signature_display(c);
       memcpy(c->draft_id,d->id,33);baseline_copy(c,d);c->revision++;c->dirty=0;c->loading=0;c->result=0;
       memcpy(c->attempt,r->delivery.attempt,33);c->send_committed=0;
-      if (r->delivery.state==EFLMAIL_DELIVERY_ACCEPTED) {
+      if (r->delivery.state==BEACON_DELIVERY_ACCEPTED) {
          c->result=2;show_status(c,"This draft was accepted by SMTP. Sending it again is blocked.");
-      } else if (r->delivery.state==EFLMAIL_DELIVERY_PENDING || r->delivery.state==EFLMAIL_DELIVERY_UNCERTAIN) {
+      } else if (r->delivery.state==BEACON_DELIVERY_PENDING || r->delivery.state==BEACON_DELIVERY_UNCERTAIN) {
          c->result=-2;show_status(c,"Previous submission interrupted or uncertain. Check delivery; sending this draft again is blocked.");
-      } else show_status(c,r->delivery.state==EFLMAIL_DELIVERY_REJECTED ? "Previous submission rejected. Draft restored; review before trying again." : "Saved draft restored. No submission recorded.");
+      } else show_status(c,r->delivery.state==BEACON_DELIVERY_REJECTED ? "Previous submission rejected. Draft restored; review before trying again." : "Saved draft restored. No submission recorded.");
    } else if (c->draft_popup) {
       elm_list_clear(c->draft_list);
       for (size_t i=0;i<r->page.count;i++) {
@@ -206,7 +206,7 @@ static void save_draft_clicked(void *data,Evas_Object *obj,void *event)
    if (draft_capture(c,&d)) { show_status(c,"Could not copy attachments; draft not saved. Your text remains in this window.");return; }
    int rc=eflmail_drafts_save(c->drafts,&d);eflmail_draft_clear(&d);
    if (rc<0) { cancel_prepared_send(c);c->close_after_save=0;show_status(c,"Could not start saving the draft; text retained.");draft_controls(c);evas_object_smart_callback_call(c->win,"draft,save,error",NULL);return; }
-   c->draft_operation=EFLMAIL_DRAFT_SAVE;c->draft_busy=1;c->saving_revision=c->revision;show_status(c,"Saving local draft…");draft_controls(c);
+   c->draft_operation=BEACON_DRAFT_SAVE;c->draft_busy=1;c->saving_revision=c->revision;show_status(c,"Saving local draft…");draft_controls(c);
 }
 static void restore_draft_clicked(void *data,Evas_Object *obj,void *event)
 {
@@ -256,7 +256,7 @@ int eflmail_compose_prefill(Eflmail_Compose *c,const Eflmail_Draft *d)
 {
    if (!c || !d || c->attachment_load || c->draft_busy || c->result==1 || c->result==-2 || !draft_matches(c,&c->baseline) ||
        !eflmail_attachment_list_valid(d->attachments,d->attachment_count) ||
-       !eflmail_thread_ids_valid(d->in_reply_to,1) || !eflmail_thread_ids_valid(d->references,EFLMAIL_THREAD_IDS)) return -1;
+       !eflmail_thread_ids_valid(d->in_reply_to,1) || !eflmail_thread_ids_valid(d->references,BEACON_THREAD_IDS)) return -1;
    Eflmail_Attachment *attachments=NULL;size_t attachment_count=0;
    if (eflmail_attachment_list_copy(&attachments,&attachment_count,d->attachments,d->attachment_count)) return -1;
    c->loading=1;
@@ -287,10 +287,10 @@ void eflmail_compose_request_close(Eflmail_Compose *c)
    }
    google_cancel_refresh(c);
    cancel_prepared_send(c);
-   if (c->draft_busy && (c->draft_operation==EFLMAIL_DRAFT_SEND_BEGIN || c->draft_operation==EFLMAIL_DRAFT_SEND_FINISH)) {
+   if (c->draft_busy && (c->draft_operation==BEACON_DRAFT_SEND_BEGIN || c->draft_operation==BEACON_DRAFT_SEND_FINISH)) {
       c->send_after_begin=0;c->close_after_save=1;draft_controls(c);return;
    }
-   if (c->send_committed && c->smtp && eflmail_smtp_outcome(c->smtp)==EFLMAIL_SMTP_PENDING) {
+   if (c->send_committed && c->smtp && eflmail_smtp_outcome(c->smtp)==BEACON_SMTP_PENDING) {
       c->close_after_save=1;eflmail_smtp_cancel(c->smtp);return;
    }
    if (c->drafts) c->dirty=!draft_matches(c,&c->baseline);
@@ -300,6 +300,6 @@ void eflmail_compose_request_close(Eflmail_Compose *c)
       else draft_controls(c);
       return;
    }
-   if (c->draft_busy && c->draft_operation==EFLMAIL_DRAFT_SAVE) { c->close_after_save=1;draft_controls(c);return; }
+   if (c->draft_busy && c->draft_operation==BEACON_DRAFT_SAVE) { c->close_after_save=1;draft_controls(c);return; }
    evas_object_del(c->win);
 }

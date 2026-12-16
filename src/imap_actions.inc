@@ -50,7 +50,7 @@ static void action_report(Eflmail_Connection *c,Eflmail_Action_Result result)
    uint64_t serial=c->action_serial; uint32_t uid=c->action_uid; int seen=c->action_seen;
    int kind=c->action_kind;
    Eflmail_Label_Result report={.serial=serial,.uid=uid,.action=(Eflmail_Label_Action)kind,.result=result,
-      .provider_id=c->action_gmid,.removed_folder=kind==EFLMAIL_LABEL_TRASH ? c->mailbox : c->action_target,.destination=c->action_destination,
+      .provider_id=c->action_gmid,.removed_folder=kind==BEACON_LABEL_TRASH ? c->mailbox : c->action_target,.destination=c->action_destination,
       .destination_validity=c->action_dest_validity,.destination_uid=c->action_dest_uid,.flags=c->action_dest_flags,.reconciliation=c->action_reconcile};
    if (kind && c->state==ST_FAILED && c->action_store_sent && !c->action_reconcile) {
       free(c->verify_target); free(c->verify_destination);
@@ -94,13 +94,13 @@ static void action_restore(Eflmail_Connection *c,Eflmail_Action_Result result)
 static void action_begin(Eflmail_Connection *c)
 {
    if (c->action_cancel || c->queued_mailbox || c->refresh_needed || c->history_serial!=c->action_serial || c->uidvalidity!=c->action_validity) {
-      action_report(c,EFLMAIL_ACTION_CANCELLED); run_queued(c); return;
+      action_report(c,BEACON_ACTION_CANCELLED); run_queued(c); return;
    }
-   char *name=quote(c->mailbox); if (!name) { action_report(c,EFLMAIL_ACTION_FAILED); run_queued(c); return; }
+   char *name=quote(c->mailbox); if (!name) { action_report(c,BEACON_ACTION_FAILED); run_queued(c); return; }
    if (c->monitor) ecore_timer_del(c->monitor);
    c->monitor=NULL; c->action_selected_validity=0; c->action_select_invalid=0; c->action_writable=0; c->action_permanent=0;
    c->state=ST_ACTION_SELECT; send_line(c,"A010 SELECT %s\r\n",name); free(name); arm_timeout(c);
-   set_status(c,c->action_kind==EFLMAIL_LABEL_TRASH ? "Moving message to Trash…" : c->action_kind ? "Updating message location…" : "Updating read state…");
+   set_status(c,c->action_kind==BEACON_LABEL_TRASH ? "Moving message to Trash…" : c->action_kind ? "Updating message location…" : "Updating read state…");
 }
 static void action_fetch(Eflmail_Connection *c,int verify)
 {
@@ -111,7 +111,7 @@ static int action_response(Eflmail_Connection *c,Eflmail_Imap_Response *r)
 {
    if (c->state<ST_ACTION_SELECT || c->state>ST_ACTION_RESTORE) return 0;
    if (c->state>=ST_ACTION_DEST_SELECT && c->state<=ST_ACTION_DEST_FETCH) return label_response(c,r);
-   if (r->kind==EFLMAIL_IMAP_UNTAGGED) {
+   if (r->kind==BEACON_IMAP_UNTAGGED) {
       if (!strcasecmp(r->name,"BYE")) { transient_fail(c,"Server closed the read-state operation"); return 1; }
       if (!strcasecmp(r->name,"OK") && (c->state==ST_ACTION_SELECT || c->state==ST_ACTION_RESTORE)) action_observe_selection(c,r->rest);
       if (!strcasecmp(r->name,"EXISTS") && r->number>=0 && (unsigned long)r->number<=UINT32_MAX) {
@@ -134,7 +134,7 @@ static int action_response(Eflmail_Connection *c,Eflmail_Imap_Response *r)
       else if (!strcasecmp(r->name,"FETCH") && !r->literal && label_attribute(r->rest,"FLAGS")) flags_refresh_pending(c);
       return 1;
    }
-   if (r->kind!=EFLMAIL_IMAP_TAGGED) { transient_fail(c,"Invalid read-state response"); return 1; }
+   if (r->kind!=BEACON_IMAP_TAGGED) { transient_fail(c,"Invalid read-state response"); return 1; }
    const char *tag=c->state==ST_ACTION_SELECT ? "A010" : c->state==ST_ACTION_FETCH ? "A011" :
       c->state==ST_ACTION_STORE ? "A012" : c->state==ST_ACTION_VERIFY ? "A013" : "A014";
    if (strcmp(r->tag,tag)) { transient_fail(c,"Unexpected read-state command reply"); return 1; }
@@ -156,34 +156,34 @@ static int action_response(Eflmail_Connection *c,Eflmail_Imap_Response *r)
          if (!label_action) run_queued(c); /* label UI mirrors, then explicitly reloads */
          return 1;
       }
-      if (c->action_cancel || c->queued_mailbox || c->refresh_needed) action_restore(c,EFLMAIL_ACTION_CANCELLED);
-      else if (c->action_writable!=1 || (!c->action_kind && !c->action_permanent)) action_restore(c,EFLMAIL_ACTION_FAILED);
+      if (c->action_cancel || c->queued_mailbox || c->refresh_needed) action_restore(c,BEACON_ACTION_CANCELLED);
+      else if (c->action_writable!=1 || (!c->action_kind && !c->action_permanent)) action_restore(c,BEACON_ACTION_FAILED);
       else action_fetch(c,0);
    } else if (c->state==ST_ACTION_FETCH) {
-      if (c->action_cancel || c->queued_mailbox) action_restore(c,EFLMAIL_ACTION_CANCELLED);
-      else if (strcasecmp(r->name,"OK") || !c->action_found) action_restore(c,EFLMAIL_ACTION_FAILED);
+      if (c->action_cancel || c->queued_mailbox) action_restore(c,BEACON_ACTION_CANCELLED);
+      else if (strcasecmp(r->name,"OK") || !c->action_found) action_restore(c,BEACON_ACTION_FAILED);
       else if (c->action_kind) {
          int present=label_contains(c->action_labels,c->action_target);
-         if (present==(c->action_kind==EFLMAIL_LABEL_TRASH)) label_destination(c);
+         if (present==(c->action_kind==BEACON_LABEL_TRASH)) label_destination(c);
          else {
             char *label=quote(c->action_target);
-            if (!label) { action_restore(c,EFLMAIL_ACTION_FAILED); return 1; }
+            if (!label) { action_restore(c,BEACON_ACTION_FAILED); return 1; }
             c->action_store_sent=1; c->state=ST_ACTION_STORE;
-            send_line(c,"A012 UID STORE %u %cX-GM-LABELS (%s)\r\n",c->action_uid,c->action_kind==EFLMAIL_LABEL_TRASH ? '+' : '-',label); free(label); arm_timeout(c);
+            send_line(c,"A012 UID STORE %u %cX-GM-LABELS (%s)\r\n",c->action_uid,c->action_kind==BEACON_LABEL_TRASH ? '+' : '-',label); free(label); arm_timeout(c);
          }
       }
-      else if (c->action_observed==c->action_seen) action_restore(c,EFLMAIL_ACTION_CONFIRMED);
+      else if (c->action_observed==c->action_seen) action_restore(c,BEACON_ACTION_CONFIRMED);
       else {
          c->action_store_sent=1; c->state=ST_ACTION_STORE;
          send_line(c,"A012 UID STORE %u %cFLAGS.SILENT (\\Seen)\r\n",c->action_uid,c->action_seen ? '+' : '-'); arm_timeout(c);
       }
    } else if (c->state==ST_ACTION_STORE) {
-      if (strcasecmp(r->name,"OK")) action_restore(c,EFLMAIL_ACTION_FAILED);
+      if (strcasecmp(r->name,"OK")) action_restore(c,BEACON_ACTION_FAILED);
       else if (c->action_kind) label_destination(c);
       else action_fetch(c,1);
    } else if (c->state==ST_ACTION_VERIFY) {
       action_restore(c,!strcasecmp(r->name,"OK") && c->action_found && c->action_observed==c->action_seen ?
-         EFLMAIL_ACTION_CONFIRMED : EFLMAIL_ACTION_UNCERTAIN);
+         BEACON_ACTION_CONFIRMED : BEACON_ACTION_UNCERTAIN);
    }
    return 1;
 }

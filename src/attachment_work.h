@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_ATTACHMENT_WORK_H
-#define EFLMAIL_ATTACHMENT_WORK_H
+#ifndef BEACON_ATTACHMENT_WORK_H
+#define BEACON_ATTACHMENT_WORK_H
 #include "message.h"
 typedef struct Eflmail_Attachment_Load Eflmail_Attachment_Load;
 /* Main-loop API. File I/O runs on a worker. Completion borrows a mutable result;

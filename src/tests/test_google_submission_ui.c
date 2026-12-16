@@ -1,5 +1,5 @@
 /* Entire receive/reply/OAuth/SMTP/Sent route against private synthetic peers. */
-#define EFLMAIL_TESTING
+#define BEACON_TESTING
 #include "../ui.c"
 #include "../secrets.h"
 #include "../encoding.h"
@@ -55,7 +55,7 @@ static Eina_Bool exercise(void *data)
       Eflmail_Google_Result initial={.email="fixture@example.invalid",.access_token="fixture-initial",.expires_at=time(NULL)+3600};
       memcpy(initial.account_id,identity,33);start_google_connection(&initial);
       free(app.account.smtp_host);app.account.smtp_host=strdup("localhost");
-      app.account.smtp_port=atoi(getenv("EFLMAIL_FIXTURE_SMTP_PORT"));app.account.smtp_tls=1;
+      app.account.smtp_port=atoi(getenv("BEACON_FIXTURE_SMTP_PORT"));app.account.smtp_tls=1;
       phase=1;
    } else if (phase==1 && app.content && app.content_uid==400 && app.history_state.headers_complete && idle_acknowledged() && !elm_object_disabled_get(app.reply_button)) {
       CHECK(!elm_object_disabled_get(app.reply_button));evas_object_smart_callback_call(app.reply_button,"clicked",NULL);phase=2;
@@ -113,7 +113,7 @@ static Eina_Bool exercise(void *data)
          CHECK(!strcmp(app.live_folders[app.current_folder],"INBOX"));
          CHECK(strstr(elm_object_text_get(app.status_label),"Sent folder"));phase=7;
       } else if (app.content_uid==700 && !strcmp(app.live_folders[app.current_folder],"Archive/Delivered") && idle_acknowledged()) {
-         char expected[64];snprintf(expected,sizeof expected,"<%s@eflmail.local>",attempt);
+         char expected[64];snprintf(expected,sizeof expected,"<%s@beacon.local>",attempt);
          CHECK(app.content->headers.message_id && !strcmp(app.content->headers.message_id,expected));
          CHECK(text_has(app.reader,"Synthetic Gmail reply"));phase=7;
       }
@@ -129,7 +129,7 @@ int main(int argc,char **argv)
 {
    if (argc!=7) return 2;
    directory=argv[1];endpoint=argv[2];mode=argv[3];ca=argv[4];google_imap_port=atoi(argv[5]);
-   setenv("EFLMAIL_FIXTURE_SMTP_PORT",argv[6],1);
+   setenv("BEACON_FIXTURE_SMTP_PORT",argv[6],1);
    char path[512];snprintf(path,sizeof path,"%s/accounts.sqlite",directory);Eflmail_Store *store=NULL;
    assert(!eflmail_store_open(path,&store));assert(!eflmail_store_google_account(store,"fixture@example.invalid","fixture-subject",identity));
    assert(!eflmail_store_google_account(store,"other@example.invalid","fixture-other",other_id));assert(!eflmail_store_close(store));

@@ -4,7 +4,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 static int phase,ticks,failures,completed;
-static char directory[]="/tmp/eflmail-draft-ui-XXXXXX",account_a[33],account_b[33];
+static char directory[]="/tmp/beacon-draft-ui-XXXXXX",account_a[33],account_b[33];
 static char attachment_path[512],second_attachment_path[512];
 static const unsigned char attachment_bytes[]={'D','r','a','f','t',' ',0x00,0xff,'\n','.','d','o','t'};
 static const unsigned char second_attachment_bytes[]={'s','e','c','o','n','d'};
@@ -97,7 +97,7 @@ static Eina_Bool exercise(void *data)
    phase=5;ticks=0;
  } else if (phase==5 && ticks>35) {
    Evas_Coord x,y,w,h,ww,wh;evas_object_geometry_get(c->close_button,&x,&y,&w,&h);evas_object_geometry_get(c->win,NULL,NULL,&ww,&wh);CHECK(w>0 && h>0 && x>=0 && y>=0 && x+w<=ww && y+h<=wh);
-   if (getenv("EFLMAIL_CAPTURE_TRACE")) {
+   if (getenv("BEACON_CAPTURE_TRACE")) {
       Display *d=XOpenDisplay(NULL);int rx=0,ry=0;Window child;
       XTranslateCoordinates(d,elm_win_xwindow_get(c->win),DefaultRootWindow(d),0,0,&rx,&ry,&child);
       fprintf(stderr,"Draft root coordinates %d,%d screen %dx%d\n",rx,ry,DisplayWidth(d,DefaultScreen(d)),DisplayHeight(d,DefaultScreen(d)));XCloseDisplay(d);
@@ -116,7 +116,7 @@ static Eina_Bool exercise(void *data)
    CHECK(!chmod(directory,0755));
    evas_object_smart_callback_call(app.win,"delete,request",NULL);CHECK(app.compose && c->draft_busy);phase=7;
  } else if (phase==7 && !c->draft_busy) {
-   CHECK(c->dirty && c->draft_status==EFLMAIL_STORE_IO && text_is(c->body,"Keep text on failure"));
+   CHECK(c->dirty && c->draft_status==BEACON_STORE_IO && text_is(c->body,"Keep text on failure"));
    CHECK(!c->close_after_save && !app.close_after_compose && !elm_object_disabled_get(c->body));CHECK(strstr(elm_object_text_get(c->status),"failed"));
    CHECK(!chmod(directory,0700));
    /* Synthetic uncertain-delivery state: local retention is allowed, replay and

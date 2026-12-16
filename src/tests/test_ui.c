@@ -10,7 +10,7 @@ static int failures, phase;
 static void
 snapshot(const char *name)
 {
-   const char *dir = getenv("EFLMAIL_UI_SCREENSHOTS");
+   const char *dir = getenv("BEACON_UI_SCREENSHOTS");
    if (!dir) return;
    Display *display = XOpenDisplay(NULL);
    CHECK(display);
@@ -54,7 +54,7 @@ exercise(void *data)
       {
          int w, h;
          evas_object_geometry_get(app.messages, NULL, NULL, &w, &h);
-         if (getenv("EFLMAIL_UI_SCREENSHOTS")) CHECK(w > 200 && h > 150);
+         if (getenv("BEACON_UI_SCREENSHOTS")) CHECK(w > 200 && h > 150);
          fprintf(stderr, "Message area: %d x %d\n", w, h);
          CHECK(strstr(elm_entry_entry_get(app.reader), "Welcome to Beacon"));
          snapshot("offline-inbox");

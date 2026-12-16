@@ -33,11 +33,11 @@ static int event(void *data,const Eflmail_Session_Event *e)
    CHECK(data==states && !freed && e->account_id);
    int i=!strcmp(e->account_id,ids[0]) ? 0 : !strcmp(e->account_id,ids[1]) ? 1 : -1;CHECK(i>=0);
    State *s=&states[i];
-   if (e->type==EFLMAIL_SESSION_FOCUSED) return 0;
+   if (e->type==BEACON_SESSION_FOCUSED) return 0;
    Eflmail_Session_Info info;CHECK(!eflmail_sessions_get(pool,e->account_id,&info) && e->generation==info.generation);
-   if (e->generation!=s->generation) { CHECK(e->type==EFLMAIL_SESSION_STATUS);s->generation=e->generation; }
+   if (e->generation!=s->generation) { CHECK(e->type==BEACON_SESSION_STATUS);s->generation=e->generation; }
    Eflmail_Connection *connection=eflmail_sessions_connection(pool,e->account_id,e->generation);
-   if (e->type==EFLMAIL_SESSION_TOKEN_NEEDED) {
+   if (e->type==BEACON_SESSION_TOKEN_NEEDED) {
       CHECK(connection && e->serial);s->tokens++;
       if (i==0 && !strcmp(mode,"grant-failure")) { CHECK(eflmail_sessions_oauth_token(pool,e->account_id,e->generation,e->serial,NULL)<0);return 0; }
       if (s->first_ticket) CHECK(eflmail_sessions_oauth_token(pool,e->account_id,e->generation,s->first_ticket,"obsolete")<0);
@@ -46,25 +46,25 @@ static int event(void *data,const Eflmail_Session_Event *e)
       char token[64];snprintf(token,sizeof token,"token-%c-%d",i ? 'b' : 'a',s->tokens);
       CHECK(!eflmail_sessions_oauth_token(pool,e->account_id,e->generation,e->serial,token));
       CHECK(eflmail_sessions_oauth_token(pool,e->account_id,e->generation,e->serial,token)<0);
-   } else if (e->type==EFLMAIL_SESSION_LOGIN) {
+   } else if (e->type==BEACON_SESSION_LOGIN) {
       if (e->ok) { s->logins++;s->requested=0; }
       else if (!strcmp(mode,"cold-retry")) { CHECK(i==0);s->transient_failures++; }
       else { CHECK(i==0 && failure_mode());s->failed++;CHECK(!eflmail_sessions_offline(pool,e->account_id)); }
-   } else if (e->type==EFLMAIL_SESSION_FOLDERS) {
+   } else if (e->type==BEACON_SESSION_FOLDERS) {
       CHECK(connection && e->count==1 && !strcmp(e->folders[0],"INBOX"));CHECK(!eflmail_connection_select(connection,"INBOX"));
-   } else if (e->type==EFLMAIL_SESSION_SELECTED) {
+   } else if (e->type==BEACON_SESSION_SELECTED) {
       CHECK(!strcmp(e->mailbox,"INBOX") && e->validity==(uint32_t)(i ? 222 : 111));
-   } else if (e->type==EFLMAIL_SESSION_MESSAGES) {
+   } else if (e->type==BEACON_SESSION_MESSAGES) {
       CHECK(e->count>=1 && e->count<=3 && e->messages[0].uid==901);
       CHECK(strstr(e->messages[0].subject,i ? "Account B" : "Account A"));s->headers++;
-   } else if (e->type==EFLMAIL_SESSION_FLAGS) {
+   } else if (e->type==BEACON_SESSION_FLAGS) {
       CHECK(i==0 && e->uid==901 && e->serial && e->seen==1);s->flags++;s->last_seen=e->seen;
-   } else if (e->type==EFLMAIL_SESSION_BODY) {
+   } else if (e->type==BEACON_SESSION_BODY) {
       CHECK(e->uid==901 && !e->error && e->text && strstr(e->text,i ? "Body B" : "Body A"));s->bodies++;
-   } else if (e->type==EFLMAIL_SESSION_MAILBOX_CHANGE) {
+   } else if (e->type==BEACON_SESSION_MAILBOX_CHANGE) {
       if (e->total>=2) s->changes++;
       if (i==1 && e->total>=3) final_b_seen=1;
-   } else if (e->type==EFLMAIL_SESSION_STOPPED) {
+   } else if (e->type==BEACON_SESSION_STOPPED) {
       CHECK(i==0 && !connection);s->stopped++;
       if (replacement_mode() && s->stopped==1) {
          Eflmail_Account wrong={.imap_host="127.0.0.1",.imap_port=ports[0],.username="wrong-principal",.password="synthetic"};
@@ -103,7 +103,7 @@ static Eina_Bool step(void *data)
 static int destroy_event(void *data,const Eflmail_Session_Event *e)
 {
    (void)data;CHECK(!freed);
-   if (e->type==EFLMAIL_SESSION_FOCUSED) { freed=1;eflmail_sessions_free(pool);pool=NULL; }
+   if (e->type==BEACON_SESSION_FOCUSED) { freed=1;eflmail_sessions_free(pool);pool=NULL; }
    return 1;
 }
 static void unit(void)
@@ -112,8 +112,8 @@ static void unit(void)
    CHECK(eflmail_sessions_add(pool,"not-an-id","bad")<0);CHECK(!eflmail_sessions_add(pool,ids[0],"Personal ✓"));
    CHECK(eflmail_sessions_add(pool,ids[0],"duplicate")<0);CHECK(!eflmail_sessions_get(pool,ids[0],&info) && !strcmp(info.label,"Personal ✓") && !info.running);
    CHECK(!eflmail_sessions_focus(pool,ids[0]));CHECK(eflmail_sessions_focus(pool,ids[1])<0 && !strcmp(eflmail_sessions_focused(pool),ids[0]));
-   for (unsigned i=1;i<EFLMAIL_SESSIONS_MAX;i++) { char id[33];snprintf(id,sizeof id,"%032x",i);CHECK(!eflmail_sessions_add(pool,id,"Offline")); }
-   CHECK(eflmail_sessions_count(pool)==EFLMAIL_SESSIONS_MAX && eflmail_sessions_add(pool,ids[1],"Too many")<0);
+   for (unsigned i=1;i<BEACON_SESSIONS_MAX;i++) { char id[33];snprintf(id,sizeof id,"%032x",i);CHECK(!eflmail_sessions_add(pool,id,"Offline")); }
+   CHECK(eflmail_sessions_count(pool)==BEACON_SESSIONS_MAX && eflmail_sessions_add(pool,ids[1],"Too many")<0);
    CHECK(!eflmail_sessions_remove(pool,ids[0]) && !eflmail_sessions_focused(pool));CHECK(eflmail_sessions_get(pool,ids[0],&info)<0);
    CHECK(eflmail_sessions_add(pool,ids[0],"Still retiring")<0);
    while (eflmail_sessions_pending()) ecore_main_loop_iterate_may_block(1);

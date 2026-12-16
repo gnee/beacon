@@ -9,7 +9,7 @@ CURLcode __real_curl_easy_perform(CURL *);
 CURLcode __wrap_curl_easy_perform(CURL *handle)
 {
    /* Test-local trust only, never a production environment override. */
-   const char *ca=getenv("EFLMAIL_FIXTURE_CA");assert(ca);
+   const char *ca=getenv("BEACON_FIXTURE_CA");assert(ca);
    assert(curl_easy_setopt(handle,CURLOPT_CAINFO,ca)==CURLE_OK);
    return __real_curl_easy_perform(handle);
 }

@@ -30,7 +30,7 @@ class FixtureServer(http.server.ThreadingHTTPServer):
 server = FixtureServer(('127.0.0.1',0),Handler)
 worker = threading.Thread(target=server.serve_forever); worker.start()
 try:
-    with tempfile.TemporaryDirectory(prefix='eflmail-feed-ui-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='beacon-feed-ui-') as tmp:
         path = pathlib.Path(tmp)/'calendar.ics'
         command = [sys.argv[1],'feed',str(path),f'http://127.0.0.1:{server.server_port}']
         if len(sys.argv)>2: command = [sys.argv[2],'-a',*command]

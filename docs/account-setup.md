@@ -10,7 +10,7 @@ choose **Connect and save account**. The native Elementary wizard searches:
 Thunderbird lookup reads profiles.ini and whitelisted prefs.js values only. It
 does not execute JavaScript, import messages, read saved Thunderbird passwords,
 or access its login/key databases. The password comes from the wizard. Metadata
-is copied into eflmail's own profile; subsequent startup does not depend on
+is copied into beacon's own profile; subsequent startup does not depend on
 Thunderbird remaining installed or retaining those settings.
 
 Provider requests contain the domain only, never the entered password or full

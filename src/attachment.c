@@ -20,7 +20,7 @@ int eflmail_attachment_name_valid(const char *name)
 {
    if (!name || !*name) return 0;
    size_t n = strlen(name);
-   if (n > EFLMAIL_ATTACHMENT_NAME_MAX || !g_utf8_validate(name, (gssize)n, NULL)) return 0;
+   if (n > BEACON_ATTACHMENT_NAME_MAX || !g_utf8_validate(name, (gssize)n, NULL)) return 0;
    if (!strcmp(name, ".") || !strcmp(name, "..")) return 0;
    for (const unsigned char *p = (const unsigned char *)name; *p; p++)
       if (*p < 32 || *p == 127 || *p == '/' || *p == '\\') return 0;
@@ -30,7 +30,7 @@ int eflmail_attachment_name_valid(const char *name)
 int eflmail_attachment_type_valid(const char *type)
 {
    if (!type || !*type) return 0;
-   if (strlen(type) > EFLMAIL_ATTACHMENT_TYPE_MAX) return 0;
+   if (strlen(type) > BEACON_ATTACHMENT_TYPE_MAX) return 0;
    const char *slash = strchr(type, '/');
    if (!slash || slash == type || !slash[1] || strchr(slash + 1, '/')) return 0;
    for (const unsigned char *p = (const unsigned char *)type; *p; p++) {
@@ -44,18 +44,18 @@ int eflmail_attachment_type_valid(const char *type)
 int eflmail_attachment_valid(const Eflmail_Attachment *a)
 {
    if (!a || !eflmail_attachment_name_valid(a->name) || !eflmail_attachment_type_valid(a->type) ||
-       a->length > EFLMAIL_ATTACHMENT_FILE_MAX || (a->length && !a->data)) return 0;
+       a->length > BEACON_ATTACHMENT_FILE_MAX || (a->length && !a->data)) return 0;
    return 1;
 }
 
 int eflmail_attachment_list_valid(const Eflmail_Attachment *list, size_t count)
 {
    if (!count) return 1;
-   if (!list || count > EFLMAIL_ATTACHMENT_MAX) return 0;
+   if (!list || count > BEACON_ATTACHMENT_MAX) return 0;
    size_t total = 0;
    for (size_t i = 0; i < count; i++) {
       if (!eflmail_attachment_valid(&list[i])) return 0;
-      if (list[i].length > EFLMAIL_ATTACHMENT_TOTAL_MAX - total) return 0;
+      if (list[i].length > BEACON_ATTACHMENT_TOTAL_MAX - total) return 0;
       total += list[i].length;
    }
    return 1;
@@ -184,8 +184,8 @@ static char *display_name(const char *path)
    if (!name) return NULL;
    for (char *p = name; *p; p++) if ((unsigned char)*p < 32 || (unsigned char)*p == 127) *p = '_';
    size_t n = strlen(name);
-   if (n > EFLMAIL_ATTACHMENT_NAME_MAX) {
-      n = EFLMAIL_ATTACHMENT_NAME_MAX;
+   if (n > BEACON_ATTACHMENT_NAME_MAX) {
+      n = BEACON_ATTACHMENT_NAME_MAX;
       while (n && ((unsigned char)name[n] & 0xc0) == 0x80) n--;
       name[n] = 0;
    }
@@ -207,10 +207,10 @@ int eflmail_attachment_file_read(const char *path, Eflmail_Attachment *out, char
    struct stat st;
    if (fstat(fd, &st)) { set_error(error, "Could not inspect the attachment file"); close(fd); return -1; }
    if (!S_ISREG(st.st_mode)) { set_error(error, "Attachment must be a regular file"); close(fd); return -1; }
-   if (st.st_size < 0 || (uintmax_t)st.st_size > EFLMAIL_ATTACHMENT_FILE_MAX) {
+   if (st.st_size < 0 || (uintmax_t)st.st_size > BEACON_ATTACHMENT_FILE_MAX) {
       char text[96];
       snprintf(text, sizeof text, "Attachment exceeds the %u MiB per-file limit",
-         EFLMAIL_ATTACHMENT_FILE_MAX / (1024u * 1024u));
+         BEACON_ATTACHMENT_FILE_MAX / (1024u * 1024u));
       set_error(error, text); close(fd); return -1;
    }
    size_t size = (size_t)st.st_size;

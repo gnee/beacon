@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_ATTACHMENT_PREVIEW_H
-#define EFLMAIL_ATTACHMENT_PREVIEW_H
+#ifndef BEACON_ATTACHMENT_PREVIEW_H
+#define BEACON_ATTACHMENT_PREVIEW_H
 #include "message.h"
 #include <stddef.h>
 
@@ -15,9 +15,9 @@
  * accepted because it is active content; PDF and office documents need an
  * external viewer and are never embedded here.
  */
-#define EFLMAIL_PREVIEW_COUNT_MAX 16u
-#define EFLMAIL_PREVIEW_IMAGE_MAX (8u * 1024u * 1024u)
-#define EFLMAIL_PREVIEW_TOTAL_MAX (32u * 1024u * 1024u)
+#define BEACON_PREVIEW_COUNT_MAX 16u
+#define BEACON_PREVIEW_IMAGE_MAX (8u * 1024u * 1024u)
+#define BEACON_PREVIEW_TOTAL_MAX (32u * 1024u * 1024u)
 
 typedef struct {
    size_t attachment;        /* index in Eflmail_Content.attachments */

@@ -12,7 +12,7 @@ for mode in ('success','bcc-only','reject-second','drop-before-data','timeout-se
                     c.settimeout(4)
                     def read():
                         line=stream.readline();commands.append(line);return line
-                    c.sendall(b'220 Synthetic multi\r\n');assert read()==b'EHLO eflmail.local\r\n'
+                    c.sendall(b'220 Synthetic multi\r\n');assert read()==b'EHLO beacon.local\r\n'
                     c.sendall(b'250-AUTH PLAIN\r\n250 Done\r\n');line=read();assert line.startswith(b'AUTH PLAIN ')
                     assert base64.b64decode(line.split()[2])==b'\0test\0synthetic';c.sendall(b'235 OK\r\n')
                     assert read()==b'MAIL FROM:<from@example.invalid>\r\n';c.sendall(b'250 Sender\r\n')

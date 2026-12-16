@@ -104,7 +104,7 @@ int main(int argc,char **argv)
       Eflmail_Draft_Page drafts={0};assert(!eflmail_draft_list(store,identity,NULL,&drafts) && drafts.count==1);
       memcpy(draft_id,drafts.ids[0],33);phase=2;
    } else {
-      Eflmail_Stored_Account metadata={.label="Synthetic submission",.provider=EFLMAIL_PROVIDER_IMAP,.username="sender@example.invalid",
+      Eflmail_Stored_Account metadata={.label="Synthetic submission",.provider=BEACON_PROVIDER_IMAP,.username="sender@example.invalid",
          .imap_host="127.0.0.1",.imap_port=143,.smtp_host="127.0.0.1",.smtp_port=atoi(argv[2])};
       assert(!eflmail_store_account_add(store,&metadata,identity));
    }

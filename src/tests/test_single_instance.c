@@ -22,7 +22,7 @@ static Eflmail_Instance *start(const char *display,int expected)
 {
    char *error=NULL;
    Eflmail_Instance *instance=NULL;
-   int result=eflmail_instance_start("eflmail",display,activated,NULL,&instance,&error);
+   int result=eflmail_instance_start("beacon",display,activated,NULL,&instance,&error);
    if (result!=expected) fprintf(stderr,"start(%s): %d (%s)\n",display ? display : "(null)",
       result,error ? error : "no error");
    assert(result==expected);
@@ -39,21 +39,21 @@ static void lifecycle(void)
 
    char *error=NULL;
    Eflmail_Instance *secondary=NULL;
-   int result=eflmail_instance_start("eflmail",":99",NULL,NULL,&secondary,&error);
+   int result=eflmail_instance_start("beacon",":99",NULL,NULL,&secondary,&error);
    assert(result==0 && !secondary && !error);
    pump(200);
    assert(activations==1);
    eflmail_instance_free(secondary);
 
    /* A second activation is a second explicit request. */
-   assert(eflmail_instance_start("eflmail",":99",NULL,NULL,&secondary,&error)==0);
+   assert(eflmail_instance_start("beacon",":99",NULL,NULL,&secondary,&error)==0);
    pump(200);
    assert(activations==2);
 
    /* A different display is an independent session. */
    Eflmail_Instance *other=start(":100",1);
    activations=0;
-   assert(eflmail_instance_start("eflmail",":100",NULL,NULL,&secondary,&error)==0);
+   assert(eflmail_instance_start("beacon",":100",NULL,NULL,&secondary,&error)==0);
    pump(200);
    assert(activations==1);
    eflmail_instance_free(other);
@@ -82,7 +82,7 @@ static void invalid(void)
    memset(long_name,'a',79); long_name[79]=0;
    assert(eflmail_instance_start(long_name,":0",NULL,NULL,&instance,&error)==-1 && error);
    free(error); error=NULL; free(long_name);
-   assert(eflmail_instance_start("eflmail",":0",NULL,NULL,NULL,&error)==-1 && error);
+   assert(eflmail_instance_start("beacon",":0",NULL,NULL,NULL,&error)==-1 && error);
    free(error); error=NULL;
    eflmail_instance_free(NULL);
 }

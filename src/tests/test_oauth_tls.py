@@ -17,7 +17,7 @@ class TlsServer(Server):
         request.settimeout(2)
         return request, address
 
-with tempfile.TemporaryDirectory(prefix='eflmail-oauth-tls-') as tmp:
+with tempfile.TemporaryDirectory(prefix='beacon-oauth-tls-') as tmp:
     cert=str(pathlib.Path(tmp,'cert.pem'));key=str(pathlib.Path(tmp,'key.pem'))
     subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost','-keyout',key,'-out',cert],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     server=TlsServer(('127.0.0.1',0),Handler)

@@ -26,7 +26,7 @@ test_tagged_ok(void)
          "A001 OK [READ-WRITE] Login completed\r\n",
          strlen("A001 OK [READ-WRITE] Login completed\r\n")) == 0, "feed");
    CHECK(eflmail_imap_parser_next(p, &r) == 1, "response queued");
-   CHECK(r.kind == EFLMAIL_IMAP_TAGGED, "kind = %d", r.kind);
+   CHECK(r.kind == BEACON_IMAP_TAGGED, "kind = %d", r.kind);
    CHECK(r.tag && !strcmp(r.tag, "A001"), "tag = %s", r.tag ? r.tag : "(null)");
    CHECK(r.name && !strcmp(r.name, "OK"), "name = %s", r.name ? r.name : "(null)");
    CHECK(r.rest && !strcmp(r.rest, "[READ-WRITE] Login completed"),
@@ -44,7 +44,7 @@ test_untagged_numbered(void)
    CHECK(eflmail_imap_parser_feed(p, "* 12 EXISTS\r\n",
          strlen("* 12 EXISTS\r\n")) == 0, "feed");
    CHECK(eflmail_imap_parser_next(p, &r) == 1, "response queued");
-   CHECK(r.kind == EFLMAIL_IMAP_UNTAGGED, "kind = %d", r.kind);
+   CHECK(r.kind == BEACON_IMAP_UNTAGGED, "kind = %d", r.kind);
    CHECK(r.tag == NULL, "tag should be NULL");
    CHECK(r.number == 12, "number = %ld", r.number);
    CHECK(r.name && !strcmp(r.name, "EXISTS"), "name = %s",
@@ -64,7 +64,7 @@ test_untagged_preauth(void)
          strlen("* PREAUTH [CAPABILITY IMAP4rev1] already logged in\r\n")) == 0,
          "feed");
    CHECK(eflmail_imap_parser_next(p, &r) == 1, "response queued");
-   CHECK(r.kind == EFLMAIL_IMAP_UNTAGGED, "kind = %d", r.kind);
+   CHECK(r.kind == BEACON_IMAP_UNTAGGED, "kind = %d", r.kind);
    CHECK(r.number == -1, "number = %ld (expected -1)", r.number);
    CHECK(r.name && !strcmp(r.name, "PREAUTH"), "name = %s",
          r.name ? r.name : "(null)");
@@ -83,7 +83,7 @@ test_continuation(void)
    CHECK(eflmail_imap_parser_feed(p, "+ id name\r\n",
          strlen("+ id name\r\n")) == 0, "feed");
    CHECK(eflmail_imap_parser_next(p, &r) == 1, "response queued");
-   CHECK(r.kind == EFLMAIL_IMAP_CONT, "kind = %d", r.kind);
+   CHECK(r.kind == BEACON_IMAP_CONT, "kind = %d", r.kind);
    CHECK(r.rest && !strcmp(r.rest, "id name"), "rest = %s",
          r.rest ? r.rest : "(null)");
    eflmail_imap_response_free(&r);
@@ -107,17 +107,17 @@ test_fragmented_input(void)
             "feed byte %zu", i);
 
    CHECK(eflmail_imap_parser_next(p, &r) == 1, "first response");
-   CHECK(r.kind == EFLMAIL_IMAP_UNTAGGED && r.number == 1 &&
+   CHECK(r.kind == BEACON_IMAP_UNTAGGED && r.number == 1 &&
          r.name && !strcmp(r.name, "EXISTS"), "first = untagged 1 EXISTS");
    eflmail_imap_response_free(&r);
 
    CHECK(eflmail_imap_parser_next(p, &r) == 1, "second response");
-   CHECK(r.kind == EFLMAIL_IMAP_CONT && r.rest && !strcmp(r.rest, "go ahead"),
+   CHECK(r.kind == BEACON_IMAP_CONT && r.rest && !strcmp(r.rest, "go ahead"),
          "second = continuation");
    eflmail_imap_response_free(&r);
 
    CHECK(eflmail_imap_parser_next(p, &r) == 1, "third response");
-   CHECK(r.kind == EFLMAIL_IMAP_TAGGED && r.tag && !strcmp(r.tag, "A002") &&
+   CHECK(r.kind == BEACON_IMAP_TAGGED && r.tag && !strcmp(r.tag, "A002") &&
          r.name && !strcmp(r.name, "BAD"), "third = tagged BAD");
    eflmail_imap_response_free(&r);
 
@@ -135,12 +135,12 @@ test_malformed_lines(void)
    CHECK(eflmail_imap_parser_feed(p, "oops\r\nA003\r\n",
          strlen("oops\r\nA003\r\n")) == 0, "feed");
    CHECK(eflmail_imap_parser_next(p, &r) == 1, "first queued");
-   CHECK(r.kind == EFLMAIL_IMAP_MALFORMED && r.rest &&
+   CHECK(r.kind == BEACON_IMAP_MALFORMED && r.rest &&
          !strcmp(r.rest, "oops"), "first malformed, rest = %s",
          r.rest ? r.rest : "(null)");
    eflmail_imap_response_free(&r);
    CHECK(eflmail_imap_parser_next(p, &r) == 1, "second queued");
-   CHECK(r.kind == EFLMAIL_IMAP_MALFORMED, "second malformed");
+   CHECK(r.kind == BEACON_IMAP_MALFORMED, "second malformed");
    eflmail_imap_response_free(&r);
    eflmail_imap_parser_free(p);
 }
@@ -158,7 +158,7 @@ test_literal(void)
    CHECK(eflmail_imap_parser_next(p, &r) == 0, "not queued before tail CRLF");
    CHECK(eflmail_imap_parser_feed(p, "\r\n", 2) == 0, "feed tail");
    CHECK(eflmail_imap_parser_next(p, &r) == 1, "response queued");
-   CHECK(r.kind == EFLMAIL_IMAP_UNTAGGED && r.number == 4 &&
+   CHECK(r.kind == BEACON_IMAP_UNTAGGED && r.number == 4 &&
          r.name && !strcmp(r.name, "FETCH"), "kind/number/name");
    CHECK(r.literal && !strcmp(r.literal, "abc") && r.literal_len == 3,
          "literal = %s (len %lu)", r.literal ? r.literal : "(null)",
@@ -217,7 +217,7 @@ test_queue_order_and_empty(void)
          r.name && !strcmp(r.name, "RECENT"), "order 2");
    eflmail_imap_response_free(&r);
    CHECK(eflmail_imap_parser_next(p, &r) == 1 && r.kind ==
-         EFLMAIL_IMAP_TAGGED && r.name && !strcmp(r.name, "OK"), "order 3");
+         BEACON_IMAP_TAGGED && r.name && !strcmp(r.name, "OK"), "order 3");
    eflmail_imap_response_free(&r);
    CHECK(eflmail_imap_parser_next(p, &r) == 0, "queue drained");
    eflmail_imap_parser_free(p);

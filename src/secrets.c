@@ -3,7 +3,7 @@
 #include <libsecret/secret.h>
 #include <json-c/json.h>
 #include <string.h>
-static const SecretSchema schema={"org.eflmail.Google",SECRET_SCHEMA_NONE,
+static const SecretSchema schema={"org.beacon.Google",SECRET_SCHEMA_NONE,
    {{"account",SECRET_SCHEMA_ATTRIBUTE_STRING},{"provider",SECRET_SCHEMA_ATTRIBUTE_STRING},{NULL,0}},0,NULL,NULL,NULL,NULL,NULL,NULL,NULL};
 static int valid_id(const char *id)
 { if (!id || strlen(id)!=32) return 0; for (const char *p=id;*p;p++) if (!g_ascii_isdigit(*p) && (*p<'a' || *p>'f')) return 0; return 1; }
@@ -34,7 +34,7 @@ int eflmail_secret_put(const char *id,const Eflmail_Secret *v,GCancellable *canc
 #undef ADD
    const char *json=json_object_to_json_string_ext(obj,JSON_C_TO_STRING_PLAIN);
    GError *issue=NULL;
-   int ok=secret_password_store_sync(&schema,SECRET_COLLECTION_DEFAULT,"eflmail Google authorization",json,cancel,&issue,"account",id,"provider","google",NULL);
+   int ok=secret_password_store_sync(&schema,SECRET_COLLECTION_DEFAULT,"beacon Google authorization",json,cancel,&issue,"account",id,"provider","google",NULL);
    /* json-c owns the serialization and member copies until put. */
    json_object_put(obj);
    if (!ok) return failure(issue,error);

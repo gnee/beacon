@@ -16,7 +16,7 @@ int main(void)
  assert(!eflmail_thread_reply(NULL,NULL,NULL,&a,&b,&flags));assert(!*a && !*b && !flags);free(a);free(b);
  assert(!eflmail_thread_reply("<parent@host>","bad\r\nBcc: bad",NULL,&a,&b,&flags));assert((flags&1) && !strcmp(b,"<parent@host>"));free(a);free(b);
  assert(!eflmail_thread_reply("<id@host>","<root@host> <id@host> <root@host>",NULL,&a,&b,&flags));assert(!strcmp(b,"<root@host> <id@host>"));free(a);free(b);
- char many[EFLMAIL_THREAD_MAX+1]="";for(int i=0;i<100;i++){char one[128];snprintf(one,sizeof one,"%s<x%d@host>",i ? " " : "",i);strcat(many,one);}
+ char many[BEACON_THREAD_MAX+1]="";for(int i=0;i<100;i++){char one[128];snprintf(one,sizeof one,"%s<x%d@host>",i ? " " : "",i);strcat(many,one);}
  assert(!eflmail_thread_reply("<new@host>",many,NULL,&a,&b,&flags));assert(flags&2);assert(strstr(b,"<x0@host>")==b && strstr(b,"<new@host>"));assert(eflmail_thread_ids_valid(b,100));free(a);free(b);
  puts("thread parent/reference validation and bounds passed");return 0;
 }

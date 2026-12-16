@@ -45,7 +45,7 @@ It retains table structures, basic formatting, safe links, dimensions and a
 restricted set of inline CSS properties. It removes scripts, stylesheets,
 embedded documents, forms, active elements, event handlers, external image/CSS
 sources and unsupported attributes. Each image source becomes an internal
-`cid:signature-…@eflmail.invalid` reference. SVG is not supported. The signature
+`cid:signature-…@beacon.invalid` reference. SVG is not supported. The signature
 contains no local asset paths or remote image dependencies; ordinary hyperlinks
 remain hyperlinks. Unsupported styling can change presentation and should be
 reviewed before using a professional template.

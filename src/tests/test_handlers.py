@@ -5,7 +5,7 @@ import sys
 import tempfile
 import urllib.parse
 from fake_handlers import isolated_handlers
-with tempfile.TemporaryDirectory(prefix='eflmail-handlers-') as tmp:
+with tempfile.TemporaryDirectory(prefix='beacon-handlers-') as tmp:
     env,record=isolated_handlers(pathlib.Path(tmp))
     prefix = ([sys.argv[2], '-a', sys.executable,
                str(pathlib.Path(__file__).with_name('test_x11_ui.py')), sys.argv[3]]
@@ -16,5 +16,5 @@ with tempfile.TemporaryDirectory(prefix='eflmail-handlers-') as tmp:
     lines=record.read_text().splitlines()
     assert len(lines)==1,lines
     value=lines[0];target=pathlib.Path(urllib.parse.unquote(urllib.parse.urlsplit(value).path) if value.startswith('file:') else value)
-    assert target.name=='opened.bin' and target.parent.name.startswith('eflmail-mime-ui-') and target.parent.parent==pathlib.Path('/tmp'),lines
+    assert target.name=='opened.bin' and target.parent.name.startswith('beacon-mime-ui-') and target.parent.parent==pathlib.Path('/tmp'),lines
 print('Explicit save-and-open dispatched once to an isolated URI recorder; no real desktop app or mail used')

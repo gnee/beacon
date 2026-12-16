@@ -17,7 +17,7 @@ static void drain(void)
 int main(void)
 {
  ecore_init();owner=pthread_self();const char raw[]="From: sender@example.invalid\r\nMessage-ID: <source@host>\r\n\r\nReply worker snapshot";char *error=NULL;Eflmail_Content *c=eflmail_message_parse(raw,sizeof raw-1,&error);assert(c && !error);
- char from[]="me@example.invalid";assert(eflmail_reply_work_start(c,from,EFLMAIL_REPLY,done,NULL));from[0]='X';drain();assert(calls==1);
- Eflmail_Reply_Work *j=eflmail_reply_work_start(c,"me@example.invalid",EFLMAIL_REPLY,done,NULL);assert(j);eflmail_content_unref(c);eflmail_reply_work_cancel(j);drain();assert(calls==1);
+ char from[]="me@example.invalid";assert(eflmail_reply_work_start(c,from,BEACON_REPLY,done,NULL));from[0]='X';drain();assert(calls==1);
+ Eflmail_Reply_Work *j=eflmail_reply_work_start(c,"me@example.invalid",BEACON_REPLY,done,NULL);assert(j);eflmail_content_unref(c);eflmail_reply_work_cancel(j);drain();assert(calls==1);
  ecore_shutdown();puts("reply worker main-loop completion, snapshot, cancellation and content lifetime passed");return 0;
 }

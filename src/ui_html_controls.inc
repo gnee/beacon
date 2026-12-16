@@ -83,19 +83,19 @@ static void html_feedback(void *data,Ecore_Thread *thread,void *message)
    json_object *root=json_tokener_parse_ex(tok,line,(int)n),*type=NULL,*value=NULL;
    if (app.html_job!=j || !app.html_controls || !root || json_tokener_get_error(tok)!=json_tokener_success ||
        json_tokener_get_parse_end(tok)!=n || !json_object_object_get_ex(root,"type",&type)) goto done;
-#ifdef EFLMAIL_TEST_HTML_HOST
+#ifdef BEACON_TEST_HTML_HOST
    /* Compiled fixture hook only; production never acts on engine requests. */
    if (!strcmp(json_object_get_string(type),"test-action")) {
       if (json_object_object_get_ex(root,"action",&value)) {
          const char *action=json_object_get_string(value);
-#ifdef EFLMAIL_HTML_TEST_CHECK
-         if (!strcmp(action,"load-images")) EFLMAIL_HTML_TEST_CHECK(!!elm_object_disabled_get(app.html_remote)==!!j->offline);
+#ifdef BEACON_HTML_TEST_CHECK
+         if (!strcmp(action,"load-images")) BEACON_HTML_TEST_CHECK(!!elm_object_disabled_get(app.html_remote)==!!j->offline);
          if (!strcmp(action,"open-link")) {
-            EFLMAIL_HTML_TEST_CHECK(!elm_object_disabled_get(app.html_link) && evas_object_visible_get(app.html_link_target));
+            BEACON_HTML_TEST_CHECK(!elm_object_disabled_get(app.html_link) && evas_object_visible_get(app.html_link_target));
             char *shown=elm_entry_markup_to_utf8(elm_object_text_get(app.html_link_target));
-            EFLMAIL_HTML_TEST_CHECK(shown && j->link && !strcmp(shown,j->link)); free(shown);
+            BEACON_HTML_TEST_CHECK(shown && j->link && !strcmp(shown,j->link)); free(shown);
          }
-         if (!strcmp(action,"trust") || !strcmp(action,"revoke")) EFLMAIL_HTML_TEST_CHECK(!elm_object_disabled_get(app.html_trust));
+         if (!strcmp(action,"trust") || !strcmp(action,"revoke")) BEACON_HTML_TEST_CHECK(!elm_object_disabled_get(app.html_trust));
 #endif
          if (!strcmp(action,"load-images")) evas_object_smart_callback_call(app.html_remote,"clicked",NULL);
          else if (!strcmp(action,"open-link")) evas_object_smart_callback_call(app.html_link,"clicked",NULL);
@@ -127,8 +127,8 @@ static void html_feedback(void *data,Ecore_Thread *thread,void *message)
    elm_object_text_set(app.html_banner_text,flags[2] ? "Beacon blocks remote images while offline." : flags[1] ?
       "Remote images are allowed for this message. Other remote content remains blocked." :
       "Beacon blocks remote images for your security and privacy.");
-#ifdef EFLMAIL_HTML_TEST_CHECK
-   EFLMAIL_HTML_TEST_CHECK(strstr(elm_object_text_get(app.html_banner_text),
+#ifdef BEACON_HTML_TEST_CHECK
+   BEACON_HTML_TEST_CHECK(strstr(elm_object_text_get(app.html_banner_text),
       flags[2] ? "while offline" : flags[1] ? "allowed for this message" : "Beacon blocks remote images"));
 #endif
    elm_object_disabled_set(app.html_remote,!flags[0] || flags[1] || flags[2]);

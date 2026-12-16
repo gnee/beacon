@@ -43,7 +43,7 @@ static int fetch(Setup_Job *job,const char *url)
    if (job->ca_file) curl_easy_setopt(curl,CURLOPT_CAINFO,job->ca_file);
    curl_easy_setopt(curl,CURLOPT_WRITEFUNCTION,receive);curl_easy_setopt(curl,CURLOPT_WRITEDATA,&download);
    curl_easy_setopt(curl,CURLOPT_XFERINFOFUNCTION,progress);curl_easy_setopt(curl,CURLOPT_XFERINFODATA,job);curl_easy_setopt(curl,CURLOPT_NOPROGRESS,0L);
-   curl_easy_setopt(curl,CURLOPT_USERAGENT,"eflmail-autoconfig/1");
+   curl_easy_setopt(curl,CURLOPT_USERAGENT,"beacon-autoconfig/1");
    CURLcode status=curl_easy_perform(curl);long code=0;curl_easy_getinfo(curl,CURLINFO_RESPONSE_CODE,&code);curl_easy_cleanup(curl);
    int result=-1;
    if (status==CURLE_OK && code==200 && !cancelled(job)) result=eflmail_autoconfig_xml(download.text->str,download.text->len,job->email,&job->result.account,&job->result.oauth);
@@ -137,7 +137,7 @@ static void work(void *data,Ecore_Thread *thread)
    (void)thread;Setup_Job *job=data;int found=-1;
    if (cancelled(job)) return;
    if (job->manual.imap_host) {
-      if (eflmail_autoconfig_account_valid(&job->manual,job->email)) { account_copy(&job->result.account,&job->manual);job->result.source=EFLMAIL_AUTOCONFIG_MANUAL;found=0; }
+      if (eflmail_autoconfig_account_valid(&job->manual,job->email)) { account_copy(&job->result.account,&job->manual);job->result.source=BEACON_AUTOCONFIG_MANUAL;found=0; }
    } else {
       if (job->tb_root) found=eflmail_autoconfig_thunderbird(job->tb_root,job->email,&job->result.account,&job->result.oauth);
       else {
@@ -146,13 +146,13 @@ static void work(void *data,Ecore_Thread *thread)
             char *path=g_build_filename(g_get_home_dir(),names[i],NULL);found=eflmail_autoconfig_thunderbird(path,job->email,&job->result.account,&job->result.oauth);g_free(path);
          }
       }
-      if (!found) job->result.source=EFLMAIL_AUTOCONFIG_THUNDERBIRD;
+      if (!found) job->result.source=BEACON_AUTOCONFIG_THUNDERBIRD;
       if (found==-1 && job->allow_network && !cancelled(job)) {
          const char *domain=strchr(job->email,'@')+1;
          char *lower=g_ascii_strdown(domain,-1);
          char *urls[3]={g_strconcat(job->ispdb ? job->ispdb : "https://autoconfig.thunderbird.net/v1.1/",lower,NULL),
             g_strdup_printf("https://autoconfig.%s/mail/config-v1.1.xml",lower),g_strdup_printf("https://%s/.well-known/autoconfig/mail/config-v1.1.xml",lower)};
-         for (size_t i=0;i<(job->ispdb ? 1u : 3u) && found==-1 && !cancelled(job);i++) if (!fetch(job,urls[i])) { found=0;job->result.source=i ? EFLMAIL_AUTOCONFIG_DOMAIN : EFLMAIL_AUTOCONFIG_ISPDB; }
+         for (size_t i=0;i<(job->ispdb ? 1u : 3u) && found==-1 && !cancelled(job);i++) if (!fetch(job,urls[i])) { found=0;job->result.source=i ? BEACON_AUTOCONFIG_DOMAIN : BEACON_AUTOCONFIG_ISPDB; }
          for (size_t i=0;i<3;i++) g_free(urls[i]);
          g_free(lower);
       }
@@ -183,7 +183,7 @@ Eflmail_Autoconfig *eflmail_autoconfig_start(const Eflmail_Autoconfig_Options *o
    if (!owner || !job) { free(owner);free(job);return NULL; }
    owner->done=done;owner->data=data;owner->job=job;job->owner=owner;atomic_init(&job->cancelled,0);
    job->email=g_strdup(email);job->password=g_strdup(password);
-   job->directory=options && options->directory ? g_strdup(options->directory) : g_build_filename(g_get_user_data_dir(),"eflmail",NULL);job->explicit_directory=options && options->directory;
+   job->directory=options && options->directory ? g_strdup(options->directory) : g_build_filename(g_get_user_data_dir(),"beacon",NULL);job->explicit_directory=options && options->directory;
    if (options) { job->tb_root=g_strdup(options->thunderbird_root);job->ispdb=g_strdup(options->ispdb_base);job->ca_file=g_strdup(options->ca_file);job->update_path=options->profile_path ? g_canonicalize_filename(options->profile_path,NULL) : NULL;job->allow_network=options->allow_network;if (options->manual) account_copy(&job->manual,options->manual); }
    active++;job->thread=ecore_thread_run(work,complete,complete,job);
    if (!job->thread) { owner->job=NULL;job->owner=NULL;complete(job,NULL);free(owner);return NULL; }

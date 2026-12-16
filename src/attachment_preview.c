@@ -39,7 +39,7 @@ static char *generated_cid(const Eflmail_Attachment *attachment, size_t index)
 {
    char *hash = g_compute_checksum_for_data(G_CHECKSUM_SHA256,
       attachment->data, attachment->length);
-   char *cid = hash ? g_strdup_printf("eflmail-preview-%zu-%s",index,hash) : NULL;
+   char *cid = hash ? g_strdup_printf("beacon-preview-%zu-%s",index,hash) : NULL;
    g_free(hash);
    return cid;
 }
@@ -61,7 +61,7 @@ static char *figure(const Eflmail_Attachment *attachment, const char *cid)
 static int candidate(const Eflmail_Attachment *attachment)
 {
    return eflmail_attachment_image_supported(attachment) &&
-      attachment->length > 0 && attachment->length <= EFLMAIL_PREVIEW_IMAGE_MAX;
+      attachment->length > 0 && attachment->length <= BEACON_PREVIEW_IMAGE_MAX;
 }
 
 int eflmail_attachment_preview_available(const Eflmail_Content *content)
@@ -71,8 +71,8 @@ int eflmail_attachment_preview_available(const Eflmail_Content *content)
    for (size_t i=0;i<content->count;i++) {
       const Eflmail_Attachment *attachment = &content->attachments[i];
       if (!candidate(attachment)) continue;
-      if (count >= EFLMAIL_PREVIEW_COUNT_MAX) break;
-      if (attachment->length > EFLMAIL_PREVIEW_TOTAL_MAX - total) continue;
+      if (count >= BEACON_PREVIEW_COUNT_MAX) break;
+      if (attachment->length > BEACON_PREVIEW_TOTAL_MAX - total) continue;
       total += attachment->length;
       count++;
    }
@@ -91,8 +91,8 @@ int eflmail_attachment_preview_build(const Eflmail_Content *content,
       const Eflmail_Attachment *attachment = &content->attachments[i];
       if (!candidate(attachment)) continue;
       if (referenced(html,attachment->cid)) continue;
-      if (out->count >= EFLMAIL_PREVIEW_COUNT_MAX) break;
-      if (attachment->length > EFLMAIL_PREVIEW_TOTAL_MAX - total) continue;
+      if (out->count >= BEACON_PREVIEW_COUNT_MAX) break;
+      if (attachment->length > BEACON_PREVIEW_TOTAL_MAX - total) continue;
       char *cid = cid_safe(attachment->cid) ? g_strdup(attachment->cid) :
          generated_cid(attachment,i);
       if (!cid) goto fail_build;

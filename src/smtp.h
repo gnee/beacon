@@ -1,15 +1,15 @@
-#ifndef EFLMAIL_SMTP_H
-#define EFLMAIL_SMTP_H
+#ifndef BEACON_SMTP_H
+#define BEACON_SMTP_H
 #include "config.h"
 #include "message.h"
 #include "signature.h"
 typedef struct Eflmail_Smtp Eflmail_Smtp;
 typedef enum {
-   EFLMAIL_SMTP_NOT_STARTED,
-   EFLMAIL_SMTP_PENDING,
-   EFLMAIL_SMTP_REJECTED,
-   EFLMAIL_SMTP_ACCEPTED,
-   EFLMAIL_SMTP_UNCERTAIN
+   BEACON_SMTP_NOT_STARTED,
+   BEACON_SMTP_PENDING,
+   BEACON_SMTP_REJECTED,
+   BEACON_SMTP_ACCEPTED,
+   BEACON_SMTP_UNCERTAIN
 } Eflmail_Smtp_Outcome;
 typedef struct {
    void *data;

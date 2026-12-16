@@ -10,7 +10,7 @@ has **Reconnect selected account at startup** enabled; see [saved accounts](acco
 You need your own Google Cloud OAuth application, consent-screen configuration
 and an OAuth **Desktop app** client. No client registration or distribution
 approval is included in this repository. Enter the client ID in the account
-window (or prefill the public ID through `EFLMAIL_GOOGLE_CLIENT_ID`) and the
+window (or prefill the public ID through `BEACON_GOOGLE_CLIENT_ID`) and the
 client secret if issued. Never put tokens or client secrets in a tracked file.
 Desktop client secrets are not a substitute for PKCE or a confidential backend.
 Use your provider's allowed test users while the application is in testing;
@@ -36,11 +36,11 @@ partial A8 results in PROGRESS.md.
 ## Using the account window
 
 Enter the expected account email and registered client settings, then choose
-**Sign in in browser**. eflmail launches the system browser and listens only on
+**Sign in in browser**. beacon launches the system browser and listens only on
 `127.0.0.1` at an ephemeral port. The request uses random state and PKCE S256;
 the callback validates the state and loopback Host. The expected email is checked
 against verified HTTPS userinfo, including the provider's stable subject ID.
-Grant the Gmail permission, return to eflmail, and wait for protected storage.
+Grant the Gmail permission, return to beacon, and wait for protected storage.
 Selecting a different Google address fails without connecting it.
 
 The desktop must provide an unlocked **Secret Service** keyring (for example,
@@ -72,8 +72,8 @@ support remains available in the same window.
 
 ## Persistence and cancellation boundaries
 
-Nonsecret metadata is in `$XDG_DATA_HOME/eflmail/accounts.sqlite` (default
-`~/.local/share/eflmail/accounts.sqlite`), with opaque local account IDs and immutable Google subject bindings. A changed
+Nonsecret metadata is in `$XDG_DATA_HOME/beacon/accounts.sqlite` (default
+`~/.local/share/beacon/accounts.sqlite`), with opaque local account IDs and immutable Google subject bindings. A changed
 Google subject for an existing email is rejected even when its secret is absent.
 A changed address for an existing subject currently fails closed; address changes
 need a deliberate account migration rather than a silent merge. The app

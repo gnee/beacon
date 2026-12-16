@@ -196,7 +196,7 @@ static void attachments_refresh(void)
 static void attachments_create(void)
 {
    app.attachment_list=elm_genlist_add(app.win);
-   evas_object_data_set(app.attachment_list,"eflmail-context",current_app);
+   evas_object_data_set(app.attachment_list,"beacon-context",current_app);
    elm_genlist_mode_set(app.attachment_list,ELM_LIST_COMPRESS);
    evas_object_size_hint_weight_set(app.attachment_list,EVAS_HINT_EXPAND,0);
    evas_object_size_hint_align_set(app.attachment_list,EVAS_HINT_FILL,EVAS_HINT_FILL);

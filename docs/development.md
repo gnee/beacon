@@ -101,10 +101,10 @@ See PROGRESS.md for the failed runs and the next diagnostic boundary.
 ## Navigation/tray takeover, 2026-12-16
 
 The user asked Codex to take over the duplicate folder column and broken tray.
-Codex owns these corrections in eflmail-ui-codex; OpenCode is limited to explicit
+Codex owns these corrections in beacon-ui-codex; OpenCode is limited to explicit
 simple test or FF/build tasks, without independent source edits. Its unfinished
 SNI patch is preserved and incorporated into the tested correction. One writer
 per build remains mandatory. Interrupt a stalled helper before taking its build
 slot, preserve its exact source changes as a stash/patch, and retain untracked
-eflmail/ plus all actual application data. No live mail/GUI restart is authorized
+beacon/ plus all actual application data. No live mail/GUI restart is authorized
 by development validation. PROGRESS.md holds the current integration receipt.

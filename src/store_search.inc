@@ -18,13 +18,13 @@ static int search_cancelled(void *data)
 int eflmail_store_header_search(Eflmail_Store *s,const Eflmail_Store_Scope *scope,const char *query,
    uint32_t before,uint64_t revision,size_t limit,const atomic_bool *cancel,Eflmail_Header_Search *out)
 {
-   if (!owned(s)) return EFLMAIL_STORE_THREAD;
-   if (!out) return EFLMAIL_STORE_INVALID;
+   if (!owned(s)) return BEACON_STORE_THREAD;
+   if (!out) return BEACON_STORE_INVALID;
    memset(out,0,sizeof *out);
    if (s->in_batch || !scope_valid(scope) || !query || !*query || strlen(query)>512 ||
-       !g_utf8_validate(query,-1,NULL) || !limit || limit>EFLMAIL_STORE_MESSAGE_PAGE || revision>INT64_MAX) return EFLMAIL_STORE_INVALID;
-   if (search_cancelled((void *)cancel)) return EFLMAIL_STORE_CANCELLED;
-   char *fold=search_fold(query); if (!fold) return EFLMAIL_STORE_ERROR;
+       !g_utf8_validate(query,-1,NULL) || !limit || limit>BEACON_STORE_MESSAGE_PAGE || revision>INT64_MAX) return BEACON_STORE_INVALID;
+   if (search_cancelled((void *)cancel)) return BEACON_STORE_CANCELLED;
+   char *fold=search_fold(query); if (!fold) return BEACON_STORE_ERROR;
    int rc=sqlite3_create_function_v2(s->db,"eflmail_search_contains",1,SQLITE_UTF8|SQLITE_DETERMINISTIC|SQLITE_DIRECTONLY,
       fold,search_contains,NULL,NULL,NULL);
    int result=sql_result(rc); sqlite3_stmt *st=NULL;
@@ -33,7 +33,7 @@ int eflmail_store_header_search(Eflmail_Store *s,const Eflmail_Store_Scope *scop
    result=execute(s,"BEGIN"); if (result) goto finish;
    result=current_scope(s,scope); if (result) goto done;
    result=state_get(s,scope->account_id,scope->mailbox_id,&out->state); if (result) goto done;
-   if (before && out->state.scan_revision!=revision) { result=EFLMAIL_STORE_STALE; goto done; }
+   if (before && out->state.scan_revision!=revision) { result=BEACON_STORE_STALE; goto done; }
    rc=sqlite3_prepare_v2(s->db,"SELECT COUNT(*),COALESCE(SUM(b.scan_revision=?),0),"
       "COALESCE(SUM(EXISTS(SELECT 1 FROM bodies c WHERE c.account_id=b.account_id AND c.message_id=b.message_id)),0) "
       "FROM memberships b WHERE b.account_id=? AND b.mailbox_id=? AND b.uidvalidity=? AND b.generation=?",-1,&st,NULL);
@@ -61,18 +61,18 @@ int eflmail_store_header_search(Eflmail_Store *s,const Eflmail_Store_Scope *scop
          Eflmail_Stored_Message *m=&out->page.rows[out->page.count++];
          const char *id=(const char *)sqlite3_column_text(st,2),*provider=(const char *)sqlite3_column_text(st,3);
          const char *subject=(const char *)sqlite3_column_text(st,4),*sender=(const char *)sqlite3_column_text(st,5),*date=(const char *)sqlite3_column_text(st,6);
-         if (!id_valid(id) || !provider_valid(provider) || !subject || !sender || !date) { result=EFLMAIL_STORE_SCHEMA; break; }
+         if (!id_valid(id) || !provider_valid(provider) || !subject || !sender || !date) { result=BEACON_STORE_SCHEMA; break; }
          memcpy(m->id,id,33); m->uid=(uint32_t)sqlite3_column_int64(st,0); m->flags=(uint32_t)sqlite3_column_int64(st,1);
          m->subject=strdup(subject); m->sender=strdup(sender); m->date=strdup(date); m->provider_id=provider ? strdup(provider) : NULL;
          m->size=(uint64_t)sqlite3_column_int64(st,7); m->body_cached=sqlite3_column_int(st,8);
          m->body_pinned=sqlite3_column_int(st,9); m->body_blocked=sqlite3_column_int(st,10);
-         if (!m->subject || !m->sender || !m->date || (provider && !m->provider_id)) { result=EFLMAIL_STORE_ERROR; break; }
+         if (!m->subject || !m->sender || !m->date || (provider && !m->provider_id)) { result=BEACON_STORE_ERROR; break; }
       }
    }
    if (!result && rc!=SQLITE_DONE && !(rc==SQLITE_ROW && out->has_more)) result=sql_result(rc);
 done:
    sqlite3_finalize(st); st=NULL;
-   if (search_cancelled((void *)cancel)) result=EFLMAIL_STORE_CANCELLED;
+   if (search_cancelled((void *)cancel)) result=BEACON_STORE_CANCELLED;
    sqlite3_progress_handler(s->db,0,NULL,NULL);
    if (!result) result=execute(s,"COMMIT");
    if (result) execute(s,"ROLLBACK");

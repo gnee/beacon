@@ -1,10 +1,10 @@
 # Local contacts and recipient completion (B7)
 
 The matching helper and blocking SQLite contact-book module were recovered from
-Qwen's isolated workspace `../eflmail-qwen-b7-queued` on 2026-12-14 after an
+Qwen's isolated workspace `../beacon-qwen-b7-queued` on 2026-12-14 after an
 independent source review and reproduction of its tests. The earlier helper
-workspace is `../eflmail-qwencode-contacts`. The successor workspace
-`../eflmail-qwen-b7-async-20261214-082441` was stopped without delivering its
+workspace is `../beacon-qwencode-contacts`. The successor workspace
+`../beacon-qwen-b7-async-20261214-082441` was stopped without delivering its
 asynchronous adapter; no code was recovered from that unfinished task.
 
 `src/contacts.c` implements Unicode canonical-equivalent, case-folded matching
@@ -99,7 +99,7 @@ contacts per page. SQLite operations remain off the UI loop.
 A profile-based composer resolves its canonical saved-account identity on a
 worker before enabling contacts. This does not read draft payloads, require a
 first draft save or grant permission to send. Opening the welcome screen alone
-does not enumerate contact books. `EFLMAIL_CONTACTS=0` disables the new UI and is
+does not enumerate contact books. `BEACON_CONTACTS=0` disables the new UI and is
 set for older synthetic fixtures; the contact UI fixture enables it explicitly
 with a temporary private directory.
 

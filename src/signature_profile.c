@@ -21,7 +21,7 @@ static char *filename(const char *account,const char *identity)
 {
    if (!account || strlen(account)!=32 || strspn(account,"0123456789abcdef")!=32) return NULL;
    char *canonical=eflmail_signature_identity(identity);if (!canonical) return NULL;
-   char *key=g_strdup_printf("eflmail:signature:v1:%s:%s",account,canonical),*hash=g_compute_checksum_for_string(G_CHECKSUM_SHA256,key,-1);
+   char *key=g_strdup_printf("beacon:signature:v1:%s:%s",account,canonical),*hash=g_compute_checksum_for_string(G_CHECKSUM_SHA256,key,-1);
    char *name=g_strdup_printf("signature-%s.json",hash);free(canonical);free(key);free(hash);return name;
 }
 static int private_file(int fd)
@@ -34,7 +34,7 @@ int eflmail_signature_profile_load(const char *dir,const char *account,const cha
    int fd=openat(parent,name,O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK),missing=fd<0 && errno==ENOENT;free(name);close(parent);
    if (missing) { Eflmail_Signature empty={.identity=eflmail_signature_identity(identity),.html=g_strdup(""),.plain=g_strdup("")};*out=empty;return 0; }
    struct stat st;
-   if (fd<0 || !private_file(fd) || fstat(fd,&st) || st.st_size<1 || (uint64_t)st.st_size>EFLMAIL_SIGNATURE_PAYLOAD_MAX) { if (fd>=0) close(fd);return fail(error,"Signature storage is unavailable or has unsafe permissions."); }
+   if (fd<0 || !private_file(fd) || fstat(fd,&st) || st.st_size<1 || (uint64_t)st.st_size>BEACON_SIGNATURE_PAYLOAD_MAX) { if (fd>=0) close(fd);return fail(error,"Signature storage is unavailable or has unsafe permissions."); }
    size_t n=(size_t)st.st_size,have=0;char *text=malloc(n+1);int bad=!text;
    while (!bad && have<n) { ssize_t got=read(fd,text+have,n-have);if (got<=0) bad=1;else have+=(size_t)got; }
    char extra;if (!bad && read(fd,&extra,1)!=0) bad=1;close(fd);Eflmail_Signature signature={0};

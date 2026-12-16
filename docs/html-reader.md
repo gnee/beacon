@@ -34,11 +34,11 @@ results and remaining limits in PROGRESS.md.
 
 ## Implemented behavior and local evidence
 
-The helper is `eflmail-html-view`, with `libeflmail-html-filter.so` installed in
-`libdir/eflmail`. Build-tree launching finds sibling binaries/modules. No account
+The helper is `beacon-html-view`, with `libbeacon-html-filter.so` installed in
+`libdir/beacon`. Build-tree launching finds sibling binaries/modules. No account
 secrets or raw cache paths enter the renderer: a bounded JSON bundle of decoded
 HTML, CID image bytes, account binding and From address travels over stdin from
-an Ecore worker. All EFLMAIL_ environment overrides, including credentials, are
+an Ecore worker. All BEACON_ environment overrides, including credentials, are
 removed before spawning; a synthetic worker-launch test verifies the boundary.
 The helper uses memory streams and an ephemeral WebKit context.
 The app's `--surface XID` mode has no GTK controls. A private newline JSON channel
@@ -79,7 +79,7 @@ Software painting is selected: actual desktop GBM buffer allocation failed with
 the default accelerated path, producing a blank window despite a valid internal
 snapshot. The actual desktop-window capture after the fix shows the table, inline
 styling, text and green CID image. Internal snapshots alone are not visual proof.
-Artifacts: `/tmp/eflmail-a7-input/html-default.png.window.ppm` and
+Artifacts: `/tmp/beacon-a7-input/html-default.png.window.ppm` and
 `html-process-metrics.json` (temporary validation files, not user mail).
 
 The native Xvfb fixture passes ten scenarios: nonpersistent image consent,
@@ -115,8 +115,8 @@ is open. A second benign desktop fixture measured the **EFL application plus its
 HTML helper and all descendants**: peak RSS sum 438,908 KiB, complete sampled PSS
 240,751 KiB (no unreadable process), nine processes, idle 0.35% of one core over
 2.86 seconds after warm-up, zero survivors. This fixture uses
-`EFLMAIL_MEASURE_RENDERER=1 build/test_mime_ui` and
-`/tmp/eflmail-a7-ui/combined-process-metrics.json`. It keeps the synthetic HTML
+`BEACON_MEASURE_RENDERER=1 build/test_mime_ui` and
+`/tmp/beacon-a7-ui/combined-process-metrics.json`. It keeps the synthetic HTML
 window open long enough to sample, then verifies cancellation. RSS includes
 shared-page duplication; the measurement is a short fixture run, not a budget
 or a long-term stability claim.

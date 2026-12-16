@@ -21,7 +21,7 @@ static void seen_controls(void)
    if (!app.seen_button) return;
    int index=-1;
    for (int i=0;i<app.message_count;i++) if (app.live_messages[i].uid==app.selected_uid) { index=i; break; }
-   int seen=index>=0 && (app.live_flags[index]&EFLMAIL_STORE_FLAG_SEEN);
+   int seen=index>=0 && (app.live_flags[index]&BEACON_STORE_FLAG_SEEN);
    elm_object_text_set(app.seen_button,seen ? "Unread" : "Read");
    eflmail_action_icon_set(app.seen_button,seen ? "mail-mark-unread" : "mail-mark-read");
    elm_object_tooltip_text_set(app.seen_button,seen ? "Mark this message as unread on the server." : "Mark this message as read on the server. Opening a message does not mark it automatically.");
@@ -37,7 +37,7 @@ static void seen_cached(const Eflmail_Offline_Result *r,const char *error)
    else {
       app.cache_stats=r->stats; app.unread_stale=0;
       for (int i=0;i<app.message_count;i++) if (app.live_messages[i].uid==r->uid)
-         app.live_flags[i]=(app.live_flags[i]&~EFLMAIL_STORE_FLAG_SEEN)|(r->seen ? EFLMAIL_STORE_FLAG_SEEN : 0);
+         app.live_flags[i]=(app.live_flags[i]&~BEACON_STORE_FLAG_SEEN)|(r->seen ? BEACON_STORE_FLAG_SEEN : 0);
       Elm_Object_Item *item=elm_genlist_first_item_get(app.messages);
       for (;item;item=elm_genlist_item_next_get(item)) elm_genlist_item_update(item);
       content_notice_set(app.selected_uid!=r->uid ? "Previous message's read state confirmed on server and saved locally." :
@@ -50,15 +50,15 @@ static void conn_on_seen(void *data,uint64_t serial,uint32_t uid,int seen,Eflmai
    UI_SCOPE((Eflmail_App *)data);
    (void)data;
    if (app.seen_pending!=1 || serial!=app.seen_serial || serial!=app.history_serial || uid!=app.seen_uid) return;
-   if (result!=EFLMAIL_ACTION_CONFIRMED) {
+   if (result!=BEACON_ACTION_CONFIRMED) {
       app.seen_pending=0;
-      if (result==EFLMAIL_ACTION_UNCERTAIN) app.unread_stale=1;
-      content_notice_set(result==EFLMAIL_ACTION_UNCERTAIN ? "Read-state outcome is uncertain. It will not be retried automatically; reload or reconnect to reconcile." :
-         result==EFLMAIL_ACTION_CANCELLED ? "Read-state action cancelled before writing." : "Read state was not confirmed. Reload before retrying.");
+      if (result==BEACON_ACTION_UNCERTAIN) app.unread_stale=1;
+      content_notice_set(result==BEACON_ACTION_UNCERTAIN ? "Read-state outcome is uncertain. It will not be retried automatically; reload or reconnect to reconcile." :
+         result==BEACON_ACTION_CANCELLED ? "Read-state action cancelled before writing." : "Read state was not confirmed. Reload before retrying.");
       seen_controls(); return;
    }
    app.seen_pending=2; app.seen_cache_pending=1;
-   app.seen_command=(Eflmail_Offline_Request){.op=EFLMAIL_CACHE_SEEN,.scope=app.seen_scope,.serial=serial,.scan_revision=app.history_state.scan_revision,.uid=uid,.seen=seen};
+   app.seen_command=(Eflmail_Offline_Request){.op=BEACON_CACHE_SEEN,.scope=app.seen_scope,.serial=serial,.scan_revision=app.history_state.scan_revision,.uid=uid,.seen=seen};
    content_notice_set("Read state verified on server; saving locally…"); cache_drive(); seen_controls();
 }
 static int conn_on_flags(void *data,uint64_t serial,uint32_t uid,int seen)
@@ -82,11 +82,11 @@ static void observed_cached(const Eflmail_Offline_Result *r,const char *error)
    if (error) {
       app.observed_count=0;app.unread_stale=1;
       content_notice_set("Server read-state update could not be saved locally; reload to reconcile.");
-      if (r->status==EFLMAIL_STORE_NOT_FOUND || r->status==EFLMAIL_STORE_STALE) { on_history_reload(NULL,NULL,NULL);return; }
+      if (r->status==BEACON_STORE_NOT_FOUND || r->status==BEACON_STORE_STALE) { on_history_reload(NULL,NULL,NULL);return; }
    } else {
       app.cache_stats=r->stats;
       for (int i=0;i<app.message_count;i++) if (app.live_messages[i].uid==r->uid)
-         app.live_flags[i]=(app.live_flags[i]&~EFLMAIL_STORE_FLAG_SEEN)|(r->seen ? EFLMAIL_STORE_FLAG_SEEN : 0);
+         app.live_flags[i]=(app.live_flags[i]&~BEACON_STORE_FLAG_SEEN)|(r->seen ? BEACON_STORE_FLAG_SEEN : 0);
       for (Elm_Object_Item *item=elm_genlist_first_item_get(app.messages);item;item=elm_genlist_item_next_get(item)) elm_genlist_item_update(item);
    }
    seen_controls();
@@ -100,7 +100,7 @@ static void on_seen_clicked(void *data,Evas_Object *obj,void *event)
    for (int i=0;i<app.message_count;i++) if (app.live_messages[i].uid==app.selected_uid) { index=i; break; }
    if (index<0 || app.selected_uid>UINT32_MAX) return;
    app.seen_pending=1; app.seen_uid=(uint32_t)app.selected_uid; app.seen_serial=app.history_serial; app.seen_scope=app.history_state.scope;
-   int seen=!(app.live_flags[index]&EFLMAIL_STORE_FLAG_SEEN);
+   int seen=!(app.live_flags[index]&BEACON_STORE_FLAG_SEEN);
    if (eflmail_connection_set_seen(app.conn,app.seen_serial,app.seen_scope.uidvalidity,app.seen_uid,seen)<0) {
       app.seen_pending=0; content_notice_set("Read-state action is busy or disconnected; wait and retry.");
    } else content_notice_set("Waiting for server read-state confirmation…");

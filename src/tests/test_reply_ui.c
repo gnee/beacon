@@ -1,7 +1,7 @@
 #define _GNU_SOURCE
 #include "../ui.c"
 #include <assert.h>
-static int phase,ticks,failed,finished;static char dir[]="/tmp/eflmail-reply-ui-XXXXXX",a_id[33],b_id[33];
+static int phase,ticks,failed,finished;static char dir[]="/tmp/beacon-reply-ui-XXXXXX",a_id[33],b_id[33];
 #define CHECK(x) do { if (!(x)) { failed=1;fprintf(stderr,"Reply UI phase %d line %d: %s\n",phase,__LINE__,#x); } } while (0)
 #include "ui_capture.h"
 static void input(Evas_Object *e,const char *s)
@@ -86,7 +86,7 @@ int main(int argc,char **argv)
 {
  (void)argc;assert(mkdtemp(dir));char path[512];snprintf(path,sizeof path,"%s/accounts.sqlite",dir);Eflmail_Store *s=NULL;assert(!eflmail_store_open(path,&s));
  assert(!eflmail_store_google_account(s,"a@example.invalid","synthetic-a",a_id));
- Eflmail_Stored_Account b={.label="Account B fixture",.username="mail-login",.imap_host="imap.example.invalid",.imap_port=993,.imap_tls=1,.smtp_host="smtp.example.invalid",.smtp_port=465,.smtp_tls=1,.provider=EFLMAIL_PROVIDER_IMAP};assert(!eflmail_store_account_add(s,&b,b_id));assert(!eflmail_store_close(s));
+ Eflmail_Stored_Account b={.label="Account B fixture",.username="mail-login",.imap_host="imap.example.invalid",.imap_port=993,.imap_tls=1,.smtp_host="smtp.example.invalid",.smtp_port=465,.smtp_tls=1,.provider=BEACON_PROVIDER_IMAP};assert(!eflmail_store_account_add(s,&b,b_id));assert(!eflmail_store_close(s));
  setenv("ELM_ENGINE","software_x11",1);elm_init(1,argv);ecore_timer_add(.01,exercise,NULL);char *args[]={argv[0],"--demo",NULL};int rc=eflmail_ui_run(2,args);elm_shutdown();CHECK(finished && !eflmail_reply_work_active() && !app.compose);
  assert(!eflmail_store_open(path,&s));Eflmail_Draft_Page page={0};Eflmail_Draft d={0};CHECK(!eflmail_draft_list(s,a_id,NULL,&page) && page.count==3);
  int replies=0,forwards=0;for(size_t i=0;i<page.count;i++){CHECK(!eflmail_draft_load(s,a_id,page.ids[i],&d));if (!strcmp(d.subject,"Fwd: HTML source")) { forwards++;CHECK(!*d.in_reply_to && !*d.references); }else { replies++;CHECK(!strcmp(d.in_reply_to,"<parent42@fixture.invalid>") && strstr(d.references,"<root@fixture.invalid>")); }CHECK(!*d.bcc);eflmail_draft_clear(&d);}CHECK(replies==2 && forwards==1);

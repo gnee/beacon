@@ -1,9 +1,9 @@
-#ifndef EFLMAIL_DRAFT_WORK_H
-#define EFLMAIL_DRAFT_WORK_H
+#ifndef BEACON_DRAFT_WORK_H
+#define BEACON_DRAFT_WORK_H
 #include "draft.h"
 typedef struct Eflmail_Drafts Eflmail_Drafts;
-typedef enum { EFLMAIL_DRAFT_SAVE,EFLMAIL_DRAFT_LOAD,EFLMAIL_DRAFT_LIST,
-   EFLMAIL_DRAFT_SEND_BEGIN,EFLMAIL_DRAFT_SEND_FINISH,EFLMAIL_DRAFT_RESOLVE } Eflmail_Draft_Operation;
+typedef enum { BEACON_DRAFT_SAVE,BEACON_DRAFT_LOAD,BEACON_DRAFT_LIST,
+   BEACON_DRAFT_SEND_BEGIN,BEACON_DRAFT_SEND_FINISH,BEACON_DRAFT_RESOLVE } Eflmail_Draft_Operation;
 typedef struct {
    Eflmail_Draft_Operation op;
    int status;
@@ -11,7 +11,7 @@ typedef struct {
    Eflmail_Draft draft;
    Eflmail_Delivery delivery; /* LOAD includes persisted latest attempt; BEGIN/FINISH identify this attempt. */
    Eflmail_Draft_Page page;
-   const char *subjects[EFLMAIL_DRAFT_PAGE_SIZE]; /* bounded list previews, borrowed */
+   const char *subjects[BEACON_DRAFT_PAGE_SIZE]; /* bounded list previews, borrowed */
 } Eflmail_Draft_Result;
 /* Main-loop API, one bounded request at a time. Explicit existing account id;
  * directory NULL uses the normal application data directory. No credential or

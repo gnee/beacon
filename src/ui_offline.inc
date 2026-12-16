@@ -61,7 +61,7 @@ static void cache_show_page(const Eflmail_Message_Page *page)
 static int cache_submit(Eflmail_Offline_Request *q)
 {
    q->scope=app.history_state.scope; q->serial=app.history_serial;
-   if (q->op!=EFLMAIL_CACHE_OPEN && q->op!=EFLMAIL_CACHE_SELECT && q->op!=EFLMAIL_CACHE_PAGE && app.message_count)
+   if (q->op!=BEACON_CACHE_OPEN && q->op!=BEACON_CACHE_SELECT && q->op!=BEACON_CACHE_PAGE && app.message_count)
       q->cursor=(uint32_t)(app.live_messages[0].uid+1);
    return app.body_cache ? eflmail_offline_submit(app.body_cache,q) : -1;
 }
@@ -75,25 +75,25 @@ static void cache_done(void *data,const Eflmail_Offline_Result *r,const char *er
 {
    UI_SCOPE((Eflmail_App *)data);
    (void)data;
-   if (r->op==EFLMAIL_CACHE_DIRECTORY) {
+   if (r->op==BEACON_CACHE_DIRECTORY) {
       if (r->directory_revision==app.directory_revision) app.cache_directory_pending=0;
       if (error) cache_status("Folder names could not be saved; existing cached messages are retained.");
       cache_drive();return;
    }
    if (r->serial!=app.history_serial) { cache_drive();return; }
-   if (r->op==EFLMAIL_CACHE_OBSERVED_SEEN) { observed_cached(r,error);cache_drive();return; }
-   if (r->op==EFLMAIL_CACHE_LABEL) { labels_cached(r,error); cache_drive(); return; }
-   if (r->op==EFLMAIL_CACHE_SEEN) { seen_cached(r,error); cache_drive(); return; }
+   if (r->op==BEACON_CACHE_OBSERVED_SEEN) { observed_cached(r,error);cache_drive();return; }
+   if (r->op==BEACON_CACHE_LABEL) { labels_cached(r,error); cache_drive(); return; }
+   if (r->op==BEACON_CACHE_SEEN) { seen_cached(r,error); cache_drive(); return; }
    if (error) {
       app.unread_stale=1;unread_status();
       app.cache_failed=1; app.requested_uid=0; app.history_navigation=0;
-      if (r->op==EFLMAIL_CACHE_SELECT && r->status==EFLMAIL_STORE_NOT_FOUND) elm_entry_entry_set(app.reader,"Folder known, but messages are not downloaded. Connect to load this folder.");
-      cache_status(r->op==EFLMAIL_CACHE_PUT && r->status==EFLMAIL_STORE_INVALID ? "Body incomplete or exceeds the current retrieval limit; not saved offline" : error);
+      if (r->op==BEACON_CACHE_SELECT && r->status==BEACON_STORE_NOT_FOUND) elm_entry_entry_set(app.reader,"Folder known, but messages are not downloaded. Connect to load this folder.");
+      cache_status(r->op==BEACON_CACHE_PUT && r->status==BEACON_STORE_INVALID ? "Body incomplete or exceeds the current retrieval limit; not saved offline" : error);
       if (app.offline_opening) { app.offline_opening=0; app.cache_open_pending=0; conn_on_status(&app,"No cached account is available; configure or connect the account first"); }
       cache_drive(); return;
    }
    if (*r->account.id) memcpy(app.storage_id,r->account.id,33);
-   if (r->op==EFLMAIL_CACHE_OPEN) {
+   if (r->op==BEACON_CACHE_OPEN) {
       if (!*app.offline_folder_after && (!app.managed || app.view_visible)) registry_remember(r->account.id,-1);
       if (!app.account_ready) {
          eflmail_account_init(&app.account);
@@ -134,14 +134,14 @@ static void cache_done(void *data,const Eflmail_Offline_Result *r,const char *er
    }
    app.cache_stats=r->stats;
    unread_status();
-   if (r->op==EFLMAIL_CACHE_SELECT || r->op==EFLMAIL_CACHE_PAGE) {
+   if (r->op==BEACON_CACHE_SELECT || r->op==BEACON_CACHE_PAGE) {
       app.history_state=r->state; app.history_navigation=0;
       if (r->page.count || !app.history_page_loaded) cache_show_page(&r->page);
       else app.history_end=!app.history_newer_direction;
       if (!app.history_bar_visible) { elm_box_pack_end(app.history_box,app.history_bar); evas_object_show(app.history_bar); app.history_bar_visible=1; }
       elm_object_text_set(app.history_label,r->state.headers_complete ? "Cached header history" : "Cached headers — synchronization incomplete");
       history_controls();
-   } else if (r->op==EFLMAIL_CACHE_GET) {
+   } else if (r->op==BEACON_CACHE_GET) {
       if (app.requested_uid==r->uid) app.requested_uid=0;
       if (app.selected_uid==r->uid) {
          if (r->missing && !app.offline_mode) {
@@ -157,10 +157,10 @@ static void cache_done(void *data,const Eflmail_Offline_Result *r,const char *er
             }
          }
       } else request_selected_body();
-   } else if (r->op==EFLMAIL_CACHE_PUT) {
+   } else if (r->op==BEACON_CACHE_PUT) {
       for (int i=0;i<app.message_count;i++) if (app.live_messages[i].uid==r->uid) app.live_available[i]|=1;
    }
-   if (r->op!=EFLMAIL_CACHE_SELECT && r->op!=EFLMAIL_CACHE_PAGE) for (int i=0;i<app.message_count;i++)
+   if (r->op!=BEACON_CACHE_SELECT && r->op!=BEACON_CACHE_PAGE) for (int i=0;i<app.message_count;i++)
       for (size_t j=0;j<r->page.count;j++) if (app.live_messages[i].uid==r->page.rows[j].uid)
          { app.live_available[i]=(r->page.rows[j].body_cached ? 1 : 0)|(r->page.rows[j].body_pinned ? 2 : 0)|(r->page.rows[j].body_blocked ? 4 : 0); app.live_flags[i]=r->page.rows[j].flags; }
    Elm_Object_Item *item=elm_genlist_first_item_get(app.messages);
@@ -175,7 +175,7 @@ static int cache_create(void)
       .account_id=*app.storage_id ? app.storage_id : NULL,.profile_key=app.profile_key,.google_email=app.google_email,
       .metadata={.label=app.account.name,.username=app.account.username,.imap_host=app.account.imap_host,
          .imap_port=app.account.imap_port,.imap_tls=app.account.imap_tls,.smtp_host=app.account.smtp_host,
-         .smtp_port=app.account.smtp_port,.smtp_tls=app.account.smtp_tls,.provider=EFLMAIL_PROVIDER_IMAP}};
+         .smtp_port=app.account.smtp_port,.smtp_tls=app.account.smtp_tls,.provider=BEACON_PROVIDER_IMAP}};
    app.body_cache=eflmail_offline_new(&c,cache_done,current_app); return app.body_cache ? 0 : -1;
 }
 static void cache_drive(void)
@@ -183,13 +183,13 @@ static void cache_drive(void)
    if (!app.body_cache || app.observed_pending || eflmail_offline_busy(app.body_cache)) return;
    Eflmail_Offline_Request q={.serial=app.history_serial,.scope=app.history_state.scope};
    if (app.cache_directory_pending) {
-      q.op=EFLMAIL_CACHE_DIRECTORY;q.directory_names=(const char *const *)app.directory.names;
+      q.op=BEACON_CACHE_DIRECTORY;q.directory_names=(const char *const *)app.directory.names;
       q.directory_count=app.directory.count;q.directory_revision=app.directory_revision;
       if (eflmail_offline_submit(app.body_cache,&q)<0) { app.cache_directory_pending=0;cache_status("Could not queue folder-name persistence"); }
       return;
    }
    if (app.cache_open_pending) {
-      q.op=EFLMAIL_CACHE_OPEN; q.after_folder=*app.offline_folder_after ? app.offline_folder_after : NULL;
+      q.op=BEACON_CACHE_OPEN; q.after_folder=*app.offline_folder_after ? app.offline_folder_after : NULL;
       app.cache_open_pending=0; if (eflmail_offline_submit(app.body_cache,&q)<0) cache_status("Could not open cached account"); return;
    }
    if (app.label_cache_pending) {
@@ -197,20 +197,20 @@ static void cache_drive(void)
    } else if (app.seen_cache_pending) {
       app.seen_cache_pending=0; q=app.seen_command;
    } else if (app.observed_count && !app.offline_mode) {
-      q.op=EFLMAIL_CACHE_OBSERVED_SEEN;q.uid=app.observed[0].uid;q.seen=app.observed[0].seen;q.scan_revision=app.history_state.scan_revision;
+      q.op=BEACON_CACHE_OBSERVED_SEEN;q.uid=app.observed[0].uid;q.seen=app.observed[0].seen;q.scan_revision=app.history_state.scan_revision;
       memmove(app.observed,app.observed+1,(size_t)(--app.observed_count)*sizeof app.observed[0]);
       app.observed_pending=1;app.observed_uid=q.uid;app.observed_seen=q.seen;
    } else if (app.cache_command_pending) {
       app.cache_command_pending=0; q=app.cache_command;
    } else if (app.cache_page_pending) {
-      app.cache_page_pending=0; q.op=app.offline_select_pending ? EFLMAIL_CACHE_SELECT : EFLMAIL_CACHE_PAGE;
+      app.cache_page_pending=0; q.op=app.offline_select_pending ? BEACON_CACHE_SELECT : BEACON_CACHE_PAGE;
       app.offline_select_pending=0; q.mailbox=app.live_folders[app.current_folder]; q.cursor=app.history_cursor; q.newer=app.history_newer_direction;
    } else if (app.cache_need_uid) {
-      q.op=EFLMAIL_CACHE_GET; q.uid=app.cache_need_uid; app.cache_need_uid=0;
-   } else if (app.cache_need_stats) { app.cache_need_stats=0; q.op=EFLMAIL_CACHE_STATS; }
+      q.op=BEACON_CACHE_GET; q.uid=app.cache_need_uid; app.cache_need_uid=0;
+   } else if (app.cache_need_stats) { app.cache_need_stats=0; q.op=BEACON_CACHE_STATS; }
    else {
       if (app.seen_pending || app.label_pending || app.offline_mode || app.cache_paused || app.cache_failed || app.requested_uid || app.cache_network_uid || !app.history_state.headers_complete) return;
-      if (!app.cache_bulk_started && app.cache_stats.account_policy.mode!=EFLMAIL_OFFLINE_DEMAND && app.live_count) {
+      if (!app.cache_bulk_started && app.cache_stats.account_policy.mode!=BEACON_OFFLINE_DEMAND && app.live_count) {
          app.cache_bulk_started=app.cache_bulk_active=1; app.cache_bulk_index=0; app.cache_bulk_original=app.current_folder;
          if (app.current_folder) { cache_bulk_select(0); return; }
       }
@@ -223,10 +223,10 @@ static void cache_drive(void)
       return;
    }
    if (cache_submit(&q)<0) {
-      if (q.op==EFLMAIL_CACHE_OBSERVED_SEEN) { app.observed_pending=app.observed_count=0;app.unread_stale=1;seen_controls(); }
+      if (q.op==BEACON_CACHE_OBSERVED_SEEN) { app.observed_pending=app.observed_count=0;app.unread_stale=1;seen_controls(); }
       app.requested_uid=0;
-      if (q.op==EFLMAIL_CACHE_LABEL) { labels_reset(); content_notice_set("Location confirmed on server; local save could not start. Reload to reconcile."); eflmail_connection_actions_resume(app.conn); }
-      if (q.op==EFLMAIL_CACHE_SEEN) {
+      if (q.op==BEACON_CACHE_LABEL) { labels_reset(); content_notice_set("Location confirmed on server; local save could not start. Reload to reconcile."); eflmail_connection_actions_resume(app.conn); }
+      if (q.op==BEACON_CACHE_SEEN) {
          app.seen_pending=0; content_notice_set("Server confirmed the read state, but local refresh could not start. Reload to reconcile."); seen_controls();
       }
       cache_status("Could not queue cache operation");
@@ -252,7 +252,7 @@ static void conn_on_raw_body(void *data,uint64_t serial,unsigned long uid,const 
    UI_SCOPE((Eflmail_App *)data);
    (void)data;
    if (!app.body_cache || app.offline_mode || serial!=app.history_serial) return;
-   Eflmail_Offline_Request q={.op=error ? EFLMAIL_CACHE_ERROR : EFLMAIL_CACHE_PUT,.scope=app.history_state.scope,
+   Eflmail_Offline_Request q={.op=error ? BEACON_CACHE_ERROR : BEACON_CACHE_PUT,.scope=app.history_state.scope,
       .serial=serial,.uid=(uint32_t)uid,.raw=raw,.length=length,.error=error ? "Message could not be downloaded completely; retry after reconnecting" : NULL};
    if (eflmail_offline_submit(app.body_cache,&q)<0) cache_status("Body was read online but could not be saved to the cache");
 }
@@ -266,20 +266,20 @@ static void cache_queue_command(Eflmail_Offline_Request q)
 static void on_cache_pause(void *data,Evas_Object *obj,void *event)
 {
    (void)obj; (void)event; app.cache_paused=(int)(intptr_t)data;
-   if (!app.cache_paused) { app.cache_failed=0; cache_queue_command((Eflmail_Offline_Request){.op=EFLMAIL_CACHE_RETRY}); }
+   if (!app.cache_paused) { app.cache_failed=0; cache_queue_command((Eflmail_Offline_Request){.op=BEACON_CACHE_RETRY}); }
    cache_status(NULL);
 }
 static void on_cache_clear(void *data,Evas_Object *obj,void *event)
 {
    (void)data; (void)obj; (void)event;
-   cache_queue_command((Eflmail_Offline_Request){.op=EFLMAIL_CACHE_CLEAR});
+   cache_queue_command((Eflmail_Offline_Request){.op=BEACON_CACHE_CLEAR});
 }
 static void on_cache_pin(void *data,Evas_Object *obj,void *event)
 {
    (void)obj; (void)event;
    if (!app.selected_uid) { cache_status("Select a message first"); return; }
    app.cache_failed=0;
-   cache_queue_command((Eflmail_Offline_Request){.op=EFLMAIL_CACHE_PIN,.uid=(uint32_t)app.selected_uid,.pin=(int)(intptr_t)data});
+   cache_queue_command((Eflmail_Offline_Request){.op=BEACON_CACHE_PIN,.uid=(uint32_t)app.selected_uid,.pin=(int)(intptr_t)data});
 }
 static void on_cache_policy(void *data,Evas_Object *obj,void *event)
 {
@@ -287,12 +287,12 @@ static void on_cache_policy(void *data,Evas_Object *obj,void *event)
    int account=(int)(intptr_t)data,mode=elm_radio_value_get(app.cache_policy_radio);
    char *n=elm_entry_markup_to_utf8(elm_entry_entry_get(app.cache_recent_entry)),*end=NULL;
    unsigned long recent=strtoul(n ? n : "",&end,10);
-   if (!n || !*n || !end || *end || recent<1 || recent>1000000 || (account && mode==EFLMAIL_OFFLINE_INHERIT)) {
+   if (!n || !*n || !end || *end || recent<1 || recent>1000000 || (account && mode==BEACON_OFFLINE_INHERIT)) {
       free(n); cache_status("Choose a retention mode and a count from 1 to 1000000; account settings cannot inherit"); return;
    }
    free(n); app.cache_failed=0;
    if (account) { app.cache_bulk_started=0; app.cache_bulk_active=0; }
-   cache_queue_command((Eflmail_Offline_Request){.op=EFLMAIL_CACHE_POLICY,.account_policy=account,.policy={mode,(unsigned)recent}});
+   cache_queue_command((Eflmail_Offline_Request){.op=BEACON_CACHE_POLICY,.account_policy=account,.policy={mode,(unsigned)recent}});
 }
 static void on_cache_budget(void *data,Evas_Object *obj,void *event)
 {
@@ -300,7 +300,7 @@ static void on_cache_budget(void *data,Evas_Object *obj,void *event)
    char *n=elm_entry_markup_to_utf8(elm_entry_entry_get(app.cache_budget_entry)),*end=NULL;
    unsigned long long mb=strtoull(n ? n : "",&end,10);
    if (!n || !*n || !end || *end || *n=='-' || mb>1000000) { free(n); cache_status("Enter a cache budget from 0 to 1000000 MB"); return; }
-   free(n); app.cache_failed=0; cache_queue_command((Eflmail_Offline_Request){.op=EFLMAIL_CACHE_BUDGET,.budget=mb*1000000});
+   free(n); app.cache_failed=0; cache_queue_command((Eflmail_Offline_Request){.op=BEACON_CACHE_BUDGET,.budget=mb*1000000});
 }
 static void cache_popup_deleted(void *data,Evas *evas,Evas_Object *obj,void *event)
 {
@@ -343,7 +343,7 @@ static void on_cache_toggle(void *data,Evas_Object *obj,void *event)
    if (concurrent_enabled) { if (app.offline_mode) multi_connect(current_app);else multi_offline(current_app);return; }
    if (app.cache_popup) evas_object_del(app.cache_popup);
    if (app.offline_mode) {
-      if (app.google_email) { char *email=strdup(app.google_email); google_begin(EFLMAIL_GOOGLE_CONNECT,email,NULL,NULL,0); free(email); }
+      if (app.google_email) { char *email=strdup(app.google_email); google_begin(BEACON_GOOGLE_CONNECT,email,NULL,NULL,0); free(email); }
       else if (app.registry && *app.storage_id) registry_reconnect();
       else if (app.config_path) { char *path=strdup(app.config_path); start_connection(path); free(path); }
       return;
@@ -357,7 +357,7 @@ static void on_cache_settings(void *data,Evas_Object *obj,void *event)
    (void)data; (void)obj; (void)event;
    if (!app.account_ready) { conn_on_status(&app,"Add an account before configuring offline storage"); return; }
    if (app.cache_popup) { elm_win_raise(app.cache_popup); return; }
-   Evas_Object *win=elm_win_util_standard_add("eflmail-offline","Offline storage"); app.cache_popup=win;
+   Evas_Object *win=elm_win_util_standard_add("beacon-offline","Offline storage"); app.cache_popup=win;
    elm_win_autodel_set(win,EINA_TRUE); evas_object_event_callback_add(win,EVAS_CALLBACK_DEL,cache_popup_deleted,NULL);
    Evas_Object *scroll=elm_scroller_add(win); app.cache_scroll=scroll; fill(scroll); elm_win_resize_object_add(win,scroll);
    Evas_Object *box=elm_box_add(win); evas_object_size_hint_weight_set(box,EVAS_HINT_EXPAND,0); evas_object_size_hint_align_set(box,EVAS_HINT_FILL,EVAS_HINT_FILL);
@@ -389,7 +389,7 @@ static void on_cache_settings(void *data,Evas_Object *obj,void *event)
    app.cache_recent_entry=google_entry(box,"N recent messages",n,0);
    Evas_Object *row=elm_box_add(box); elm_box_horizontal_set(row,EINA_TRUE); evas_object_show(row); elm_box_pack_end(box,row);
    cache_button(row,"Apply to folder",on_cache_policy,NULL); cache_button(row,"Apply account default",on_cache_policy,(void *)1);
-   snprintf(n,sizeof n,"%llu",(unsigned long long)((app.cache_stats.policy.recent ? app.cache_stats.budget : EFLMAIL_CACHE_DEFAULT_BUDGET)/1000000));
+   snprintf(n,sizeof n,"%llu",(unsigned long long)((app.cache_stats.policy.recent ? app.cache_stats.budget : BEACON_CACHE_DEFAULT_BUDGET)/1000000));
    caption=elm_label_add(box); elm_object_text_set(caption,"Cache budget in MB (1000 MB = 1 GB)"); evas_object_show(caption); elm_box_pack_end(box,caption);
    app.cache_budget_entry=google_entry(box,"Evictable cache budget in MB (1000 MB = 1 GB)",n,0);
    cache_button(box,"Set cache budget",on_cache_budget,NULL);

@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_CONNECTION_H
-#define EFLMAIL_CONNECTION_H
+#ifndef BEACON_CONNECTION_H
+#define BEACON_CONNECTION_H
 #include <stdint.h>
 #include <stddef.h>
 #include "message.h"
@@ -35,11 +35,11 @@ typedef struct {
 } Eflmail_History_Page;
 
 typedef enum {
-   EFLMAIL_ACTION_CONFIRMED=0, EFLMAIL_ACTION_FAILED,
-   EFLMAIL_ACTION_UNCERTAIN, EFLMAIL_ACTION_CANCELLED
+   BEACON_ACTION_CONFIRMED=0, BEACON_ACTION_FAILED,
+   BEACON_ACTION_UNCERTAIN, BEACON_ACTION_CANCELLED
 } Eflmail_Action_Result;
-typedef enum { EFLMAIL_LABEL_ARCHIVE=1,EFLMAIL_LABEL_REMOVE=2,EFLMAIL_LABEL_TRASH=3 } Eflmail_Label_Action;
-enum { EFLMAIL_FOLDER_ALL=1,EFLMAIL_FOLDER_TRASH=2,EFLMAIL_FOLDER_JUNK=4,EFLMAIL_FOLDER_DRAFTS=8,EFLMAIL_FOLDER_SENT=16 };
+typedef enum { BEACON_LABEL_ARCHIVE=1,BEACON_LABEL_REMOVE=2,BEACON_LABEL_TRASH=3 } Eflmail_Label_Action;
+enum { BEACON_FOLDER_ALL=1,BEACON_FOLDER_TRASH=2,BEACON_FOLDER_JUNK=4,BEACON_FOLDER_DRAFTS=8,BEACON_FOLDER_SENT=16 };
 typedef struct {
    uint64_t serial; uint32_t uid;
    Eflmail_Label_Action action; Eflmail_Action_Result result;
@@ -153,4 +153,4 @@ int eflmail_connection_options_set(Eflmail_Connection *conn, double timeout,
 /* Free the connection and its Ecore_Con server. */
 void eflmail_connection_free(Eflmail_Connection *conn);
 
-#endif /* EFLMAIL_CONNECTION_H */
+#endif /* BEACON_CONNECTION_H */

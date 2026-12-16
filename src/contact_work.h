@@ -1,12 +1,12 @@
-#ifndef EFLMAIL_CONTACT_WORK_H
-#define EFLMAIL_CONTACT_WORK_H
+#ifndef BEACON_CONTACT_WORK_H
+#define BEACON_CONTACT_WORK_H
 #include "contact_book.h"
 #include <stdint.h>
 
 typedef struct Eflmail_Contact_Work Eflmail_Contact_Work;
 typedef enum {
-   EFLMAIL_CONTACT_PAGE, EFLMAIL_CONTACT_LOAD,
-   EFLMAIL_CONTACT_SAVE, EFLMAIL_CONTACT_DELETE
+   BEACON_CONTACT_PAGE, BEACON_CONTACT_LOAD,
+   BEACON_CONTACT_SAVE, BEACON_CONTACT_DELETE
 } Eflmail_Contact_Operation;
 typedef struct {
    Eflmail_Contact_Operation op;

@@ -10,7 +10,7 @@
 #include <string.h>
 static Eflmail_Compose *composer;
 static Evas_Object *parent;
-static char directory[]="/tmp/eflmail-attachment-close-XXXXXX",path[512],identity[33];
+static char directory[]="/tmp/beacon-attachment-close-XXXXXX",path[512],identity[33];
 static char first[33],last[33];
 static struct stat fixture;
 static pthread_t main_thread;

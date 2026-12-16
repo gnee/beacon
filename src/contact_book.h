@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_CONTACT_BOOK_H
-#define EFLMAIL_CONTACT_BOOK_H
+#ifndef BEACON_CONTACT_BOOK_H
+#define BEACON_CONTACT_BOOK_H
 
 #include <glib.h>
 
@@ -21,10 +21,10 @@ G_BEGIN_DECLS
  *   contact id may exist in different books without leakage.
  * - Storage lives in an isolated contacts database (contacts.db) inside an
  *   explicitly supplied, existing, user-owned, private directory. The module
- *   never touches eflmail accounts.sqlite and never migrates it. A database
+ *   never touches beacon accounts.sqlite and never migrates it. A database
  *   that is not this module's (wrong application id, unknown or future
  *   schema version, unexpected tables) is refused with
- *   EFLMAIL_CONTACT_BOOK_SCHEMA before any write; no lossy rewrite or
+ *   BEACON_CONTACT_BOOK_SCHEMA before any write; no lossy rewrite or
  *   migration is ever performed.
  * - Matching behaviour (Unicode case folding, canonical equivalence,
  *   whitespace collapsing, accent preservation) is inherited unchanged from
@@ -39,7 +39,7 @@ G_BEGIN_DECLS
  *   can be added additively later without changing this API's semantics.
  * - All APIs block and are single-threaded per handle. There is no external
  *   synchronization. Calling any operation from a thread other than the one
- *   that opened the book returns EFLMAIL_CONTACT_BOOK_THREAD and does nothing
+ *   that opened the book returns BEACON_CONTACT_BOOK_THREAD and does nothing
  *   else.
  * - Search pages are produced by a simple bounded linear worker scan that
  *   examines rows in stable id order until enough matches are found; no
@@ -47,45 +47,45 @@ G_BEGIN_DECLS
  */
 
 /* Length (excluding NUL) of every hex identifier: book id and contact id. */
-#define EFLMAIL_CONTACT_BOOK_ID_LEN 32
+#define BEACON_CONTACT_BOOK_ID_LEN 32
 
 /* Maximum stored sizes, in bytes. */
-#define EFLMAIL_CONTACT_BOOK_MAX_NAME_BYTES  4096
-#define EFLMAIL_CONTACT_BOOK_MAX_EMAIL_BYTES  998
+#define BEACON_CONTACT_BOOK_MAX_NAME_BYTES  4096
+#define BEACON_CONTACT_BOOK_MAX_EMAIL_BYTES  998
 
 /* Maximum accepted search query size, in bytes. */
-#define EFLMAIL_CONTACT_BOOK_MAX_QUERY_BYTES 4096
+#define BEACON_CONTACT_BOOK_MAX_QUERY_BYTES 4096
 
 /* Maximum rows per page; page() rejects larger limits. */
-#define EFLMAIL_CONTACT_BOOK_PAGE_LIMIT_MAX  50
+#define BEACON_CONTACT_BOOK_PAGE_LIMIT_MAX  50
 
 typedef enum
 {
   /* Operation succeeded. */
-  EFLMAIL_CONTACT_BOOK_OK = 0,
+  BEACON_CONTACT_BOOK_OK = 0,
   /* A well-formed id (or book) was not present in this book. */
-  EFLMAIL_CONTACT_BOOK_NOT_FOUND,
+  BEACON_CONTACT_BOOK_NOT_FOUND,
   /* An argument failed validation (bad id, bad limit, invalid UTF-8,
    * oversized or control-character-laden text, ...). */
-  EFLMAIL_CONTACT_BOOK_INVALID,
+  BEACON_CONTACT_BOOK_INVALID,
   /* The database was locked by another connection; nothing was changed.
    * The caller may retry later; committed contents are preserved. */
-  EFLMAIL_CONTACT_BOOK_BUSY,
+  BEACON_CONTACT_BOOK_BUSY,
   /* The cancellation callback fired before anything was changed.
    * Previously committed contents are preserved. */
-  EFLMAIL_CONTACT_BOOK_CANCELLED,
+  BEACON_CONTACT_BOOK_CANCELLED,
   /* The database file exists but is not a usable version of this module's
    * schema: wrong application id, unknown/future schema version, unexpected
    * tables/columns, or stored values that violate the documented invariants
    * (for example embedded NUL or invalid UTF-8). Nothing is migrated,
    * truncated or rewritten. */
-  EFLMAIL_CONTACT_BOOK_SCHEMA,
+  BEACON_CONTACT_BOOK_SCHEMA,
   /* The operation was attempted from a thread other than the one that owns
    * the handle. Nothing was changed. */
-  EFLMAIL_CONTACT_BOOK_THREAD,
+  BEACON_CONTACT_BOOK_THREAD,
   /* A filesystem or database error occurred (missing/inaccessible directory,
    * unopenable database, I/O failure, ...). Nothing was changed. */
-  EFLMAIL_CONTACT_BOOK_IO
+  BEACON_CONTACT_BOOK_IO
 } Eflmail_ContactBookStatus;
 
 /* Opaque handle, bound to one book id and owned by the opening thread. */
@@ -108,7 +108,7 @@ typedef struct _Eflmail_Contact_Book Eflmail_Contact_Book;
  */
 typedef struct
 {
-  char   id[EFLMAIL_CONTACT_BOOK_ID_LEN + 1];
+  char   id[BEACON_CONTACT_BOOK_ID_LEN + 1];
   char  *display_name;
   char  *email;
 } Eflmail_Contact;
@@ -169,7 +169,7 @@ void eflmail_contact_book_page_free (Eflmail_ContactPage *page);
  * Return value: %TRUE on success; %FALSE only if the system RNG is
  * unavailable (in which case @out_id is left untouched).
  */
-gboolean eflmail_contact_book_generate_id (char out_id[EFLMAIL_CONTACT_BOOK_ID_LEN + 1]);
+gboolean eflmail_contact_book_generate_id (char out_id[BEACON_CONTACT_BOOK_ID_LEN + 1]);
 
 /*
  * eflmail_contact_book_open():
@@ -181,22 +181,22 @@ gboolean eflmail_contact_book_generate_id (char out_id[EFLMAIL_CONTACT_BOOK_ID_L
  *
  * Opens (creating if needed) the isolated contacts database
  * "<dir_path>/contacts.db" bound to @book_id. The directory must already
- * exist, be user-owned and private, otherwise %EFLMAIL_CONTACT_BOOK_IO is
+ * exist, be user-owned and private, otherwise %BEACON_CONTACT_BOOK_IO is
  * returned. A new or empty database file is created owner-only (0600) and
  * initialised with this module's schema; an existing file is re-tightened
  * to 0600. A file that is not this module's database (foreign application
  * id, unknown/future schema version, unexpected tables) is refused with
- * %EFLMAIL_CONTACT_BOOK_SCHEMA before any write, without migration or
+ * %BEACON_CONTACT_BOOK_SCHEMA before any write, without migration or
  * rewrite. accounts.sqlite is never opened, created or migrated by this
  * module; the contacts database is this experiment's integration proposal
  * only, pending main-developer review.
  *
  * The returned handle is owned by the calling thread for its whole lifetime.
  *
- * Return value: %EFLMAIL_CONTACT_BOOK_OK on success; otherwise one of
- * %EFLMAIL_CONTACT_BOOK_INVALID (bad arguments),
- * %EFLMAIL_CONTACT_BOOK_IO (directory/file problems),
- * %EFLMAIL_CONTACT_BOOK_SCHEMA (wrong/unexpected database), with
+ * Return value: %BEACON_CONTACT_BOOK_OK on success; otherwise one of
+ * %BEACON_CONTACT_BOOK_INVALID (bad arguments),
+ * %BEACON_CONTACT_BOOK_IO (directory/file problems),
+ * %BEACON_CONTACT_BOOK_SCHEMA (wrong/unexpected database), with
  * *out_book set to %NULL.
  */
 Eflmail_ContactBookStatus
@@ -220,9 +220,9 @@ void eflmail_contact_book_close (Eflmail_Contact_Book *book);
  * @contact: the contact to store. @contact->id must be exactly 32 lowercase
  *   hex characters (use eflmail_contact_book_generate_id() for new
  *   contacts); @contact->display_name may be %NULL or empty and must be
- *   valid UTF-8 of at most %EFLMAIL_CONTACT_BOOK_MAX_NAME_BYTES bytes;
+ *   valid UTF-8 of at most %BEACON_CONTACT_BOOK_MAX_NAME_BYTES bytes;
  *   @contact->email must be valid UTF-8, non-empty, at most
- *   %EFLMAIL_CONTACT_BOOK_MAX_EMAIL_BYTES bytes and free of control
+ *   %BEACON_CONTACT_BOOK_MAX_EMAIL_BYTES bytes and free of control
  *   characters (see the header note: this is not an RFC mailbox validator).
  *   Original bytes are stored verbatim; no normalisation is applied.
  * @cancel: (nullable) (scope call): checked before writing and inside the
@@ -235,8 +235,8 @@ void eflmail_contact_book_close (Eflmail_Contact_Book *book);
  * single transaction; if it is cancelled, busy or fails, the previously
  * committed contents are preserved.
  *
- * Return value: %EFLMAIL_CONTACT_BOOK_OK on success; otherwise
- * %EFLMAIL_CONTACT_BOOK_INVALID, _THREAD, _CANCELLED, _BUSY, _SCHEMA or _IO.
+ * Return value: %BEACON_CONTACT_BOOK_OK on success; otherwise
+ * %BEACON_CONTACT_BOOK_INVALID, _THREAD, _CANCELLED, _BUSY, _SCHEMA or _IO.
  */
 Eflmail_ContactBookStatus
 eflmail_contact_book_save (Eflmail_Contact_Book        *book,
@@ -253,11 +253,11 @@ eflmail_contact_book_save (Eflmail_Contact_Book        *book,
  *   eflmail_contact_book_contact_free(). On success its id, display_name
  *   and email are filled with owned copies of the stored bytes (the stored
  *   values are re-validated on read; corrupt stored data is refused with
- *   %EFLMAIL_CONTACT_BOOK_SCHEMA and never silently truncated).
+ *   %BEACON_CONTACT_BOOK_SCHEMA and never silently truncated).
  *
- * Return value: %EFLMAIL_CONTACT_BOOK_OK when found;
- * %EFLMAIL_CONTACT_BOOK_NOT_FOUND when the id is absent from this book;
- * otherwise %EFLMAIL_CONTACT_BOOK_INVALID, _THREAD, _SCHEMA or _IO.
+ * Return value: %BEACON_CONTACT_BOOK_OK when found;
+ * %BEACON_CONTACT_BOOK_NOT_FOUND when the id is absent from this book;
+ * otherwise %BEACON_CONTACT_BOOK_INVALID, _THREAD, _SCHEMA or _IO.
  */
 Eflmail_ContactBookStatus
 eflmail_contact_book_load (Eflmail_Contact_Book  *book,
@@ -276,9 +276,9 @@ eflmail_contact_book_load (Eflmail_Contact_Book  *book,
  * unaffected. The delete is transactional; cancellation, busy or failure
  * preserve previously committed contents.
  *
- * Return value: %EFLMAIL_CONTACT_BOOK_OK when a row was deleted;
- * %EFLMAIL_CONTACT_BOOK_NOT_FOUND when the id is absent from this book;
- * otherwise %EFLMAIL_CONTACT_BOOK_INVALID, _THREAD, _CANCELLED, _BUSY,
+ * Return value: %BEACON_CONTACT_BOOK_OK when a row was deleted;
+ * %BEACON_CONTACT_BOOK_NOT_FOUND when the id is absent from this book;
+ * otherwise %BEACON_CONTACT_BOOK_INVALID, _THREAD, _CANCELLED, _BUSY,
  * _SCHEMA or _IO.
  */
 Eflmail_ContactBookStatus
@@ -293,9 +293,9 @@ eflmail_contact_book_delete (Eflmail_Contact_Book        *book,
  * @after_id: %NULL to start from the beginning of the book, or exactly 32
  *   lowercase hex characters; rows with an id <= @after_id are skipped
  *   (exclusive cursor).
- * @limit: 1..%EFLMAIL_CONTACT_BOOK_PAGE_LIMIT_MAX (50).
+ * @limit: 1..%BEACON_CONTACT_BOOK_PAGE_LIMIT_MAX (50).
  * @query: %NULL to browse all contacts in the book. Otherwise a search
- *   query: valid UTF-8 of at most %EFLMAIL_CONTACT_BOOK_MAX_QUERY_BYTES
+ *   query: valid UTF-8 of at most %BEACON_CONTACT_BOOK_MAX_QUERY_BYTES
  *   bytes, matched with contact_matches() against each row's display name
  *   and e-mail (a term may match either field; accents are preserved;
  *   canonically equivalent spellings match). An empty or whitespace-only
@@ -314,8 +314,8 @@ eflmail_contact_book_delete (Eflmail_Contact_Book        *book,
  * held in memory. This is a blocking linear scan: no responsiveness claim is
  * made. Never call from a GUI thread.
  *
- * Return value: %EFLMAIL_CONTACT_BOOK_OK on success; otherwise
- * %EFLMAIL_CONTACT_BOOK_INVALID, _THREAD, _CANCELLED, _BUSY, _SCHEMA or _IO.
+ * Return value: %BEACON_CONTACT_BOOK_OK on success; otherwise
+ * %BEACON_CONTACT_BOOK_INVALID, _THREAD, _CANCELLED, _BUSY, _SCHEMA or _IO.
  */
 Eflmail_ContactBookStatus
 eflmail_contact_book_page (Eflmail_Contact_Book        *book,
@@ -328,4 +328,4 @@ eflmail_contact_book_page (Eflmail_Contact_Book        *book,
 
 G_END_DECLS
 
-#endif /* EFLMAIL_CONTACT_BOOK_H */
+#endif /* BEACON_CONTACT_BOOK_H */

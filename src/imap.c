@@ -143,7 +143,7 @@ parse_line(Eflmail_Imap_Parser *p, const char *line)
 
    if (line[0] == '+' && (line[1] == ' ' || line[1] == 0))
    {
-      r->kind = EFLMAIL_IMAP_CONT;
+      r->kind = BEACON_IMAP_CONT;
       r->number = -1;
       r->rest = xstrdup(line + (line[1] ? 2 : 1));
       queue_pending(p);
@@ -152,19 +152,19 @@ parse_line(Eflmail_Imap_Parser *p, const char *line)
 
    if (line[0] == '*' && (line[1] == ' ' || line[1] == '\0'))
    {
-      r->kind = EFLMAIL_IMAP_UNTAGGED;
+      r->kind = BEACON_IMAP_UNTAGGED;
       parse_fields(r, line[1] == ' ' ? line + 2 : line + 1);
    }
    else if (line[0] != '*' && line[0] != '+' && strchr(line, ' '))
    {
       char *sp = strchr(line, ' ');
-      r->kind = EFLMAIL_IMAP_TAGGED;
+      r->kind = BEACON_IMAP_TAGGED;
       r->tag = dup_range(line, (size_t)(sp - line));
       parse_fields(r, sp + 1);
    }
    else
    {
-      r->kind = EFLMAIL_IMAP_MALFORMED;
+      r->kind = BEACON_IMAP_MALFORMED;
       r->number = -1;
       r->rest = xstrdup(line);
       queue_pending(p);

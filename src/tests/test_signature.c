@@ -14,7 +14,7 @@ static int import(const char *path,const char *html,Eflmail_Signature *out)
 { write_file(path,html,strlen(html));char *error=NULL;int rc=eflmail_signature_import(path,"\"Work\" <me@EXAMPLE.invalid>",0,NULL,out,&error);if (rc) fprintf(stderr,"IMPORT-ERR: %s\n",error?error:"(none)");free(error);return rc; }
 int main(void)
 {
-   char *dir=g_dir_make_tmp("eflmail-signature-XXXXXX",NULL);assert(dir);char *path=g_build_filename(dir,"input.html",NULL),*image=g_build_filename(dir,"logo.png",NULL);
+   char *dir=g_dir_make_tmp("beacon-signature-XXXXXX",NULL);assert(dir);char *path=g_build_filename(dir,"input.html",NULL),*image=g_build_filename(dir,"logo.png",NULL);
    unsigned char *png=NULL;size_t png_n=0;
    assert(!eflmail_base64_decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",92,&png,&png_n));
    write_file(image,png,png_n);char *png_b64=g_base64_encode(png,png_n);free(png);

@@ -25,13 +25,13 @@ class Peer(http.server.BaseHTTPRequestHandler):
         self.send_response(200);self.send_header('Content-Type','image/png');self.send_header('Content-Length',str(len(png)));self.end_headers();self.wfile.write(png)
     def log_message(self,*args): pass
 
-with tempfile.TemporaryDirectory(prefix='eflmail-html-') as tmp,http.server.ThreadingHTTPServer(('127.0.0.1',0),Peer) as server:
+with tempfile.TemporaryDirectory(prefix='beacon-html-') as tmp,http.server.ThreadingHTTPServer(('127.0.0.1',0),Peer) as server:
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
     root=pathlib.Path(tmp);prefs=root/'prefs';prefs.mkdir(mode=0o700)
     local=root/'local.png';local.write_bytes(png)
     base=f'http://127.0.0.1:{server.server_port}'
     html=f'''<!doctype html><html><head><title>Synthetic layout</title>
-    <meta http-equiv="refresh" content="0;url=eflmail://message/">
+    <meta http-equiv="refresh" content="0;url=beacon://message/">
     <meta http-equiv="Content-Security-Policy" content="default-src * 'unsafe-inline' data: file: cid:">
     <style>@import url('{base}/css'); @font-face{{font-family:hostile;src:url('{base}/font')}}
     body{{font-family:sans-serif;padding:24px;color:#213545;background:white}}
@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory(prefix='eflmail-html-') as tmp,http.server.Thre
     <form action="{base}/form"><button>Blocked form</button></form></body></html>'''
     bundle={'html':html,'images':[{'cid':'picture','type':'image/png','data':base64.b64encode(png).decode()}],
             'account':'a'*32,'sender':'Synthetic <fixture@example.invalid>','offline':False}
-    capture_dir=os.environ.get('EFLMAIL_UI_SCREENSHOTS')
+    capture_dir=os.environ.get('BEACON_UI_SCREENSHOTS')
     embedded='--embedded' in sys.argv
     capture_only='--capture-only' in sys.argv
     desktop_input='--desktop-input' in sys.argv
@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix='eflmail-html-') as tmp,http.server.Thre
         # its installed browser. Dispatcher tests use the private registry below.
         env=os.environ.copy();handler_record=root/'unused-handler-record'
         for key in list(env):
-            if key.startswith('EFLMAIL_') or key.lower() in ('http_proxy','https_proxy','all_proxy'):env.pop(key,None)
+            if key.startswith('BEACON_') or key.lower() in ('http_proxy','https_proxy','all_proxy'):env.pop(key,None)
         env.update(GIO_USE_PROXY_RESOLVER='dummy',GSETTINGS_BACKEND='memory',NO_PROXY='127.0.0.1,localhost')
     else:env,handler_record=isolated_handlers(root)
     env.pop('WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS',None)

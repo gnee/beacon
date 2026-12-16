@@ -15,7 +15,7 @@ typedef struct { GByteArray *data;const atomic_bool *cancel; } Download;
 static size_t receive(char *bytes,size_t size,size_t count,void *data)
 {
    Download *d=data;if (stopped(d->cancel) || (size && count>G_MAXSIZE/size)) return 0;
-   size_t n=size*count;if (n>EFLMAIL_SIGNATURE_ASSET_MAX-d->data->len) return 0;
+   size_t n=size*count;if (n>BEACON_SIGNATURE_ASSET_MAX-d->data->len) return 0;
    g_byte_array_append(d->data,(const guint8 *)bytes,n);return n;
 }
 static int progress(void *data,curl_off_t a,curl_off_t b,curl_off_t c,curl_off_t d)
@@ -30,7 +30,7 @@ static int fetch(const char *url,const atomic_bool *cancel,Eflmail_Attachment *f
    curl_easy_setopt(curl,CURLOPT_URL,url);curl_easy_setopt(curl,CURLOPT_PROTOCOLS_STR,"https");
    curl_easy_setopt(curl,CURLOPT_FOLLOWLOCATION,0L);curl_easy_setopt(curl,CURLOPT_SSL_VERIFYPEER,1L);curl_easy_setopt(curl,CURLOPT_SSL_VERIFYHOST,2L);
    curl_easy_setopt(curl,CURLOPT_NOPROXY,"*");curl_easy_setopt(curl,CURLOPT_NETRC,CURL_NETRC_IGNORED);curl_easy_setopt(curl,CURLOPT_NOSIGNAL,1L);
-   curl_easy_setopt(curl,CURLOPT_CONNECTTIMEOUT,5L);curl_easy_setopt(curl,CURLOPT_TIMEOUT,20L);curl_easy_setopt(curl,CURLOPT_MAXFILESIZE_LARGE,(curl_off_t)EFLMAIL_SIGNATURE_ASSET_MAX);
+   curl_easy_setopt(curl,CURLOPT_CONNECTTIMEOUT,5L);curl_easy_setopt(curl,CURLOPT_TIMEOUT,20L);curl_easy_setopt(curl,CURLOPT_MAXFILESIZE_LARGE,(curl_off_t)BEACON_SIGNATURE_ASSET_MAX);
    curl_easy_setopt(curl,CURLOPT_WRITEFUNCTION,receive);curl_easy_setopt(curl,CURLOPT_WRITEDATA,&d);
    curl_easy_setopt(curl,CURLOPT_NOPROGRESS,0L);curl_easy_setopt(curl,CURLOPT_XFERINFOFUNCTION,progress);curl_easy_setopt(curl,CURLOPT_XFERINFODATA,(void *)cancel);
    CURLcode rc=curl_easy_perform(curl);long status=0;curl_easy_getinfo(curl,CURLINFO_RESPONSE_CODE,&status);curl_easy_cleanup(curl);
@@ -63,7 +63,7 @@ static int data_uri_image(const char *src,Eflmail_Attachment *file,char **error)
        memcmp(comma-(strlen(header)-1),header,strlen(header)))
       return fail(error,"Signature data URIs must be base64-encoded PNG, JPEG or GIF images.");
    size_t encoded_n=strlen(comma+1);
-   if (encoded_n>4u*((EFLMAIL_SIGNATURE_ASSET_MAX+2u)/3u)+4u)
+   if (encoded_n>4u*((BEACON_SIGNATURE_ASSET_MAX+2u)/3u)+4u)
       return fail(error,"Signature images are limited to 2 MiB each.");
    unsigned char *bytes=NULL;size_t length=0;
    if (eflmail_base64_decode(comma+1,encoded_n,&bytes,&length))
@@ -75,7 +75,7 @@ static int resolve(void *data,const char *src,const char *alt,char **error)
    (void)alt;Import *in=data;Eflmail_Signature *s=in->signature;
    if (stopped(in->cancel)) return fail(error,"Signature import cancelled.");
    gpointer found=g_hash_table_lookup(in->resolved,src);if (found) return GPOINTER_TO_INT(found)-1;
-   if (s->count==EFLMAIL_SIGNATURE_ASSETS_MAX) return fail(error,"A signature can contain at most four images.");
+   if (s->count==BEACON_SIGNATURE_ASSETS_MAX) return fail(error,"A signature can contain at most four images.");
    Eflmail_Attachment file={0};
    if (!g_ascii_strncasecmp(src,"data:image/",11)) {
       if (data_uri_image(src,&file,error)) return -1;
@@ -91,11 +91,11 @@ static int resolve(void *data,const char *src,const char *alt,char **error)
       if (!*src || strstr(src,":") || src[0]=='/' || src[0]=='\\') return fail(error,"Use relative local image files or explicitly downloaded HTTPS images.");
       if (local_image(in,src,&file,error)) return -1;
    }
-   const char *type=file.length<=EFLMAIL_SIGNATURE_ASSET_MAX ? eflmail_signature_image_type(file.data,file.length,NULL,NULL) : NULL;
+   const char *type=file.length<=BEACON_SIGNATURE_ASSET_MAX ? eflmail_signature_image_type(file.data,file.length,NULL,NULL) : NULL;
    if (!type) { eflmail_attachment_clear(&file);return fail(error,"Signature images must be PNG, JPEG or GIF files of at most 2 MiB each."); }
    size_t total=file.length;for (size_t i=0;i<s->count;i++) total+=s->assets[i].file.length;
-   if (total>EFLMAIL_SIGNATURE_TOTAL_MAX) { eflmail_attachment_clear(&file);return fail(error,"Signature images exceed the 4 MiB total limit."); }
-   char *digest=g_compute_checksum_for_data(G_CHECKSUM_SHA256,file.data,file.length),*cid=g_strdup_printf("signature-%s@eflmail.invalid",digest);free(digest);
+   if (total>BEACON_SIGNATURE_TOTAL_MAX) { eflmail_attachment_clear(&file);return fail(error,"Signature images exceed the 4 MiB total limit."); }
+   char *digest=g_compute_checksum_for_data(G_CHECKSUM_SHA256,file.data,file.length),*cid=g_strdup_printf("signature-%s@beacon.invalid",digest);free(digest);
    for (size_t i=0;i<s->count;i++) if (!strcmp(cid,s->assets[i].cid)) { free(cid);eflmail_attachment_clear(&file);g_hash_table_insert(in->resolved,g_strdup(src),GINT_TO_POINTER((int)i+1));return (int)i; }
    free(file.name);free(file.type);file.type=g_strdup(type);
    file.name=g_strdup_printf("signature-%zu.%s",s->count,!strcmp(type,"image/png") ? "png" : !strcmp(type,"image/jpeg") ? "jpg" : "gif");
@@ -107,7 +107,7 @@ int eflmail_signature_import(const char *path,const char *identity,int download,
    Eflmail_Signature s={0};s.identity=eflmail_signature_identity(identity);
    if (!path || !out || !s.identity) { eflmail_signature_clear(&s);return fail(error,"Choose one valid sender identity and an HTML signature file."); }
    int fd=open(path,O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK);struct stat st;
-   if (fd<0 || fstat(fd,&st) || !S_ISREG(st.st_mode) || st.st_size<0 || (uint64_t)st.st_size>EFLMAIL_SIGNATURE_HTML_MAX) {
+   if (fd<0 || fstat(fd,&st) || !S_ISREG(st.st_mode) || st.st_size<0 || (uint64_t)st.st_size>BEACON_SIGNATURE_HTML_MAX) {
       if (fd>=0) close(fd);
       eflmail_signature_clear(&s);return fail(error,"Signature HTML must be a regular file of at most 256 KiB.");
    }

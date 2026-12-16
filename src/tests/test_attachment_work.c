@@ -56,7 +56,7 @@ static void drain(void)
 int main(void)
 {
    assert(ecore_init());main_thread=pthread_self();
-   char path[]="/tmp/eflmail-attachment-worker-XXXXXX";int fd=mkstemp(path);assert(fd>=0);
+   char path[]="/tmp/beacon-attachment-worker-XXXXXX";int fd=mkstemp(path);assert(fd>=0);
    assert(write(fd,"binary\0payload",14)==14);assert(!fstat(fd,&fixture));close(fd);
    Ecore_Timer *timer=ecore_timer_add(.001,heartbeat,NULL);
    paused=1;job=eflmail_attachment_load(path,done,NULL);assert(job);drain();

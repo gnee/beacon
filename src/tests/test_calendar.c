@@ -16,7 +16,7 @@ int main(void)
    free(text); eflmail_calendar_clear(&d);
    CHECK(eflmail_calendar_edit(&c,0,"Invalid","20260229","20260301","",&error)<0); free(error);
    CHECK(!eflmail_calendar_edit(&c,1,"All day","20261212","20261213","",&error));
-   char path[] = "/tmp/eflmail-ics-XXXXXX"; int fd = mkstemp(path); close(fd);
+   char path[] = "/tmp/beacon-ics-XXXXXX"; int fd = mkstemp(path); close(fd);
    CHECK(!eflmail_calendar_save(path,&c,&error)); CHECK(!eflmail_calendar_load(path,&d,&error)); CHECK(d.count == 2);
    unlink(path); eflmail_calendar_clear(&d);
    CHECK(!eflmail_calendar_remove(&c,0,&error) && c.count == 1);

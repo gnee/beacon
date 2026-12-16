@@ -52,7 +52,7 @@ static void deliver(Work *w)
       g->email=g_strdup(w->secret.email); g->token=w->access; w->access=NULL;
       memcpy(g->result.account_id,w->id,sizeof w->id);
       g->result.email=g->email; g->result.access_token=g->token; g->result.expires_at=w->expires;
-      g->result.revoked=w->action==EFLMAIL_GOOGLE_REVOKE;
+      g->result.revoked=w->action==BEACON_GOOGLE_REVOKE;
    }
    cleanup(w);
    if (g && g->done) g->done(g->data,g->error ? NULL : &g->result,g->error);
@@ -74,7 +74,7 @@ static void worker(void *data,Ecore_Thread *thread)
    if (w->stage==3) {
       Eflmail_Stored_Account source={0};Eflmail_Secret registration={0};char checked[33];
       rc=eflmail_store_account_get(store,w->options.client_source_id,&source);
-      if (rc || source.provider!=EFLMAIL_PROVIDER_GMAIL) fail(w,"Choose an existing Google account or enter the desktop client ID in Advanced settings");
+      if (rc || source.provider!=BEACON_PROVIDER_GMAIL) fail(w,"Choose an existing Google account or enter the desktop client ID in Advanced settings");
       else if (!eflmail_secret_get(source.id,&registration,w->cancel,&w->error)) {
          if (!registration.email || !registration.subject || !registration.client_id || !*registration.client_id ||
              g_ascii_strcasecmp(source.username,registration.email) ||
@@ -95,8 +95,8 @@ static void worker(void *data,Ecore_Thread *thread)
    char found[33]="";
    rc=eflmail_store_google_account(store,email,w->stage==1 ? w->secret.subject : NULL,found);
    if (rc) {
-      fail(w,rc==EFLMAIL_STORE_NOT_FOUND ? "No saved Google account with this address; sign in using the browser" :
-         rc==EFLMAIL_STORE_INVALID ? "Google account identity mismatch or legacy metadata; authorization was not replaced" : eflmail_store_result_string(rc));
+      fail(w,rc==BEACON_STORE_NOT_FOUND ? "No saved Google account with this address; sign in using the browser" :
+         rc==BEACON_STORE_INVALID ? "Google account identity mismatch or legacy metadata; authorization was not replaced" : eflmail_store_result_string(rc));
       goto done;
    }
    if (*w->id && strcmp(w->id,found)) { fail(w,"Account identity changed during authorization; retry"); goto done; }
@@ -125,12 +125,12 @@ static void oauth_done(void *data,const Eflmail_OAuth_Result *r,const char *erro
    if (w->error || stopped(w)) { /* Defer destruction of the OAuth callback owner. */
       w->stage=-1; launch_worker(w); return;
    }
-   if (w->action==EFLMAIL_GOOGLE_REVOKE) w->stage=2;
+   if (w->action==BEACON_GOOGLE_REVOKE) w->stage=2;
    else {
       g_free(w->access); w->access=g_strdup(r->access_token); w->expires=r->expires_at;
       if (w->secret.refresh_token) explicit_bzero(w->secret.refresh_token,strlen(w->secret.refresh_token));
       g_free(w->secret.refresh_token); w->secret.refresh_token=g_strdup(r->refresh_token);
-      if (w->action==EFLMAIL_GOOGLE_AUTHORIZE) {
+      if (w->action==BEACON_GOOGLE_AUTHORIZE) {
          w->secret.email=g_strdup(r->email); w->secret.subject=g_strdup(r->subject);
          w->secret.client_id=g_strdup(w->options.oauth.client_id); w->secret.client_secret=g_strdup(w->options.oauth.client_secret);
       }
@@ -151,7 +151,7 @@ static void worker_done(void *data,Ecore_Thread *thread)
    if (w->stage!=0 || w->error || stopped(w) || !w->owner) { deliver(w); return; }
    Eflmail_OAuth_Config config=w->options.oauth;
    config.client_id=w->secret.client_id; config.client_secret=w->secret.client_secret;
-   w->flow=w->action==EFLMAIL_GOOGLE_CONNECT ?
+   w->flow=w->action==BEACON_GOOGLE_CONNECT ?
       eflmail_oauth_refresh(&config,w->secret.refresh_token,oauth_done,w,&w->error) :
       eflmail_oauth_revoke(&config,w->secret.refresh_token,oauth_done,w,&w->error);
    if (!w->flow) deliver(w);
@@ -163,15 +163,15 @@ Eflmail_Google *eflmail_google_start(const Eflmail_Google_Options *options,Eflma
    const char *email=options ? options->oauth.login_hint : NULL;
    const char *source=options ? options->client_source_id : NULL;
    int source_valid=source && strlen(source)==32 && strspn(source,"0123456789abcdef")==32;
-   if (!options || (source && !source_valid) || action<EFLMAIL_GOOGLE_AUTHORIZE || action>EFLMAIL_GOOGLE_REVOKE || !email || !strchr(email,'@') || strlen(email)>254 || strpbrk(email," \r\n\t") ||
-       (action==EFLMAIL_GOOGLE_AUTHORIZE && (!options->oauth.client_id || !*options->oauth.client_id) && !source_valid)) {
+   if (!options || (source && !source_valid) || action<BEACON_GOOGLE_AUTHORIZE || action>BEACON_GOOGLE_REVOKE || !email || !strchr(email,'@') || strlen(email)>254 || strpbrk(email," \r\n\t") ||
+       (action==BEACON_GOOGLE_AUTHORIZE && (!options->oauth.client_id || !*options->oauth.client_id) && !source_valid)) {
       *error=g_strdup("Enter the account email and a registered Google desktop client ID for browser sign-in"); return NULL;
    }
    Work *w=calloc(1,sizeof *w); Eflmail_Google *g=calloc(1,sizeof *g);
    if (!w || !g) { free(w); free(g); *error=g_strdup("Could not allocate account operation"); return NULL; }
    w->owner=g; g->work=w; g->done=done; g->data=data; w->action=action; w->options=*options;
    w->options.client_source_id=g_strdup(source);
-   w->directory=options->directory ? g_strdup(options->directory) : g_build_filename(g_get_user_data_dir(),"eflmail",NULL);
+   w->directory=options->directory ? g_strdup(options->directory) : g_build_filename(g_get_user_data_dir(),"beacon",NULL);
    w->cancel=g_cancellable_new(); atomic_init(&w->cancelled,0);
    Eflmail_OAuth_Config *c=&w->options.oauth;
 #define COPY(field) c->field=g_strdup(options->oauth.field)
@@ -188,9 +188,9 @@ Eflmail_Google *eflmail_google_start(const Eflmail_Google_Options *options,Eflma
       }
    }
    g_free(requested);operations=g_list_prepend(operations,w);
-   if (action==EFLMAIL_GOOGLE_AUTHORIZE && (!c->client_id || !*c->client_id)) {
+   if (action==BEACON_GOOGLE_AUTHORIZE && (!c->client_id || !*c->client_id)) {
       w->stage=3;launch_worker(w);
-   } else if (action==EFLMAIL_GOOGLE_AUTHORIZE) {
+   } else if (action==BEACON_GOOGLE_AUTHORIZE) {
       w->flow=eflmail_oauth_authorize(c,options->open_browser,oauth_done,w,&w->error);
       if (!w->flow) { *error=g_strdup(w->error); cleanup(w); free(g); return NULL; }
    } else launch_worker(w);

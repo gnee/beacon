@@ -82,7 +82,7 @@ static Eina_Bool search(void *data)
       free(plain);eflmail_completion_context_clear(&context);status(u,"Type at least two characters to find a contact.");return ECORE_CALLBACK_CANCEL;
    }
    free(u->snapshot);u->snapshot=plain;u->cursor=position;
-   Eflmail_Contact_Request q={.op=EFLMAIL_CONTACT_PAGE,.serial=u->revision,.limit=10,.query=context.query};
+   Eflmail_Contact_Request q={.op=BEACON_CONTACT_PAGE,.serial=u->revision,.limit=10,.query=context.query};
    status(u,"Finding contacts…");
    if (eflmail_contact_work_submit(u->worker,&q)) status(u,"Contact search is busy. Keep typing to refresh, or type the address.");
    eflmail_completion_context_clear(&context);return ECORE_CALLBACK_CANCEL;

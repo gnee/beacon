@@ -40,7 +40,7 @@ static void walk(Writer *w,xmlNode *node,unsigned depth)
 {
    if (depth>48) { w->failed=1;return; }
    for (;node && !w->failed;node=node->next) {
-      if (++w->nodes>12000 || w->html->len>EFLMAIL_SIGNATURE_HTML_MAX || w->plain->len>EFLMAIL_SIGNATURE_HTML_MAX) { w->failed=1;break; }
+      if (++w->nodes>12000 || w->html->len>BEACON_SIGNATURE_HTML_MAX || w->plain->len>BEACON_SIGNATURE_HTML_MAX) { w->failed=1;break; }
       if (node->type==XML_TEXT_NODE || node->type==XML_CDATA_SECTION_NODE) {
          const char *value=(const char *)node->content;if (!value) continue;
          escaped(w->html,value);g_string_append(w->plain,value);continue;
@@ -66,7 +66,7 @@ static void walk(Writer *w,xmlNode *node,unsigned depth)
       if (!strcmp(tag,"img")) {
          xmlChar *src=xmlGetProp(node,(const xmlChar *)"src"),*alt=xmlGetProp(node,(const xmlChar *)"alt");
          int index=src ? w->resolve(w->data,(const char *)src,alt ? (const char *)alt : "image",w->error) : -1;
-         if (index<0 || index>=(int)EFLMAIL_SIGNATURE_ASSETS_MAX) w->failed=1;
+         if (index<0 || index>=(int)BEACON_SIGNATURE_ASSETS_MAX) w->failed=1;
          else { Eflmail_Signature *signature=w->signature;char *cid=g_strdup_printf("cid:%s",signature->assets[index].cid);attr(w,"src",cid);g_free(cid); }
          if (alt) g_string_append(w->plain,(const char *)alt);
          xmlFree(src);xmlFree(alt);
@@ -80,12 +80,12 @@ static void walk(Writer *w,xmlNode *node,unsigned depth)
 int eflmail_signature_normalize(const char *html,Eflmail_Signature *out,
    int (*resolve)(void *,const char *,const char *,char **),void *data,char **error)
 {
-   if (!html || strlen(html)>EFLMAIL_SIGNATURE_HTML_MAX || !g_utf8_validate(html,-1,NULL) || !resolve || !out) return -1;
+   if (!html || strlen(html)>BEACON_SIGNATURE_HTML_MAX || !g_utf8_validate(html,-1,NULL) || !resolve || !out) return -1;
    /* NONET plus no entity substitution/DTD loading: parsing performs no I/O. */
    htmlDocPtr doc=htmlReadMemory(html,(int)strlen(html),NULL,"UTF-8",HTML_PARSE_NONET|HTML_PARSE_NOERROR|HTML_PARSE_NOWARNING|HTML_PARSE_COMPACT);
    if (!doc) return -1;
    Writer w={.html=g_string_new(NULL),.plain=g_string_new(NULL),.resolve=resolve,.data=data,.error=error,.signature=out};
    walk(&w,xmlDocGetRootElement(doc),0);xmlFreeDoc(doc);
-   if (w.failed || w.html->len>EFLMAIL_SIGNATURE_HTML_MAX || w.plain->len>EFLMAIL_SIGNATURE_HTML_MAX) { g_string_free(w.html,TRUE);g_string_free(w.plain,TRUE);return -1; }
+   if (w.failed || w.html->len>BEACON_SIGNATURE_HTML_MAX || w.plain->len>BEACON_SIGNATURE_HTML_MAX) { g_string_free(w.html,TRUE);g_string_free(w.plain,TRUE);return -1; }
    out->html=g_string_free(w.html,FALSE);out->plain=g_strstrip(g_string_free(w.plain,FALSE));return 0;
 }

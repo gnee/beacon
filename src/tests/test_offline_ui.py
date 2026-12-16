@@ -11,12 +11,12 @@ import sys
 import tempfile
 import threading
 import time
-os.environ.pop('EFLMAIL_PASSWORD',None);os.environ.pop('EFLMAIL_GOOGLE_CLIENT_ID',None)
+os.environ.pop('BEACON_PASSWORD',None);os.environ.pop('BEACON_GOOGLE_CLIENT_ID',None)
 
 def raw(uid,folder):
     return f'Subject: Synthetic\r\n\r\nOffline body {uid} in {folder}\n'.encode()+b'synthetic data '*500
 
-with tempfile.TemporaryDirectory(prefix='eflmail-offline-ui-') as tmp,socket.socket() as listener:
+with tempfile.TemporaryDirectory(prefix='beacon-offline-ui-') as tmp,socket.socket() as listener:
     listener.bind(('127.0.0.1',0));listener.listen(4);listener.settimeout(.1)
     config=pathlib.Path(tmp,'account.conf');config.write_text(f'name=Synthetic\nusername=fixture\npassword=synthetic\nimap_host=127.0.0.1\nimap_port={listener.getsockname()[1]}\nimap_tls=false\nsmtp_host=smtp.example.invalid\n');config.chmod(0o600)
     failures=[];commands=[];lifecycle=[];downloads=collections.Counter();stop=threading.Event()

@@ -57,7 +57,7 @@ static void google_refreshed(void *data,const Eflmail_Google_Result *result,cons
    Eflmail_Submission message={.from=c->baseline.from,.to=c->baseline.to,.cc=c->baseline.cc,.bcc=c->baseline.bcc,
       .subject=c->baseline.subject,.body=plain,.html_body=html,.signature=signature,.in_reply_to=c->baseline.in_reply_to,.references=c->baseline.references,
       .attachments=c->baseline.attachments,.attachment_count=c->baseline.attachment_count};
-   char id[64];snprintf(id,sizeof id,"<%s@eflmail.local>",c->attempt);message.message_id=id;
+   char id[64];snprintf(id,sizeof id,"<%s@beacon.local>",c->attempt);message.message_id=id;
    Eflmail_Smtp_Cbs cb={.data=c,.status=show_status,.done=done};char *failure=NULL;
    eflmail_smtp_free(c->smtp);
    c->smtp=eflmail_smtp_new_oauth_message(&c->account,result->access_token,&message,&cb,&failure);
@@ -74,7 +74,7 @@ static void google_refresh(Eflmail_Compose *c)
    eflmail_google_free(c->google);c->google=NULL;
    char *error=NULL;c->google_pending=1;c->result=1;
    show_status(c,"Refreshing authorization for this draft's Google account…");draft_controls(c);
-   c->google=eflmail_google_start(&c->google_options,EFLMAIL_GOOGLE_CONNECT,google_refreshed,c,&error);
+   c->google=eflmail_google_start(&c->google_options,BEACON_GOOGLE_CONNECT,google_refreshed,c,&error);
    if (!c->google) {
       c->google_pending=0;c->result=0;show_status(c,error ? error : "Could not refresh Google authorization");free(error);draft_controls(c);
    }

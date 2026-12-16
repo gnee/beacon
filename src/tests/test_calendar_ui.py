@@ -2,7 +2,7 @@ import pathlib
 import subprocess
 import sys
 import tempfile
-with tempfile.TemporaryDirectory(prefix='eflmail-calendar-ui-') as tmp:
+with tempfile.TemporaryDirectory(prefix='beacon-calendar-ui-') as tmp:
     path = pathlib.Path(tmp) / 'calendar.ics'
     command = [sys.argv[1], 'calendar', str(path)]
     if len(sys.argv) > 2: command = [sys.argv[2], '-a', *command]

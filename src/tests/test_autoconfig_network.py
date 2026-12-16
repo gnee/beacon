@@ -13,7 +13,7 @@ XML = b'''<clientConfig version="1.1"><emailProvider id="fixture"><domain>exampl
 <incomingServer type="imap"><hostname>imap.example.invalid</hostname><port>993</port><socketType>SSL</socketType><authentication>password-cleartext</authentication><username>%EMAILADDRESS%</username></incomingServer>
 <outgoingServer type="smtp"><hostname>smtp.example.invalid</hostname><port>465</port><socketType>SSL</socketType><authentication>password-cleartext</authentication><username>%EMAILADDRESS%</username></outgoingServer>
 </emailProvider></clientConfig>'''
-with tempfile.TemporaryDirectory(prefix='eflmail-discovery-ca-') as certdir:
+with tempfile.TemporaryDirectory(prefix='beacon-discovery-ca-') as certdir:
     ca, key, wrong = (Path(certdir)/name for name in ('ca.pem', 'key.pem', 'wrong.pem'))
     for cert, private in ((ca, key), (wrong, Path(certdir)/'wrong.key')):
         subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory(prefix='eflmail-discovery-ca-') as certdir:
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);context.load_cert_chain(ca, key)
             peer.socket = context.wrap_socket(peer.socket, server_side=True)
         thread = threading.Thread(target=peer.serve_forever, daemon=True);thread.start()
-        with tempfile.TemporaryDirectory(prefix='eflmail-discovery-') as directory:
+        with tempfile.TemporaryDirectory(prefix='beacon-discovery-') as directory:
             expected = 2 if mode == 'cancel' else int(mode in ('bad-certificate', 'doctype', 'oversize'))
             base = f'{"https://localhost" if secure else "http://127.0.0.1"}:{peer.server_address[1]}/v1.1/'
             run = subprocess.run([binary, directory, base, str(expected), str(wrong if mode == 'bad-certificate' else ca)], capture_output=True, text=True, timeout=12)

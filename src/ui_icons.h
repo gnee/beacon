@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_UI_ICONS_H
-#define EFLMAIL_UI_ICONS_H
+#ifndef BEACON_UI_ICONS_H
+#define BEACON_UI_ICONS_H
 #include <Elementary.h>
 #include <string.h>
 /* Resolve from the user's current theme; absent names leave text fallbacks. */

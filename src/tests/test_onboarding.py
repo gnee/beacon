@@ -18,7 +18,7 @@ if '--desktop-subset' in sys.argv:
 for scenario in cases:
     errors = []
     network = not (scenario in ['welcome', 'demo'] or 'invalid' in scenario)
-    with tempfile.TemporaryDirectory(prefix='eflmail-onboarding-') as tmp, socket.socket() as listener:
+    with tempfile.TemporaryDirectory(prefix='beacon-onboarding-') as tmp, socket.socket() as listener:
         listener.bind(('127.0.0.1', 0))
         listener.listen(1)
         listener.settimeout(8)

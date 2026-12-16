@@ -13,7 +13,7 @@ errors = []
 body_requests = []
 message_count = 2
 notified = False
-with tempfile.TemporaryDirectory(prefix='eflmail-ui-') as tmp, socket.socket() as listener:
+with tempfile.TemporaryDirectory(prefix='beacon-ui-') as tmp, socket.socket() as listener:
     listener.bind(('127.0.0.1', 0))
     listener.listen(1)
     listener.settimeout(8)

@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_UI_CONTACTS_H
-#define EFLMAIL_UI_CONTACTS_H
+#ifndef BEACON_UI_CONTACTS_H
+#define BEACON_UI_CONTACTS_H
 #include <Elementary.h>
 #include "contact_work.h"
 typedef struct {

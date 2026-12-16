@@ -36,7 +36,7 @@ The gate lives in `src/main.c`, so the UI test binaries — which call
   the session has an `org.kde.StatusNotifierWatcher` whose
   `IsStatusNotifierHostRegistered` is true, the icon is registered on the
   session bus at `/StatusNotifierItem` under the name
-  `org.kde.StatusNotifierItem.eflmail-<pid>`. Properties expose Id, Category,
+  `org.kde.StatusNotifierItem.beacon-<pid>`. Properties expose Id, Category,
   Title, Status, `IconName=mail-unread` and a 24x24 locally drawn envelope as
   `IconPixmap`; `Menu` is the documented `/NO_DBUSMENU` sentinel because right
   click is served by the `ContextMenu(x,y)` method, which opens the same
@@ -54,7 +54,7 @@ The gate lives in `src/main.c`, so the UI test binaries — which call
   menu. The envelope is drawn in place: no theme, icon file, network access,
   image download or sound is involved.
 
-`EFLMAIL_TRAY_XEMBED=1` forces the XEmbed transport (test fixture support).
+`BEACON_TRAY_XEMBED=1` forces the XEmbed transport (test fixture support).
 When no transport can show an icon — no session bus watcher with a registered
 host and no XEmbed manager — `eflmail_tray_new()` reports the failure (or the
 closed callback fires), the reason is logged on stderr, and closing the window

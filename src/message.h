@@ -1,10 +1,10 @@
-#ifndef EFLMAIL_MESSAGE_H
-#define EFLMAIL_MESSAGE_H
+#ifndef BEACON_MESSAGE_H
+#define BEACON_MESSAGE_H
 #include <stddef.h>
-#define EFLMAIL_BODY_LIMIT (4 * 1024 * 1024)
-#define EFLMAIL_BODY_MAX (64 * 1024 * 1024)
-#define EFLMAIL_MIME_PARTS 128
-#define EFLMAIL_MIME_DEPTH 16
+#define BEACON_BODY_LIMIT (4 * 1024 * 1024)
+#define BEACON_BODY_MAX (64 * 1024 * 1024)
+#define BEACON_MIME_PARTS 128
+#define BEACON_MIME_DEPTH 16
 typedef struct {
    char *name, *type, *cid;
    unsigned char *data;

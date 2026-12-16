@@ -9,7 +9,7 @@ import tempfile
 import threading
 
 for scenario in (['switch']*8 if '--stress-switch' in sys.argv else ['browse','cancel','switch']):
-    with tempfile.TemporaryDirectory(prefix='eflmail-history-ui-') as tmp,socket.socket() as listener:
+    with tempfile.TemporaryDirectory(prefix='beacon-history-ui-') as tmp,socket.socket() as listener:
         listener.bind(('127.0.0.1',0));listener.listen(1);listener.settimeout(8)
         failures=[]
         config=pathlib.Path(tmp,'account.conf')

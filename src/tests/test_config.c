@@ -230,7 +230,7 @@ test_parse_file_missing(void)
    Eflmail_Account acc;
    char *err = NULL;
 
-   CHECK(eflmail_config_parse_file("/nonexistent/eflmail-test.conf", &acc,
+   CHECK(eflmail_config_parse_file("/nonexistent/beacon-test.conf", &acc,
             &err) == -1, "missing file should fail");
    CHECK(err && strstr(err, "cannot open"), "error should mention open");
    free(err);

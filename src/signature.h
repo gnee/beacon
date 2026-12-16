@@ -1,19 +1,19 @@
-#ifndef EFLMAIL_SIGNATURE_H
-#define EFLMAIL_SIGNATURE_H
+#ifndef BEACON_SIGNATURE_H
+#define BEACON_SIGNATURE_H
 #include "attachment.h"
 #include <stdatomic.h>
-#define EFLMAIL_SIGNATURE_PAYLOAD_MAX (8u * 1024u * 1024u)
-#define EFLMAIL_SIGNATURE_HTML_MAX (256u * 1024u)
-#define EFLMAIL_SIGNATURE_ASSETS_MAX 4u
-#define EFLMAIL_SIGNATURE_ASSET_MAX (2u * 1024u * 1024u)
-#define EFLMAIL_SIGNATURE_TOTAL_MAX (4u * 1024u * 1024u)
+#define BEACON_SIGNATURE_PAYLOAD_MAX (8u * 1024u * 1024u)
+#define BEACON_SIGNATURE_HTML_MAX (256u * 1024u)
+#define BEACON_SIGNATURE_ASSETS_MAX 4u
+#define BEACON_SIGNATURE_ASSET_MAX (2u * 1024u * 1024u)
+#define BEACON_SIGNATURE_TOTAL_MAX (4u * 1024u * 1024u)
 typedef struct {
    char *cid;
    Eflmail_Attachment file;
 } Eflmail_Signature_Asset;
 typedef struct {
    char *identity,*html,*plain;
-   Eflmail_Signature_Asset assets[EFLMAIL_SIGNATURE_ASSETS_MAX];
+   Eflmail_Signature_Asset assets[BEACON_SIGNATURE_ASSETS_MAX];
    size_t count;
 } Eflmail_Signature;
 void eflmail_signature_clear(Eflmail_Signature *);

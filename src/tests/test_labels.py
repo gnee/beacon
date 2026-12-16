@@ -5,7 +5,7 @@ desktop="--desktop-ui" in sys.argv
 scenarios=("archive",) if desktop else ("archive","remove","rejected","drop") if ui else ("archive","archive-work","remove","already","rejected","wrong-id","draft","readonly","post-conflict","lost-label","dest-id","drop")
 for mode in scenarios:
     errors=[]; writes=[]; commands=[]; applied=mode=='already'
-    with tempfile.TemporaryDirectory(prefix="eflmail-label-ui-") as tmp, socket.socket() as listener:
+    with tempfile.TemporaryDirectory(prefix="beacon-label-ui-") as tmp, socket.socket() as listener:
         listener.bind(('127.0.0.1',0));listener.listen(2);listener.settimeout(4)
         folder=b'Work' if mode in ('remove','archive-work') else b'INBOX'
         def serve():
@@ -63,7 +63,7 @@ for mode in scenarios:
         thread=threading.Thread(target=serve);thread.start()
         cmd=([sys.argv[2],'-a',sys.executable,str(pathlib.Path(__file__).with_name('test_x11_ui.py')),sys.argv[3]] if ui and not desktop else [])+[sys.argv[1],str(listener.getsockname()[1]),mode]+([tmp] if ui or desktop else [])
         env=os.environ.copy()
-        for key in ('EFLMAIL_PASSWORD','EFLMAIL_GOOGLE_CLIENT_ID','EFLMAIL_CALENDAR_FILE'):env.pop(key,None)
+        for key in ('BEACON_PASSWORD','BEACON_GOOGLE_CLIENT_ID','BEACON_CALENDAR_FILE'):env.pop(key,None)
         run=subprocess.run(cmd,env=env,capture_output=True,text=True,timeout=25 if ui or desktop else 10)
         thread.join(5)
         assert not thread.is_alive() and not errors,(mode,errors,run.returncode,run.stdout,run.stderr,commands[-8:])

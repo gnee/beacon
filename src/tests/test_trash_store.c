@@ -23,11 +23,11 @@ static void durable(Eflmail_Store *s,const char *account)
 }
 int main(void)
 {
-   char dir[]="/tmp/eflmail-trash-store-XXXXXX",path[512],id[33],other[33],generic[33];assert(mkdtemp(dir));snprintf(path,sizeof path,"%s/accounts.sqlite",dir);
+   char dir[]="/tmp/beacon-trash-store-XXXXXX",path[512],id[33],other[33],generic[33];assert(mkdtemp(dir));snprintf(path,sizeof path,"%s/accounts.sqlite",dir);
    Eflmail_Store *s=NULL;assert(!eflmail_store_open(path,&s));
    assert(!eflmail_store_google_account(s,"fixture@example.invalid","synthetic",id));
    assert(!eflmail_store_google_account(s,"other@example.invalid","other",other));
-   Eflmail_Stored_Account account={.provider=EFLMAIL_PROVIDER_IMAP,.label="Generic",.username="fixture",.imap_host="imap.example.invalid",.smtp_host="smtp.example.invalid",.imap_port=993,.smtp_port=465,.imap_tls=1,.smtp_tls=1};
+   Eflmail_Stored_Account account={.provider=BEACON_PROVIDER_IMAP,.label="Generic",.username="fixture",.imap_host="imap.example.invalid",.smtp_host="smtp.example.invalid",.imap_port=993,.smtp_port=465,.imap_tls=1,.smtp_tls=1};
    assert(!eflmail_store_account_add(s,&account,generic));
    Eflmail_Mailbox_State in={0},work={0},all={0},trash={0},alien={0},gsource={0};
    assert(!eflmail_store_mailbox_observe(s,id,"INBOX",123,&in));assert(!eflmail_store_mailbox_observe(s,id,"Work",123,&work));
@@ -35,30 +35,30 @@ int main(void)
    assert(!eflmail_store_mailbox_observe(s,other,"INBOX",123,&alien));assert(!eflmail_store_mailbox_observe(s,generic,"INBOX",123,&gsource));
    /* Cached Draft flag can be stale relative to verified server metadata.
     * Its retained body must survive retiring every old membership. */
-   put(s,&in.scope,400,"123456",EFLMAIL_STORE_FLAG_DRAFT);put(s,&work.scope,400,"123456",0);put(s,&work.scope,410,"789012",0);
+   put(s,&in.scope,400,"123456",BEACON_STORE_FLAG_DRAFT);put(s,&work.scope,400,"123456",0);put(s,&work.scope,410,"789012",0);
    put(s,&all.scope,400,"123456",0);put(s,&trash.scope,900,"888888",0);put(s,&alien.scope,400,"123456",0);put(s,&gsource.scope,400,NULL,0);
    assert(!eflmail_store_body_put(s,&in.scope,400,raw,sizeof raw-1,NULL));
    assert(!eflmail_store_body_put(s,&trash.scope,900,raw,sizeof raw-1,NULL));assert(!eflmail_store_body_pin(s,&trash.scope,900,1,NULL));
    const char *accounts[]={id,other};for (int a=0;a<2;a++) {
-      assert(!eflmail_store_local_put(s,accounts[a],did,EFLMAIL_LOCAL_DRAFT,raw,sizeof raw-1,NULL));
-      assert(!eflmail_store_local_put(s,accounts[a],iid,EFLMAIL_LOCAL_IMPORT,raw,sizeof raw-1,NULL));
+      assert(!eflmail_store_local_put(s,accounts[a],did,BEACON_LOCAL_DRAFT,raw,sizeof raw-1,NULL));
+      assert(!eflmail_store_local_put(s,accounts[a],iid,BEACON_LOCAL_IMPORT,raw,sizeof raw-1,NULL));
    }
-   Eflmail_Label_Mirror base={.source=in.scope,.uid=400,.provider_id="123456",.removed_folder="INBOX",.destination="Corbeille",.destination_uid=700,.destination_validity=335,.flags=EFLMAIL_STORE_FLAG_SEEN,.trash=1};
+   Eflmail_Label_Mirror base={.source=in.scope,.uid=400,.provider_id="123456",.removed_folder="INBOX",.destination="Corbeille",.destination_uid=700,.destination_validity=335,.flags=BEACON_STORE_FLAG_SEEN,.trash=1};
    for (int i=0;i<13;i++) {
       Eflmail_Label_Mirror q=base;atomic_bool cancel=0;const atomic_bool *flag=NULL;sqlite3 *reader=NULL;
-      int expected=EFLMAIL_STORE_CANCELLED;
+      int expected=BEACON_STORE_CANCELLED;
       if (i<2) { flag=&cancel;atomic_store(&cancel,1);if (i==1) q.destination="New Trash"; }
-      if (i==2) { q.source.generation++;expected=EFLMAIL_STORE_STALE; }
-      if (i==3) { q.provider_id="987654";expected=EFLMAIL_STORE_STALE; }
-      if (i==4) { q.source=work.scope;q.uid=410;expected=EFLMAIL_STORE_STALE; }
-      if (i==5) { q.source=gsource.scope;expected=EFLMAIL_STORE_INVALID; }
-      if (i==6) { q.flags|=EFLMAIL_STORE_FLAG_DRAFT;expected=EFLMAIL_STORE_INVALID; }
-      if (i==7) { assert(!execute(s,"CREATE TEMP TRIGGER fail_trash BEFORE INSERT ON memberships WHEN NEW.uid=700 BEGIN SELECT RAISE(ABORT,'synthetic failure'); END"));expected=EFLMAIL_STORE_INVALID; }
+      if (i==2) { q.source.generation++;expected=BEACON_STORE_STALE; }
+      if (i==3) { q.provider_id="987654";expected=BEACON_STORE_STALE; }
+      if (i==4) { q.source=work.scope;q.uid=410;expected=BEACON_STORE_STALE; }
+      if (i==5) { q.source=gsource.scope;expected=BEACON_STORE_INVALID; }
+      if (i==6) { q.flags|=BEACON_STORE_FLAG_DRAFT;expected=BEACON_STORE_INVALID; }
+      if (i==7) { assert(!execute(s,"CREATE TEMP TRIGGER fail_trash BEFORE INSERT ON memberships WHEN NEW.uid=700 BEGIN SELECT RAISE(ABORT,'synthetic failure'); END"));expected=BEACON_STORE_INVALID; }
       if (i==8) { flag=&cancel;sqlite3_update_hook(s->db,late_cancel,&cancel); }
-      if (i==9) { assert(sqlite3_open(path,&reader)==SQLITE_OK);assert(sqlite3_exec(reader,"BEGIN; SELECT * FROM mailboxes",NULL,NULL,NULL)==SQLITE_OK);expected=EFLMAIL_STORE_BUSY; }
-      if (i==10) { q.destination_validity=999;q.destination_uid=900;expected=EFLMAIL_STORE_STALE; }
-      if (i==11) { q.trash=2;expected=EFLMAIL_STORE_INVALID; }
-      if (i==12) { q.removed_folder=q.destination;expected=EFLMAIL_STORE_INVALID; }
+      if (i==9) { assert(sqlite3_open(path,&reader)==SQLITE_OK);assert(sqlite3_exec(reader,"BEGIN; SELECT * FROM mailboxes",NULL,NULL,NULL)==SQLITE_OK);expected=BEACON_STORE_BUSY; }
+      if (i==10) { q.destination_validity=999;q.destination_uid=900;expected=BEACON_STORE_STALE; }
+      if (i==11) { q.trash=2;expected=BEACON_STORE_INVALID; }
+      if (i==12) { q.removed_folder=q.destination;expected=BEACON_STORE_INVALID; }
       sqlite3_int64 n=0;unsigned char *before=sqlite3_serialize(s->db,"main",&n,0);assert(before);
       assert(eflmail_store_label_apply(s,&q,flag)==expected);
       if (i==8) { assert(atomic_load(&cancel));sqlite3_update_hook(s->db,NULL,NULL); }
@@ -74,7 +74,7 @@ int main(void)
    Eflmail_Mailbox_State state={0};assert(!eflmail_store_mailbox_get(s,id,work.scope.mailbox_id,&state));assert(!state.headers_complete);
    assert(!eflmail_store_mailbox_get(s,id,all.scope.mailbox_id,&state));assert(!state.headers_complete);
    assert(!eflmail_store_mailbox_get(s,other,alien.scope.mailbox_id,&state));assert(state.headers_complete);
-   Eflmail_Message_Page page={0};assert(!eflmail_store_messages_page(s,&dest.scope,0,50,&page));assert(page.rows[0].uid==700 && page.rows[0].flags==EFLMAIL_STORE_FLAG_SEEN);eflmail_message_page_clear(&page);
+   Eflmail_Message_Page page={0};assert(!eflmail_store_messages_page(s,&dest.scope,0,50,&page));assert(page.rows[0].uid==700 && page.rows[0].flags==BEACON_STORE_FLAG_SEEN);eflmail_message_page_clear(&page);
    assert(!eflmail_store_label_apply(s,&base,NULL)); /* reconciled source vanished */
    assert(!eflmail_store_cache_budget(s,id,0,NULL));assert(!eflmail_store_cache_clear(s,id,NULL));
    Eflmail_Cache_Stats stats={0};assert(!eflmail_store_cache_stats(s,&dest.scope,&stats));

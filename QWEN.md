@@ -1,4 +1,4 @@
-# Working instructions for eflmail
+# Working instructions for beacon
 
 Read the current scope in SPEC.md and handoff in PROGRESS.md. The MVP plan is
 historically complete; phase 2 is now documented in PLAN.md as deliveries A–D.

@@ -1,4 +1,4 @@
-#define EFLMAIL_TESTING
+#define BEACON_TESTING
 #include "../ui.c"
 #include <assert.h>
 #include <sys/stat.h>
@@ -57,7 +57,7 @@ int main(int argc,char **argv)
       CHECK(sqlite3_exec(db,"CREATE TRIGGER reject_selection BEFORE INSERT ON startup_selection BEGIN SELECT RAISE(FAIL,'fixture selection failure'); END",NULL,NULL,NULL)==SQLITE_OK);
       CHECK(sqlite3_close(db)==SQLITE_OK);g_free(dbpath);
    }
-   setenv("EFLMAIL_RESTORE_ACCOUNTS","1",1);setenv("EFLMAIL_CONCURRENT_ACCOUNTS","1",1);app.history_directory=directory;
+   setenv("BEACON_RESTORE_ACCOUNTS","1",1);setenv("BEACON_CONCURRENT_ACCOUNTS","1",1);app.history_directory=directory;
    elm_init(1,argv);ecore_timer_add(.01,exercise,NULL);char *args[]={argv[0],NULL};int result=eflmail_ui_run(1,args);
    CHECK(finished && !eflmail_autoconfig_active() && !eflmail_accounts_active());elm_shutdown();
    char *path=g_build_filename(directory,"accounts.sqlite",NULL);Eflmail_Store *store=NULL;CHECK(!eflmail_store_open(path,&store));g_free(path);

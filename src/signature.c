@@ -45,7 +45,7 @@ void eflmail_signature_clear(Eflmail_Signature *s)
 {
    if (!s) return;
    free(s->identity);free(s->html);free(s->plain);
-   for (size_t i=0;i<EFLMAIL_SIGNATURE_ASSETS_MAX;i++) { free(s->assets[i].cid);eflmail_attachment_clear(&s->assets[i].file); }
+   for (size_t i=0;i<BEACON_SIGNATURE_ASSETS_MAX;i++) { free(s->assets[i].cid);eflmail_attachment_clear(&s->assets[i].file); }
    memset(s,0,sizeof *s);
 }
 static int resolve_cid(void *data,const char *src,const char *alt,char **error)
@@ -59,18 +59,18 @@ int eflmail_signature_valid(const Eflmail_Signature *s)
 {
    if (!s) return 1;
    if (!s->identity && !s->html && !s->plain && !s->count) return 1;
-   if (!s->identity || !s->html || !s->plain || s->count>EFLMAIL_SIGNATURE_ASSETS_MAX) return 0;
+   if (!s->identity || !s->html || !s->plain || s->count>BEACON_SIGNATURE_ASSETS_MAX) return 0;
    char *identity=eflmail_signature_identity(s->identity);int valid=identity && !strcmp(identity,s->identity);free(identity);
-   if (!valid || strlen(s->html)>EFLMAIL_SIGNATURE_HTML_MAX || strlen(s->plain)>EFLMAIL_SIGNATURE_HTML_MAX) return 0;
+   if (!valid || strlen(s->html)>BEACON_SIGNATURE_HTML_MAX || strlen(s->plain)>BEACON_SIGNATURE_HTML_MAX) return 0;
    if (!*s->html) return !*s->plain && !s->count;
    size_t total=0;
    for (size_t i=0;i<s->count;i++) {
       const Eflmail_Signature_Asset *a=&s->assets[i];
-      if (!a->cid || !eflmail_attachment_valid(&a->file) || !a->file.length || a->file.length>EFLMAIL_SIGNATURE_ASSET_MAX ||
+      if (!a->cid || !eflmail_attachment_valid(&a->file) || !a->file.length || a->file.length>BEACON_SIGNATURE_ASSET_MAX ||
           (strcmp(a->file.type,"image/png") && strcmp(a->file.type,"image/jpeg") && strcmp(a->file.type,"image/gif"))) return 0;
       const char *detected=eflmail_signature_image_type(a->file.data,a->file.length,NULL,NULL);if (!detected || strcmp(detected,a->file.type)) return 0;
-      total+=a->file.length;if (total>EFLMAIL_SIGNATURE_TOTAL_MAX) return 0;
-      char *digest=g_compute_checksum_for_data(G_CHECKSUM_SHA256,a->file.data,a->file.length),*cid=g_strdup_printf("signature-%s@eflmail.invalid",digest);free(digest);
+      total+=a->file.length;if (total>BEACON_SIGNATURE_TOTAL_MAX) return 0;
+      char *digest=g_compute_checksum_for_data(G_CHECKSUM_SHA256,a->file.data,a->file.length),*cid=g_strdup_printf("signature-%s@beacon.invalid",digest);free(digest);
       int same=!strcmp(a->cid,cid);free(cid);if (!same) return 0;
       for (size_t j=0;j<i;j++) if (!strcmp(s->assets[j].cid,a->cid)) return 0;
       char *ref=g_strdup_printf("src=\"cid:%s\"",a->cid);int used=strstr(s->html,ref)!=NULL;free(ref);if (!used) return 0;
@@ -85,12 +85,12 @@ int eflmail_signature_valid(const Eflmail_Signature *s)
 }
 int eflmail_signature_copy(Eflmail_Signature *out,const Eflmail_Signature *s)
 {
-   if (!out || (s && s->count>EFLMAIL_SIGNATURE_ASSETS_MAX)) return -1;
-   if (s && ((s->identity && strnlen(s->identity,513)>512) || (s->html && strnlen(s->html,EFLMAIL_SIGNATURE_HTML_MAX+1)>EFLMAIL_SIGNATURE_HTML_MAX) || (s->plain && strnlen(s->plain,EFLMAIL_SIGNATURE_HTML_MAX+1)>EFLMAIL_SIGNATURE_HTML_MAX))) return -1;
+   if (!out || (s && s->count>BEACON_SIGNATURE_ASSETS_MAX)) return -1;
+   if (s && ((s->identity && strnlen(s->identity,513)>512) || (s->html && strnlen(s->html,BEACON_SIGNATURE_HTML_MAX+1)>BEACON_SIGNATURE_HTML_MAX) || (s->plain && strnlen(s->plain,BEACON_SIGNATURE_HTML_MAX+1)>BEACON_SIGNATURE_HTML_MAX))) return -1;
    size_t total=0;
    if (s) for (size_t i=0;i<s->count;i++) {
-      if (!eflmail_attachment_valid(&s->assets[i].file) || !s->assets[i].cid || strnlen(s->assets[i].cid,101)>100 || s->assets[i].file.length>EFLMAIL_SIGNATURE_ASSET_MAX) return -1;
-      total+=s->assets[i].file.length;if (total>EFLMAIL_SIGNATURE_TOTAL_MAX) return -1;
+      if (!eflmail_attachment_valid(&s->assets[i].file) || !s->assets[i].cid || strnlen(s->assets[i].cid,101)>100 || s->assets[i].file.length>BEACON_SIGNATURE_ASSET_MAX) return -1;
+      total+=s->assets[i].file.length;if (total>BEACON_SIGNATURE_TOTAL_MAX) return -1;
    }
    Eflmail_Signature copy={0};
    if (s) {
@@ -105,7 +105,7 @@ int eflmail_signature_copy(Eflmail_Signature *out,const Eflmail_Signature *s)
 }
 int eflmail_signature_equal(const Eflmail_Signature *a,const Eflmail_Signature *b)
 {
-   if (!a || !b || a->count>EFLMAIL_SIGNATURE_ASSETS_MAX || b->count>EFLMAIL_SIGNATURE_ASSETS_MAX || a->count!=b->count) return a==b;
+   if (!a || !b || a->count>BEACON_SIGNATURE_ASSETS_MAX || b->count>BEACON_SIGNATURE_ASSETS_MAX || a->count!=b->count) return a==b;
    if (g_strcmp0(a->identity,b->identity) || g_strcmp0(a->html,b->html) || g_strcmp0(a->plain,b->plain)) return 0;
    for (size_t i=0;i<a->count;i++) if (g_strcmp0(a->assets[i].cid,b->assets[i].cid) ||
        !eflmail_attachment_list_equal(&a->assets[i].file,1,&b->assets[i].file,1)) return 0;
@@ -135,21 +135,21 @@ static const char *string(struct json_object *root,const char *key,size_t max)
 }
 int eflmail_signature_decode(const char *text,Eflmail_Signature *out)
 {
-   if (!text || !out || strnlen(text,EFLMAIL_SIGNATURE_PAYLOAD_MAX+1)>EFLMAIL_SIGNATURE_PAYLOAD_MAX) return -1;
+   if (!text || !out || strnlen(text,BEACON_SIGNATURE_PAYLOAD_MAX+1)>BEACON_SIGNATURE_PAYLOAD_MAX) return -1;
    struct json_tokener *tok=json_tokener_new();json_tokener_set_flags(tok,JSON_TOKENER_STRICT|JSON_TOKENER_VALIDATE_UTF8);
    struct json_object *root=json_tokener_parse_ex(tok,text,(int)strlen(text)),*version=NULL,*assets=NULL;
    int valid=json_tokener_get_error(tok)==json_tokener_success && json_tokener_get_parse_end(tok)==strlen(text) &&
       json_object_is_type(root,json_type_object) && json_object_object_length(root)==5 &&
       json_object_object_get_ex(root,"version",&version) && json_object_is_type(version,json_type_int) && json_object_get_int(version)==1 &&
-      json_object_object_get_ex(root,"assets",&assets) && json_object_is_type(assets,json_type_array) && json_object_array_length(assets)<=EFLMAIL_SIGNATURE_ASSETS_MAX;
+      json_object_object_get_ex(root,"assets",&assets) && json_object_is_type(assets,json_type_array) && json_object_array_length(assets)<=BEACON_SIGNATURE_ASSETS_MAX;
    json_tokener_free(tok);Eflmail_Signature s={0};
-   if (valid) { s.identity=g_strdup(string(root,"identity",512));s.html=g_strdup(string(root,"html",EFLMAIL_SIGNATURE_HTML_MAX));s.plain=g_strdup(string(root,"plain",EFLMAIL_SIGNATURE_HTML_MAX));valid=s.identity && s.html && s.plain; }
+   if (valid) { s.identity=g_strdup(string(root,"identity",512));s.html=g_strdup(string(root,"html",BEACON_SIGNATURE_HTML_MAX));s.plain=g_strdup(string(root,"plain",BEACON_SIGNATURE_HTML_MAX));valid=s.identity && s.html && s.plain; }
    for (size_t i=0;valid && i<json_object_array_length(assets);i++) {
       struct json_object *entry=json_object_array_get_idx(assets,i),*size=NULL;
       if (!json_object_is_type(entry,json_type_object)) { valid=0;break; }
-      const char *cid=string(entry,"cid",100),*type=string(entry,"type",64),*encoded=string(entry,"data",4u*((EFLMAIL_SIGNATURE_ASSET_MAX+2)/3));
+      const char *cid=string(entry,"cid",100),*type=string(entry,"type",64),*encoded=string(entry,"data",4u*((BEACON_SIGNATURE_ASSET_MAX+2)/3));
       valid=json_object_is_type(entry,json_type_object) && json_object_object_length(entry)==4 && cid && type && encoded &&
-         json_object_object_get_ex(entry,"size",&size) && json_object_is_type(size,json_type_int) && json_object_get_int64(size)>0 && json_object_get_int64(size)<=EFLMAIL_SIGNATURE_ASSET_MAX;
+         json_object_object_get_ex(entry,"size",&size) && json_object_is_type(size,json_type_int) && json_object_get_int64(size)>0 && json_object_get_int64(size)<=BEACON_SIGNATURE_ASSET_MAX;
       if (!valid) break;
       Eflmail_Signature_Asset *a=&s.assets[i];s.count=i+1;a->cid=g_strdup(cid);a->file.type=g_strdup(type);
       a->file.name=g_strdup_printf("signature-%zu.%s",i,!strcmp(type,"image/png") ? "png" : !strcmp(type,"image/jpeg") ? "jpg" : "gif");

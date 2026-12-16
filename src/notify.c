@@ -10,7 +10,7 @@
 #include <unistd.h>
 
 #define NOTIFY_STATE_NAME "notifications.seen"
-#define NOTIFY_STATE_HEADER "eflmail-notify 1\n"
+#define NOTIFY_STATE_HEADER "beacon-notify 1\n"
 #define NOTIFY_STATE_MAX (512u * 1024u)
 #define NOTIFY_FIELD_MAX 4096u
 
@@ -67,7 +67,7 @@ static int private_directory(const char *path)
 
 static void remember(Eflmail_Notify *notify,char *key)
 {
-   while (g_queue_get_length(&notify->order)>=EFLMAIL_NOTIFY_SEEN_MAX) {
+   while (g_queue_get_length(&notify->order)>=BEACON_NOTIFY_SEEN_MAX) {
       char *old=g_queue_pop_head(&notify->order);
       g_hash_table_remove(notify->seen,old);
       g_free(old);
@@ -111,7 +111,7 @@ static int load_state(Eflmail_Notify *notify,char **error)
          }
       char *key=g_strndup(line,length);
       if (!g_hash_table_contains(notify->seen,key)) {
-         if (g_queue_get_length(&notify->order)>=EFLMAIL_NOTIFY_SEEN_MAX) {
+         if (g_queue_get_length(&notify->order)>=BEACON_NOTIFY_SEEN_MAX) {
             g_free(key); g_free(text); return fail(error,"Notification history exceeds its limit.");
          }
          g_hash_table_add(notify->seen,key);
@@ -175,7 +175,7 @@ static void append_field(GString *key,const char *value)
 
 static char *identity(const Eflmail_Notify_Message *message)
 {
-   GString *key=g_string_new("eflmail:notify:v1");
+   GString *key=g_string_new("beacon:notify:v1");
    append_field(key,message->account_id);
    append_field(key,message->mailbox);
    g_string_append_printf(key,":%u",message->uidvalidity);
@@ -334,7 +334,7 @@ static int default_deliver(void *data,const Eflmail_Notify_Message *message,unsi
          bad=!entry || !eldbus_message_iter_basic_append(entry,'s',"desktop-entry");
          if (!bad) {
             Eldbus_Message_Iter *variant=eldbus_message_iter_container_new(entry,'v',"s");
-            bad=!variant || !eldbus_message_iter_basic_append(variant,'s',"eflmail") ||
+            bad=!variant || !eldbus_message_iter_basic_append(variant,'s',"beacon") ||
                !eldbus_message_iter_container_close(entry,variant);
          }
          if (!bad) bad=!eldbus_message_iter_container_close(hints,entry);

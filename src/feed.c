@@ -28,7 +28,7 @@ static size_t receive(char *ptr, size_t size, size_t count, void *data)
    Feed_Job *j = data;
    if (atomic_load(&j->cancelled) || (count && size > SIZE_MAX/count)) return 0;
    size_t n = size*count;
-   if (n > EFLMAIL_CALENDAR_LIMIT-eina_strbuf_length_get(j->bytes)) { j->oversized = 1; return 0; }
+   if (n > BEACON_CALENDAR_LIMIT-eina_strbuf_length_get(j->bytes)) { j->oversized = 1; return 0; }
    return eina_strbuf_append_length(j->bytes,ptr,n) ? n : 0;
 }
 static int progress(void *data, curl_off_t total, curl_off_t now, curl_off_t up_total, curl_off_t up_now)
@@ -51,7 +51,7 @@ static void work(void *data, Ecore_Thread *thread)
    if (j->ca) curl_easy_setopt(curl,CURLOPT_CAINFO,j->ca);
    curl_easy_setopt(curl,CURLOPT_WRITEFUNCTION,receive); curl_easy_setopt(curl,CURLOPT_WRITEDATA,j);
    curl_easy_setopt(curl,CURLOPT_NOPROGRESS,0L); curl_easy_setopt(curl,CURLOPT_XFERINFOFUNCTION,progress);
-   curl_easy_setopt(curl,CURLOPT_XFERINFODATA,j); curl_easy_setopt(curl,CURLOPT_USERAGENT,"eflmail/0.1");
+   curl_easy_setopt(curl,CURLOPT_XFERINFODATA,j); curl_easy_setopt(curl,CURLOPT_USERAGENT,"beacon/0.1");
    CURLcode result = curl_easy_perform(curl); long status = 0;
    curl_easy_getinfo(curl,CURLINFO_RESPONSE_CODE,&status); curl_easy_cleanup(curl);
    if (result != CURLE_OK || status != 200) {

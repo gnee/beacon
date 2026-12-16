@@ -15,7 +15,7 @@ import threading
 binary, xvfb, manager = sys.argv[1:4]
 for mode in ('success', 'reject-retry', 'uncertain', 'begin-failure', 'finish-failure',
              'cancel-before-data', 'cancel-after-data', 'crash'):
-    with tempfile.TemporaryDirectory(prefix='eflmail-submission-ui-') as tmp, socket.socket() as listener, socket.socket(socket.AF_UNIX) as control:
+    with tempfile.TemporaryDirectory(prefix='beacon-submission-ui-') as tmp, socket.socket() as listener, socket.socket(socket.AF_UNIX) as control:
         path = pathlib.Path(tmp) / 'accounts.sqlite'
         control.bind(str(pathlib.Path(tmp) / 'control.sock')); control.listen(3); control.settimeout(8)
         controls = []
@@ -40,7 +40,7 @@ for mode in ('success', 'reject-retry', 'uncertain', 'begin-failure', 'finish-fa
                         attempts.append(rows[-1][0])
                         if attempt: assert rows[0][1] == 2 and attempts[0] != attempts[1]
                         conn.sendall(b'220 Durable fixture\r\n')
-                        assert stream.readline() == b'EHLO eflmail.local\r\n'
+                        assert stream.readline() == b'EHLO beacon.local\r\n'
                         conn.sendall(b'250-AUTH PLAIN\r\n250 Done\r\n')
                         line = stream.readline(); assert line.startswith(b'AUTH PLAIN ')
                         assert base64.b64decode(line.split()[2]) == b'\0sender@example.invalid\0synthetic'
@@ -61,7 +61,7 @@ for mode in ('success', 'reject-retry', 'uncertain', 'begin-failure', 'finish-fa
                                 if line == b'.\r\n': break
                                 lines.append(line)
                             raw = b''.join(lines); message = email.message_from_bytes(raw, policy=email.policy.default)
-                            assert str(message['Message-ID']) == f'<{attempts[-1]}@eflmail.local>'
+                            assert str(message['Message-ID']) == f'<{attempts[-1]}@beacon.local>'
                             assert not message['Bcc'] and b'hidden@example.invalid' not in raw
                             if mode == 'success':
                                 assert message.get_content_type() == 'multipart/mixed'

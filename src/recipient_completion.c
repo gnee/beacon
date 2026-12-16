@@ -7,8 +7,8 @@ static int fail(char **error,const char *message)
 static int scan(const char *text,size_t cursor,size_t *start,size_t *end,size_t *parts)
 {
    if (!text) return -1;
-   size_t n=strnlen(text,EFLMAIL_ADDRESS_FIELD_MAX+1);
-   if (n>EFLMAIL_ADDRESS_FIELD_MAX || cursor>n || !g_utf8_validate(text,(gssize)n,NULL) ||
+   size_t n=strnlen(text,BEACON_ADDRESS_FIELD_MAX+1);
+   if (n>BEACON_ADDRESS_FIELD_MAX || cursor>n || !g_utf8_validate(text,(gssize)n,NULL) ||
        (cursor<n && ((unsigned char)text[cursor]&0xc0)==0x80)) return -1;
    int quote=0,comment=0,angle=0;size_t left=0,right=n,count=1;
    for (size_t i=0;i<n;i++) {
@@ -104,7 +104,7 @@ int eflmail_completion_apply(const char *text,size_t position,const char *name,c
 int eflmail_contact_book_id(const char *account,int shared,char out[33])
 {
    if (!out || (!shared && (!account || strnlen(account,33)!=32 || strspn(account,"0123456789abcdef")!=32))) return -1;
-   char *key=g_strdup_printf("eflmail:contacts:v1:%s:%s",shared ? "shared" : "account",shared ? "" : account);
+   char *key=g_strdup_printf("beacon:contacts:v1:%s:%s",shared ? "shared" : "account",shared ? "" : account);
    char *digest=g_compute_checksum_for_string(G_CHECKSUM_SHA256,key,-1);
    memcpy(out,digest,32);out[32]=0;g_free(digest);g_free(key);return 0;
 }

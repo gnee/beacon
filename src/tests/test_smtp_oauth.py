@@ -17,7 +17,7 @@ def openssl(*args):
                    stderr=subprocess.DEVNULL)
 
 
-with tempfile.TemporaryDirectory(prefix='eflmail-smtp-oauth-') as tmp:
+with tempfile.TemporaryDirectory(prefix='beacon-smtp-oauth-') as tmp:
     root = pathlib.Path(tmp)
     ca, key, cert = (str(root / name) for name in ('ca.pem', 'key.pem', 'leaf.pem'))
     openssl('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory(prefix='eflmail-smtp-oauth-') as tmp:
                         line = read()
                         if mode in ('wrong-host', 'untrusted'):
                             assert not line; return
-                        assert line == b'EHLO eflmail.local\r\n'
+                        assert line == b'EHLO beacon.local\r\n'
                         if mode in ('no-auth', 'fake-capability'):
                             conn.sendall(b'250-AUTH PLAIN XOAUTH2FAKE\r\n250 Done\r\n' if mode == 'no-auth'
                                          else b'250-HELP AUTH XOAUTH2\r\n250 Done\r\n')

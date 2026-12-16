@@ -76,7 +76,7 @@ a generic account's identity or turns it into a verified Google account. See
   close during storage work. Endpoints and credentials are synthetic.
 
 The direct desktop run passed and its raised-window capture was inspected at
-`/tmp/eflmail-a4-ui/history-inbox.png`: folder/list/reader layout and paging controls
+`/tmp/beacon-a4-ui/history-inbox.png`: folder/list/reader layout and paging controls
 render correctly on the installed Enlightenment theme. In that run, Linux peak
 RSS was 50,872 KiB at the first page and 57,140 KiB after visiting 10,000 messages
 (6,268 KiB growth). The ordinary fixture rejects growth above 32 MiB; sanitizer

@@ -15,22 +15,22 @@ import urllib.parse
 import urllib.request
 
 if sys.argv[1] != 'child':
-    with tempfile.TemporaryDirectory(prefix='eflmail-google-add-bus-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='beacon-google-add-bus-') as tmp:
         env=dict(os.environ, GIO_USE_VFS='local', GSETTINGS_BACKEND='memory', XDG_DATA_HOME=tmp+'/data',
                  XDG_CONFIG_HOME=tmp+'/config', XDG_CACHE_HOME=tmp+'/cache', XDG_RUNTIME_DIR=tmp+'/run')
         Path(env['XDG_RUNTIME_DIR']).mkdir(mode=0o700)
-        for key in ('DBUS_SESSION_BUS_ADDRESS','GNOME_KEYRING_CONTROL','GNOME_KEYRING_PID','EFLMAIL_GOOGLE_CLIENT_ID'):
+        for key in ('DBUS_SESSION_BUS_ADDRESS','GNOME_KEYRING_CONTROL','GNOME_KEYRING_PID','BEACON_GOOGLE_CLIENT_ID'):
             env.pop(key,None)
         subprocess.run(['dbus-run-session','--',sys.executable,__file__,'child',str(Path(sys.argv[1]).resolve()),*sys.argv[2:4]],env=env,check=True,timeout=75)
     sys.exit(0)
 binary,xvfb,manager=sys.argv[2:5]
 subprocess.run(['gnome-keyring-daemon','--unlock','--components=secrets'],input='private-fixture',text=True,capture_output=True,check=True)
-with tempfile.TemporaryDirectory(prefix='eflmail-google-add-ca-') as tmp:
+with tempfile.TemporaryDirectory(prefix='beacon-google-add-ca-') as tmp:
     ca,key=Path(tmp)/'ca.pem',Path(tmp)/'key.pem'
     subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-keyout',str(key),'-out',str(ca),'-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost'],capture_output=True,check=True)
     context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);context.load_cert_chain(ca,key)
     for mode in ('success','wrong','missing','bad-source','explicit','reauthorize','cancel'):
-        with tempfile.TemporaryDirectory(prefix='eflmail-google-add-') as directory, socket.socket() as listener:
+        with tempfile.TemporaryDirectory(prefix='beacon-google-add-') as directory, socket.socket() as listener:
             listener.bind(('127.0.0.1',0));listener.listen(2);listener.settimeout(20)
             errors=[];requests=[];logins=[];connections=[];stop=threading.Event()
             class Handler(http.server.BaseHTTPRequestHandler):

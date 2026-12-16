@@ -26,7 +26,7 @@ static Eflmail_Notify_Message message(const char *uid)
 
 int main(void)
 {
-   char *dir=g_dir_make_tmp("eflmail-notify-bounded-XXXXXX",NULL); assert(dir);
+   char *dir=g_dir_make_tmp("beacon-notify-bounded-XXXXXX",NULL); assert(dir);
    assert(!chmod(dir,0700)); char *error=NULL;
    Eflmail_Notify *notify=eflmail_notify_new(dir,NULL,NULL,&error); assert(notify && !error);
    eflmail_notify_set_deliver(notify,deliver,NULL);

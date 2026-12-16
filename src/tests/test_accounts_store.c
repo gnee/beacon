@@ -3,17 +3,17 @@
 #include <assert.h>
 int main(void)
 {
-   char dir[]="/tmp/eflmail-registry-store-XXXXXX",path[512],a[33],b[33],chosen[33];assert(mkdtemp(dir));
+   char dir[]="/tmp/beacon-registry-store-XXXXXX",path[512],a[33],b[33],chosen[33];assert(mkdtemp(dir));
    snprintf(path,sizeof path,"%s/accounts.sqlite",dir);Eflmail_Store *s=NULL;assert(!eflmail_store_open(path,&s));
    assert(!eflmail_store_google_account(s,"registry@example.invalid","registry-subject",a));
-   Eflmail_Stored_Account account={.provider=EFLMAIL_PROVIDER_IMAP,.label="Registry fixture",.username="generic@example.invalid",
+   Eflmail_Stored_Account account={.provider=BEACON_PROVIDER_IMAP,.label="Registry fixture",.username="generic@example.invalid",
       .imap_host="127.0.0.1",.imap_port=993,.imap_tls=1,.smtp_host="127.0.0.1",.smtp_port=465,.smtp_tls=1};
    const char *profile="/synthetic/private/account.conf";char *key=g_compute_checksum_for_string(G_CHECKSUM_SHA256,profile,-1);
    assert(!eflmail_store_imap_account(s,key,&account,b));g_free(key);
    Eflmail_Account_Preferences p={0};assert(!eflmail_store_account_preferences(s,a,&p) && p.startup_online && !p.profile_path);
    assert(!eflmail_store_account_selected(s,chosen) && !*chosen);
-   assert(eflmail_store_account_profile(s,a,profile,NULL)==EFLMAIL_STORE_INVALID);
-   assert(eflmail_store_account_profile(s,b,"/different.conf",NULL)==EFLMAIL_STORE_INVALID);
+   assert(eflmail_store_account_profile(s,a,profile,NULL)==BEACON_STORE_INVALID);
+   assert(eflmail_store_account_profile(s,b,"/different.conf",NULL)==BEACON_STORE_INVALID);
    assert(!eflmail_store_account_profile(s,b,profile,NULL));
    assert(!eflmail_store_account_choose(s,b,1,NULL));assert(!eflmail_store_account_preferences(s,b,&p));
    assert(p.startup_online && !strcmp(p.profile_path,profile));eflmail_account_preferences_clear(&p);
@@ -21,7 +21,7 @@ int main(void)
    assert(!execute(s,"CREATE TRIGGER fail_choice BEFORE INSERT ON startup_selection BEGIN SELECT RAISE(ABORT,'synthetic failure'); END"));
    assert(eflmail_store_account_choose(s,a,0,NULL)!=0);assert(!eflmail_store_account_preferences(s,a,&p) && p.startup_online);eflmail_account_preferences_clear(&p);
    assert(!eflmail_store_account_selected(s,chosen) && !strcmp(chosen,b));assert(!execute(s,"DROP TABLE folder_directory; DROP TRIGGER fail_choice"));
-   atomic_bool cancelled=ATOMIC_VAR_INIT(1);assert(eflmail_store_account_choose(s,a,1,&cancelled)==EFLMAIL_STORE_CANCELLED);
+   atomic_bool cancelled=ATOMIC_VAR_INIT(1);assert(eflmail_store_account_choose(s,a,1,&cancelled)==BEACON_STORE_CANCELLED);
    assert(!eflmail_store_account_choose(s,a,0,NULL));assert(!eflmail_store_cache_clear(s,a,NULL));
    assert(!eflmail_store_close(s));assert(!eflmail_store_open(path,&s));
    assert(!eflmail_store_account_selected(s,chosen) && !strcmp(chosen,a));

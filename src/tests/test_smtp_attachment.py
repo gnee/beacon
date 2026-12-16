@@ -20,7 +20,7 @@ with socket.socket() as listener:
             with conn, conn.makefile('rb') as stream:
                 conn.settimeout(5)
                 conn.sendall(b'220 Attachment fixture\r\n')
-                assert stream.readline() == b'EHLO eflmail.local\r\n'
+                assert stream.readline() == b'EHLO beacon.local\r\n'
                 conn.sendall(b'250-AUTH PLAIN\r\n250 Done\r\n')
                 line = stream.readline()
                 assert line.startswith(b'AUTH PLAIN ')

@@ -8,7 +8,7 @@ the durable attempt journal. Saving/restoring never sends
 and never changes server Drafts.
 
 `eflmail_draft_save` stores a versioned UTF-8 JSON payload in A5's
-`local_payloads`, kind `EFLMAIL_LOCAL_DRAFT`. The stable pair `(account_id, id)`
+`local_payloads`, kind `BEACON_LOCAL_DRAFT`. The stable pair `(account_id, id)`
 identifies a draft. Updating it atomically replaces its saved payload; generating
 a fresh id creates an independent draft. No credentials or account configuration
 are serialized. From, To, Cc, Bcc, Subject, plain-text body, In-Reply-To and

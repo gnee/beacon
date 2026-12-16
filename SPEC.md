@@ -1,4 +1,4 @@
-# eflmail: product specification
+# beacon: product specification
 
 ## Objective
 

@@ -55,7 +55,7 @@ def on_method_call(connection, sender, path, interface, method, parameters, invo
         invocation.return_value(GLib.Variant("(as)", (["body"],)))
         return
     if method == "GetServerInformation":
-        invocation.return_value(GLib.Variant("(ssss)", ("eflmail-mock", "eflmail", "1.0", "1.2")))
+        invocation.return_value(GLib.Variant("(ssss)", ("beacon-mock", "beacon", "1.0", "1.2")))
         return
     if method == "CloseNotification":
         invocation.return_value(None)

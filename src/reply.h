@@ -1,9 +1,9 @@
-#ifndef EFLMAIL_REPLY_H
-#define EFLMAIL_REPLY_H
+#ifndef BEACON_REPLY_H
+#define BEACON_REPLY_H
 #include "message.h"
 #include "draft.h"
-typedef enum { EFLMAIL_REPLY=1,EFLMAIL_REPLY_ALL=2,EFLMAIL_FORWARD=3 } Eflmail_Reply_Mode;
-enum { EFLMAIL_REPLY_BAD_THREAD=1,EFLMAIL_REPLY_TRIMMED_THREAD=2,EFLMAIL_REPLY_NO_TARGET=4,EFLMAIL_REPLY_ATTACHMENTS=8 };
+typedef enum { BEACON_REPLY=1,BEACON_REPLY_ALL=2,BEACON_FORWARD=3 } Eflmail_Reply_Mode;
+enum { BEACON_REPLY_BAD_THREAD=1,BEACON_REPLY_TRIMMED_THREAD=2,BEACON_REPLY_NO_TARGET=4,BEACON_REPLY_ATTACHMENTS=8 };
 /* Worker-only formatting of a loaded immutable message. Explicit originating
  * sending identity; never chooses another account. No network, renderer, SMTP
  * or SQL access. New draft id is supplied by the composer. Output owned/zeroed,

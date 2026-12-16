@@ -1,11 +1,11 @@
 /* App wiring only: contacts keep their own pinned account/book context. */
 static void main_close_requested(void *,Evas_Object *,void *);
 static int contacts_enabled(void)
-{ const char *value=getenv("EFLMAIL_CONTACTS");return !value || strcmp(value,"0"); }
+{ const char *value=getenv("BEACON_CONTACTS");return !value || strcmp(value,"0"); }
 static char *contacts_directory(Eflmail_App *a)
 {
    const char *directory=a->history_directory ? a->history_directory : a->google_options.directory;
-   return directory ? g_strdup(directory) : g_build_filename(g_get_user_data_dir(),"eflmail",NULL);
+   return directory ? g_strdup(directory) : g_build_filename(g_get_user_data_dir(),"beacon",NULL);
 }
 static void contacts_closed(void *data)
 {

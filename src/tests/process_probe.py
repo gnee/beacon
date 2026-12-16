@@ -39,8 +39,8 @@ def components(pids):
     for pid in pids:
         try:name=pathlib.Path(os.readlink(f'/proc/{pid}/exe')).name
         except OSError:continue
-        if name in ('eflmail-html-view','test_html'):engine.update(tree(pid))
-        elif name in ('eflmail','test_mime_ui','test_embed_ui'):host.add(pid)
+        if name in ('beacon-html-view','test_html'):engine.update(tree(pid))
+        elif name in ('beacon','test_mime_ui','test_embed_ui'):host.add(pid)
     return {'efl_host':host-engine,'webkit_tree':engine}
 
 def run_monitored(cmd,env,timeout=35):
@@ -54,7 +54,7 @@ def run_monitored(cmd,env,timeout=35):
         pids=tree(process.pid);known.update(pids);rss,pss,cpu,unreadable=sample(pids)
         peak_rss=max(peak_rss,rss);peak_pss=max(peak_pss,pss);peak_count=max(peak_count,len(pids));missing=max(missing,unreadable)
         if ready and 3<now-ready<6:idle.append((now,cpu,frozenset(pids)))
-        if env.get('EFLMAIL_MEASURE_RENDERER') and ready and 3<now-ready<6:
+        if env.get('BEACON_MEASURE_RENDERER') and ready and 3<now-ready<6:
             groups=components(pids)
             component_samples.append((now,{name:(frozenset(ids),sample(ids)) for name,ids in groups.items()}))
         readable,_,_=select.select([process.stdout],[],[],.1)

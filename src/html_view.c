@@ -12,8 +12,8 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <glib-unix.h>
-#ifndef EFLMAIL_HTML_FILTER_DIR
-#define EFLMAIL_HTML_FILTER_DIR "/usr/lib/eflmail"
+#ifndef BEACON_HTML_FILTER_DIR
+#define BEACON_HTML_FILTER_DIR "/usr/lib/beacon"
 #endif
 typedef struct { char *cid,*type; guchar *data; gsize length; } Image;
 typedef struct {
@@ -102,7 +102,7 @@ static gboolean policy(WebKitWebView *view,WebKitPolicyDecision *decision,WebKit
    WebKitNavigationPolicyDecision *nav=WEBKIT_NAVIGATION_POLICY_DECISION(decision);
    WebKitNavigationAction *action=webkit_navigation_policy_decision_get_navigation_action(nav);
    const char *uri=webkit_uri_request_get_uri(webkit_navigation_action_get_request(action));
-   if (!strcmp(uri,"eflmail://message/") && r->navigating) { r->navigating=FALSE; return FALSE; }
+   if (!strcmp(uri,"beacon://message/") && r->navigating) { r->navigating=FALSE; return FALSE; }
    if (webkit_navigation_action_is_user_gesture(action) && (g_str_has_prefix(uri,"https://") || g_str_has_prefix(uri,"http://"))) {
       link_offer(r,uri);
    }
@@ -112,7 +112,7 @@ static gboolean policy(WebKitWebView *view,WebKitPolicyDecision *decision,WebKit
 static void scheme(WebKitURISchemeRequest *request,gpointer data)
 {
    Reader *r=data; const char *uri=webkit_uri_scheme_request_get_uri(request);
-   const void *bytes=NULL; gsize length=0; const char *type=NULL; gboolean main=!strcmp(uri,"eflmail://message/");
+   const void *bytes=NULL; gsize length=0; const char *type=NULL; gboolean main=!strcmp(uri,"beacon://message/");
    if (main) {
       bytes=r->ready ? r->html : "<!doctype html><title>Preparing protected HTML reader</title>";
       length=strlen(bytes); type="text/html; charset=utf-8";
@@ -254,8 +254,8 @@ done:
 static char *filter_directory(void)
 {
    char *exe=g_file_read_link("/proc/self/exe",NULL),*dir=exe ? g_path_get_dirname(exe) : NULL; g_free(exe);
-   char *path=dir ? g_build_filename(dir,"libeflmail-html-filter.so",NULL) : NULL;
-   if (!path || !g_file_test(path,G_FILE_TEST_IS_REGULAR)) { g_free(dir); dir=g_strdup(EFLMAIL_HTML_FILTER_DIR); }
+   char *path=dir ? g_build_filename(dir,"libbeacon-html-filter.so",NULL) : NULL;
+   if (!path || !g_file_test(path,G_FILE_TEST_IS_REGULAR)) { g_free(dir); dir=g_strdup(BEACON_HTML_FILTER_DIR); }
    g_free(path); return dir;
 }
 static void reader_start(Reader *r,const char *filter)
@@ -289,7 +289,7 @@ static void reader_start(Reader *r,const char *filter)
    r->context=webkit_web_context_new_ephemeral(); webkit_web_context_set_sandbox_enabled(r->context,TRUE);
    webkit_web_context_set_web_extensions_directory(r->context,filter);
    webkit_web_context_set_web_extensions_initialization_user_data(r->context,g_variant_new_boolean(FALSE));
-   webkit_web_context_register_uri_scheme(r->context,"eflmail",scheme,r,NULL); webkit_web_context_register_uri_scheme(r->context,"cid",scheme,r,NULL);
+   webkit_web_context_register_uri_scheme(r->context,"beacon",scheme,r,NULL); webkit_web_context_register_uri_scheme(r->context,"cid",scheme,r,NULL);
    webkit_cookie_manager_set_accept_policy(webkit_web_context_get_cookie_manager(r->context),WEBKIT_COOKIE_POLICY_ACCEPT_NEVER);
    g_signal_connect(r->context,"download-started",G_CALLBACK(download),r);
    r->view=WEBKIT_WEB_VIEW(webkit_web_view_new_with_context(r->context));
@@ -304,7 +304,7 @@ static void reader_start(Reader *r,const char *filter)
    g_signal_connect(r->view,"decide-policy",G_CALLBACK(policy),r); g_signal_connect(r->view,"permission-request",G_CALLBACK(permission),r);
    g_signal_connect(r->view,"context-menu",G_CALLBACK(context_menu),r); g_signal_connect(r->view,"load-changed",G_CALLBACK(load_changed),r);
    gtk_box_pack_start(GTK_BOX(r->box),GTK_WIDGET(r->view),TRUE,TRUE,0); gtk_widget_show_all(r->window);
-   r->navigating=TRUE; webkit_web_view_load_uri(r->view,"eflmail://message/");
+   r->navigating=TRUE; webkit_web_view_load_uri(r->view,"beacon://message/");
 }
 static void reader_clear(Reader *r)
 {

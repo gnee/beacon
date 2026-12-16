@@ -140,12 +140,12 @@ static gboolean exercise(gpointer data)
    } else if (phase==7 && ticks>10) {
       if (!r->link) fprintf(stderr,"After click ACTIVE=%d TOP_FOCUS=%d VIEW_FOCUS=%d\n",gtk_window_is_active(GTK_WINDOW(r->window)),gtk_window_has_toplevel_focus(GTK_WINDOW(r->window)),gtk_widget_has_focus(GTK_WIDGET(r->view)));
       CHECK(r->link && strstr(r->link,"/external") && (r->surface || gtk_widget_get_sensitive(r->link_button)));
-      const char *record=getenv("EFLMAIL_HANDLER_RECORD");
+      const char *record=getenv("BEACON_HANDLER_RECORD");
       if (record) { CHECK(!g_file_test(record,G_FILE_TEST_EXISTS)); test_action(r,"open-link"); phase=10; ticks=0; }
       else { test_action(r,"load-images"); phase=3; ticks=0; }
    } else if (phase==10) {
       char *uri=NULL;
-      if (g_file_get_contents(getenv("EFLMAIL_HANDLER_RECORD"),&uri,NULL,NULL)) {
+      if (g_file_get_contents(getenv("BEACON_HANDLER_RECORD"),&uri,NULL,NULL)) {
          char *wanted=g_strconcat(r->link,"\n",NULL); CHECK(!strcmp(uri,wanted)); g_free(wanted); g_free(uri);
          test_action(r,"load-images"); phase=3; ticks=0;
       }
@@ -203,11 +203,11 @@ int main(int argc,char **argv)
          g_free(marker);
       }
       CHECK(scenario);
-      /* Production worker strips EFLMAIL_ variables. Recover only this test's
+      /* Production worker strips BEACON_ variables. Recover only this test's
        * synthetic recorder path from its mandatory private handler registry. */
       char *name=g_path_get_basename(g_get_user_config_dir()); CHECK(!strcmp(name,"handler-config")); g_free(name);
       char *record=g_build_filename(g_get_user_config_dir(),"..","handler-record.txt",NULL);
-      if (!failures) g_setenv("EFLMAIL_HANDLER_RECORD",record,TRUE);
+      if (!failures) g_setenv("BEACON_HANDLER_RECORD",record,TRUE);
       g_free(record);
       argc=1; argv[1]=NULL;
    } else {

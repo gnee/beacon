@@ -28,7 +28,7 @@ int main(void)
       CHECK(c->count && c->attachments[0].cid && !strcmp(c->attachments[0].cid,"picture"));
       if (c->count==2) {
          Eflmail_Attachment *a=&c->attachments[1]; CHECK(!strcmp(a->name,"café.bin")); CHECK(a->length==4 && !memcmp(a->data,"\x00\x01\x02\xff",4));
-         char dir[]="/tmp/eflmail-mime-XXXXXX"; CHECK(mkdtemp(dir)); char path[256],link[256]; snprintf(path,sizeof path,"%s/saved.bin",dir); snprintf(link,sizeof link,"%s/link",dir);
+         char dir[]="/tmp/beacon-mime-XXXXXX"; CHECK(mkdtemp(dir)); char path[256],link[256]; snprintf(path,sizeof path,"%s/saved.bin",dir); snprintf(link,sizeof link,"%s/link",dir);
          char *error=NULL; CHECK(!eflmail_attachment_save(a,path,&error)); CHECK(!error); struct stat st; CHECK(!stat(path,&st) && (st.st_mode&0777)==0600 && st.st_size==4);
          CHECK(eflmail_attachment_save(a,path,&error)<0 && error); free(error);
          CHECK(!symlink(path,link)); CHECK(eflmail_attachment_save(a,link,&error)<0 && error); free(error);
@@ -51,10 +51,10 @@ int main(void)
    size_t n=300000; char *big=malloc(n+128); strcpy(big,"Content-Type: text/plain; charset=utf-8\r\n\r\n"); size_t h=strlen(big); memset(big+h,'A',n); big[h+n]=0;
    c=parse(big,1); CHECK(c && c->text && strlen(c->text)==n); eflmail_content_unref(c); free(big);
    char *nested=strdup("Content-Type: text/plain\n\nleaf");
-   for (unsigned i=0;i<EFLMAIL_MIME_DEPTH+2;i++) { char *next; CHECK(asprintf(&next,"Content-Type: multipart/mixed; boundary=b%u\n\n--b%u\n%s\n--b%u--",i,i,nested,i)>0); free(nested); nested=next; }
+   for (unsigned i=0;i<BEACON_MIME_DEPTH+2;i++) { char *next; CHECK(asprintf(&next,"Content-Type: multipart/mixed; boundary=b%u\n\n--b%u\n%s\n--b%u--",i,i,nested,i)>0); free(nested); nested=next; }
    eflmail_content_unref(parse(nested,0)); free(nested);
    char *many=strdup("Content-Type: multipart/mixed; boundary=p\n\n");
-   for (unsigned i=0;i<EFLMAIL_MIME_PARTS;i++) {
+   for (unsigned i=0;i<BEACON_MIME_PARTS;i++) {
       char *next; CHECK(asprintf(&next,"%s--p\nContent-Type: text/plain\n\nx\n",many)>0); free(many); many=next;
    }
    char *many_end; CHECK(asprintf(&many_end,"%s--p--",many)>0); free(many); eflmail_content_unref(parse(many_end,0)); free(many_end);

@@ -6,7 +6,7 @@ import tempfile
 from fake_handlers import isolated_handlers
 from process_probe import run_monitored
 
-with tempfile.TemporaryDirectory(prefix='eflmail-embed-lifecycle-') as tmp:
+with tempfile.TemporaryDirectory(prefix='beacon-embed-lifecycle-') as tmp:
     root=pathlib.Path(tmp);env,record=isolated_handlers(root)
     prefs=root/'prefs';prefs.mkdir(mode=0o700)
     bundle=root/'bundle.json'

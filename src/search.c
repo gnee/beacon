@@ -14,11 +14,11 @@ struct Eflmail_Search {
 static void work(void *data,Ecore_Thread *thread)
 {
    (void)thread; Eflmail_Search *j=data; struct stat st;
-   if (atomic_load(&j->cancelled)) { j->error=EFLMAIL_STORE_CANCELLED; return; }
-   if (lstat(j->directory,&st) || !S_ISDIR(st.st_mode) || st.st_uid!=getuid() || (st.st_mode&0077)) { j->error=EFLMAIL_STORE_IO; return; }
+   if (atomic_load(&j->cancelled)) { j->error=BEACON_STORE_CANCELLED; return; }
+   if (lstat(j->directory,&st) || !S_ISDIR(st.st_mode) || st.st_uid!=getuid() || (st.st_mode&0077)) { j->error=BEACON_STORE_IO; return; }
    char *path=g_build_filename(j->directory,"accounts.sqlite",NULL); Eflmail_Store *store=NULL;
    /* Searching never creates a new database or reads a configuration/keyring. */
-   if (lstat(path,&st) || !S_ISREG(st.st_mode)) j->error=EFLMAIL_STORE_NOT_FOUND;
+   if (lstat(path,&st) || !S_ISREG(st.st_mode)) j->error=BEACON_STORE_NOT_FOUND;
    else j->error=eflmail_store_open(path,&store);
    g_free(path);
    if (store) {
@@ -30,7 +30,7 @@ static void complete(void *data,Ecore_Thread *thread)
 {
    (void)thread; Eflmail_Search *j=data;
    active_jobs--;
-   if (atomic_load(&j->cancelled)) j->error=EFLMAIL_STORE_CANCELLED;
+   if (atomic_load(&j->cancelled)) j->error=BEACON_STORE_CANCELLED;
    if (j->done) j->done(j->data,j->error ? NULL : &j->result,j->error);
    eflmail_message_page_clear(&j->result.page); g_free(j->directory); g_free(j->query); free(j);
 }
@@ -39,7 +39,7 @@ Eflmail_Search *eflmail_search_start(const char *directory,const Eflmail_Store_S
 {
    if (!scope || !query || !*query || strlen(query)>512 || !g_utf8_validate(query,-1,NULL) || !done) return NULL;
    Eflmail_Search *j=calloc(1,sizeof *j); if (!j) return NULL;
-   j->directory=directory ? g_strdup(directory) : g_build_filename(g_get_user_data_dir(),"eflmail",NULL);
+   j->directory=directory ? g_strdup(directory) : g_build_filename(g_get_user_data_dir(),"beacon",NULL);
    j->query=g_strdup(query); j->scope=*scope; j->before=before; j->revision=revision; j->done=done; j->data=data;
    atomic_init(&j->cancelled,0);
    active_jobs++;

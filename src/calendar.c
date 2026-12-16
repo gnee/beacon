@@ -61,7 +61,7 @@ static int property(char **field, const char *value)
 int eflmail_calendar_parse(const char *text, size_t length, Eflmail_Calendar *cal, char **error)
 {
    memset(cal, 0, sizeof *cal); *error = NULL;
-   if (!text || length > EFLMAIL_CALENDAR_LIMIT || memchr(text, 0, length))
+   if (!text || length > BEACON_CALENDAR_LIMIT || memchr(text, 0, length))
       return error_set(error, "Invalid or oversized calendar");
    Eina_Strbuf *unfolded = eina_strbuf_new();
    if (!unfolded) return error_set(error, "Out of memory");
@@ -88,7 +88,7 @@ int eflmail_calendar_parse(const char *text, size_t length, Eflmail_Calendar *ca
       if (skip) { if (!strncasecmp(line,"BEGIN:",6)) skip++; if (!strncasecmp(line,"END:",4)) skip--; continue; }
       if (!strcasecmp(line,"END:VCALENDAR")) { if (event || !version) goto bad; ended = 1; continue; }
       if (!strcasecmp(line,"BEGIN:VEVENT")) {
-         if (event || cal->count >= EFLMAIL_EVENT_LIMIT) goto bad;
+         if (event || cal->count >= BEACON_EVENT_LIMIT) goto bad;
          event = &cal->events[cal->count++]; continue;
       }
       if (!strcasecmp(line,"END:VEVENT")) {
@@ -162,7 +162,7 @@ char *eflmail_calendar_serialize(const Eflmail_Calendar *cal, char **error)
    *error = NULL;
    if (cal->read_only) { error_set(error,"Unsupported recurrence, timezone or properties: calendar is read-only"); return NULL; }
    Eina_Strbuf *out = eina_strbuf_new(); if (!out) return NULL;
-   eina_strbuf_append(out,"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//eflmail//EN\r\n");
+   eina_strbuf_append(out,"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//beacon//EN\r\n");
    for (size_t i = 0; i < cal->count; i++) {
       const Eflmail_Event *e = &cal->events[i];
       if (!e->uid || !e->summary || !e->description || !range_valid(e->start,e->end,1) || e->unsupported) {
@@ -178,7 +178,7 @@ char *eflmail_calendar_serialize(const Eflmail_Calendar *cal, char **error)
       eina_strbuf_append(out,"END:VEVENT\r\n");
    }
    eina_strbuf_append(out,"END:VCALENDAR\r\n");
-   char *result = eina_strbuf_length_get(out) <= EFLMAIL_CALENDAR_LIMIT ? strdup(eina_strbuf_string_get(out)) : NULL;
+   char *result = eina_strbuf_length_get(out) <= BEACON_CALENDAR_LIMIT ? strdup(eina_strbuf_string_get(out)) : NULL;
    eina_strbuf_free(out); if (!result) error_set(error,"Calendar exceeds size limit"); return result;
 }
 int eflmail_calendar_edit(Eflmail_Calendar *cal, size_t index, const char *summary,
@@ -186,13 +186,13 @@ int eflmail_calendar_edit(Eflmail_Calendar *cal, size_t index, const char *summa
 {
    *error = NULL;
    if (cal->read_only) return error_set(error,"Unsupported calendar features: editing disabled");
-   if (index > cal->count || index >= EFLMAIL_EVENT_LIMIT || !summary || !*summary ||
+   if (index > cal->count || index >= BEACON_EVENT_LIMIT || !summary || !*summary ||
        !description || strlen(summary)>1024 || strlen(description)>4096 || !range_valid(start,end,0))
       return error_set(error,"Invalid event: use matching ICS dates/times and an end after the start");
    Eflmail_Event item = {.summary = strdup(summary), .start = strdup(start), .end = strdup(end), .description = strdup(description)};
    if (index == cal->count) {
       struct timespec ts; clock_gettime(CLOCK_REALTIME,&ts);
-      asprintf(&item.uid,"%ld.%ld.%ld@eflmail.local",ts.tv_sec,ts.tv_nsec,(long)getpid());
+      asprintf(&item.uid,"%ld.%ld.%ld@beacon.local",ts.tv_sec,ts.tv_nsec,(long)getpid());
    } else item.uid = strdup(cal->events[index].uid);
    if (!item.uid || !item.summary || !item.start || !item.end || !item.description) { event_clear(&item); return error_set(error,"Out of memory"); }
    if (index < cal->count) event_clear(&cal->events[index]); else cal->count++;
@@ -211,9 +211,9 @@ int eflmail_calendar_load(const char *path, Eflmail_Calendar *cal, char **error)
    memset(cal,0,sizeof *cal); *error = NULL;
    FILE *file = fopen(path,"rb");
    if (!file) return errno == ENOENT ? 0 : error_set(error,"Could not open calendar file");
-   char *data = malloc(EFLMAIL_CALENDAR_LIMIT+1);
+   char *data = malloc(BEACON_CALENDAR_LIMIT+1);
    if (!data) { fclose(file); return error_set(error,"Out of memory"); }
-   size_t n = fread(data,1,EFLMAIL_CALENDAR_LIMIT+1,file);
+   size_t n = fread(data,1,BEACON_CALENDAR_LIMIT+1,file);
    int failed = ferror(file); fclose(file);
    int result = failed ? error_set(error,"Could not read calendar file") : eflmail_calendar_parse(data,n,cal,error);
    free(data); return result;

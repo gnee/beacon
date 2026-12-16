@@ -6,7 +6,7 @@ import sys
 import tempfile
 
 binary, xvfb, manager = sys.argv[1:4]
-with tempfile.TemporaryDirectory(prefix='eflmail-contact-interface-') as directory:
+with tempfile.TemporaryDirectory(prefix='beacon-contact-interface-') as directory:
     for mode in ('exercise', 'restart'):
         command = [xvfb, '-a', '-s', '-screen 0 1280x1024x24', sys.executable,
                    str(pathlib.Path(__file__).with_name('test_x11_ui.py')),

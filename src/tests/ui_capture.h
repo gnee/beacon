@@ -3,7 +3,7 @@
 static void
 snapshot_window(Evas_Object *win, const char *name)
 {
-   const char *dir = getenv("EFLMAIL_UI_SCREENSHOTS");
+   const char *dir = getenv("BEACON_UI_SCREENSHOTS");
    if (!dir) return;
    Display *display = XOpenDisplay(NULL);
    CHECK(display);
@@ -11,7 +11,7 @@ snapshot_window(Evas_Object *win, const char *name)
    Window window = elm_win_xwindow_get(win);
    XWindowAttributes attr;
    int valid=XGetWindowAttributes(display, window, &attr);
-   if (getenv("EFLMAIL_CAPTURE_TRACE")) fprintf(stderr,"Capture %s: valid=%d mapped=%d size=%dx%d\n",name,valid,valid ? attr.map_state : -1,valid ? attr.width : 0,valid ? attr.height : 0);
+   if (getenv("BEACON_CAPTURE_TRACE")) fprintf(stderr,"Capture %s: valid=%d mapped=%d size=%dx%d\n",name,valid,valid ? attr.map_state : -1,valid ? attr.width : 0,valid ? attr.height : 0);
    CHECK(valid); if (!valid) { XCloseDisplay(display); return; }
    XImage *img = XGetImage(display, window, 0, 0, attr.width, attr.height, AllPlanes, ZPixmap);
    CHECK(img);

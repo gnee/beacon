@@ -20,7 +20,7 @@ static void seed(Eflmail_Store *store,Eflmail_Mailbox_State *box,unsigned count)
 }
 int main(void)
 {
-   char directory[]="/tmp/eflmail-search-XXXXXX",path[512],account[33],other[33]; assert(mkdtemp(directory));
+   char directory[]="/tmp/beacon-search-XXXXXX",path[512],account[33],other[33]; assert(mkdtemp(directory));
    snprintf(path,sizeof path,"%s/accounts.sqlite",directory); Eflmail_Store *s=NULL; assert(!eflmail_store_open(path,&s));
    assert(!eflmail_store_google_account(s,"fixture@example.invalid","synthetic",account));
    assert(!eflmail_store_google_account(s,"other@example.invalid","other",other));
@@ -57,17 +57,17 @@ int main(void)
    } while (1);
    assert(total==200 && cursor==1);
    assert(!eflmail_store_history_start(s,&box.scope,&box.scan_revision));
-   assert(eflmail_store_header_search(s,&box.scope,"Common",150,revision,50,NULL,&r)==EFLMAIL_STORE_STALE);
+   assert(eflmail_store_header_search(s,&box.scope,"Common",150,revision,50,NULL,&r)==BEACON_STORE_STALE);
    assert(!r.page.count && !r.stored_headers);
    assert(!eflmail_store_header_search(s,&box.scope,"ancien",0,0,50,NULL,&r));
    assert(r.page.count==1 && r.stored_headers==200 && !r.confirmed_headers && !r.state.headers_complete); eflmail_message_page_clear(&r.page);
    atomic_bool cancel=1;
-   assert(eflmail_store_header_search(s,&box.scope,"Common",0,0,50,&cancel,&r)==EFLMAIL_STORE_CANCELLED);
+   assert(eflmail_store_header_search(s,&box.scope,"Common",0,0,50,&cancel,&r)==BEACON_STORE_CANCELLED);
    assert(!r.page.count && !r.stored_headers);
-   assert(eflmail_store_header_search(s,&box.scope,"",0,0,50,NULL,&r)==EFLMAIL_STORE_INVALID);
-   assert(eflmail_store_header_search(s,&box.scope,"\377",0,0,50,NULL,&r)==EFLMAIL_STORE_INVALID);
+   assert(eflmail_store_header_search(s,&box.scope,"",0,0,50,NULL,&r)==BEACON_STORE_INVALID);
+   assert(eflmail_store_header_search(s,&box.scope,"\377",0,0,50,NULL,&r)==BEACON_STORE_INVALID);
    Eflmail_Store_Scope stale=box.scope;
    assert(!eflmail_store_mailbox_observe(s,account,"INBOX",2,&box));
-   assert(eflmail_store_header_search(s,&stale,"Common",0,0,50,NULL,&r)==EFLMAIL_STORE_STALE);
+   assert(eflmail_store_header_search(s,&stale,"Common",0,0,50,NULL,&r)==BEACON_STORE_STALE);
    assert(!eflmail_store_close(s)); unlink(path); rmdir(directory); puts("Local header history, Unicode/literals, pagination, scope/revision, partial coverage and cancellation passed"); return 0;
 }

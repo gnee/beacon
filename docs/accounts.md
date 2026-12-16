@@ -39,7 +39,7 @@ the current user, inaccessible to group/others, at most 1 MiB, and not a symlink
 Username, servers, ports and TLS settings must match the registered identity.
 Missing, unsafe or changed profiles leave cached mail available with an error.
 Older path-hash-only accounts need their configuration opened once to register
-its path. Restoration never guesses a password from `EFLMAIL_PASSWORD`.
+its path. Restoration never guesses a password from `BEACON_PASSWORD`.
 Passwords are not stored in the account registry; generic credentials remain in
 the private profile. The wizard creates an application-owned profile and can
 update its password without creating a duplicate account.
@@ -49,8 +49,8 @@ before the first successful login. Authentication and certificate rejection need
 explicit correction; they do not retry indefinitely. No message is sent merely
 by restoring or connecting an account, and no uncertain submission is replayed.
 
-For recovery, `EFLMAIL_CONCURRENT_ACCOUNTS=0 build/eflmail` retains the earlier
-single-account UI. `EFLMAIL_RESTORE_ACCOUNTS=0` skips registry restoration entirely.
+For recovery, `BEACON_CONCURRENT_ACCOUNTS=0 build/beacon` retains the earlier
+single-account UI. `BEACON_RESTORE_ACCOUNTS=0` skips registry restoration entirely.
 Neither override deletes saved data. Legacy synthetic fixtures use the earlier
 mode; the multi-account and wizard suites explicitly enable concurrent mode.
 

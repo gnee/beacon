@@ -27,7 +27,7 @@ static void registry_offline(const Eflmail_Stored_Account *a,const Eflmail_Accou
    eflmail_account_init(&app.account);app.account.name=g_strdup(a->label);app.account.username=g_strdup(a->username);
    app.account.imap_host=g_strdup(a->imap_host);app.account.imap_port=a->imap_port;app.account.imap_tls=a->imap_tls;
    app.account.smtp_host=g_strdup(a->smtp_host);app.account.smtp_port=a->smtp_port;app.account.smtp_tls=a->smtp_tls;
-   if (a->provider==EFLMAIL_PROVIDER_GMAIL) app.google_email=g_strdup(a->username);
+   if (a->provider==BEACON_PROVIDER_GMAIL) app.google_email=g_strdup(a->username);
    else if (p->profile_path) {
       app.config_path=g_strdup(p->profile_path);app.profile_key=g_compute_checksum_for_string(G_CHECKSUM_SHA256,p->profile_path,-1);
    }
@@ -44,11 +44,11 @@ static void registry_open(const Eflmail_Stored_Account *a,const Eflmail_Account_
    }
    registry_offline(a,p);
    if (!online) return;
-   if (a->provider==EFLMAIL_PROVIDER_GMAIL) {
+   if (a->provider==BEACON_PROVIDER_GMAIL) {
       memcpy(primary_app.registry_connect_id,a->id,33);registry_text("Connecting saved Google account…");
-      google_begin(EFLMAIL_GOOGLE_CONNECT,a->username,NULL,NULL,0);
+      google_begin(BEACON_GOOGLE_CONNECT,a->username,NULL,NULL,0);
    } else {
-      Eflmail_Accounts_Request q={.op=EFLMAIL_ACCOUNTS_PROFILE,.id=a->id,.serial=primary_app.registry_serial};
+      Eflmail_Accounts_Request q={.op=BEACON_ACCOUNTS_PROFILE,.id=a->id,.serial=primary_app.registry_serial};
       if (eflmail_accounts_submit(primary_app.registry,&q)) registry_failure("Could not load the saved account profile; offline data remains available.");
    }
 }
@@ -56,7 +56,7 @@ static void registry_reconnect(void)
 {
    if (concurrent_enabled) { multi_connect(current_app);return; }
    registry_manual();
-   Eflmail_Accounts_Request q={.op=EFLMAIL_ACCOUNTS_PROFILE,.id=app.storage_id,.serial=primary_app.registry_serial};
+   Eflmail_Accounts_Request q={.op=BEACON_ACCOUNTS_PROFILE,.id=app.storage_id,.serial=primary_app.registry_serial};
    if (eflmail_accounts_submit(primary_app.registry,&q)) registry_failure("Could not load the saved account profile.");
 }
 static void registry_render(void);
@@ -67,11 +67,11 @@ static void registry_done(void *data,const Eflmail_Accounts_Result *r)
    if (r->serial!=primary_app.registry_serial) return;
    if (r->status) {
       primary_app.registry_auto=0;
-      registry_failure(r->op==EFLMAIL_ACCOUNTS_PROFILE ?
+      registry_failure(r->op==BEACON_ACCOUNTS_PROFILE ?
          "Saved profile is unavailable, unsafe or changed identity. Cached mail remains available; choose its configuration explicitly to reconnect." :
          "Could not read or save account preferences. Existing mail and accounts are retained.");return;
    }
-   if (r->op==EFLMAIL_ACCOUNTS_LIST) {
+   if (r->op==BEACON_ACCOUNTS_LIST) {
       registry_rows_clear();primary_app.saved_count=r->page.count;
       for (size_t i=0;i<primary_app.saved_count;i++) {
          registry_copy(&primary_app.saved_rows[i],&r->page.rows[i]);primary_app.saved_preferences[i]=r->preferences[i];
@@ -83,11 +83,11 @@ static void registry_done(void *data,const Eflmail_Accounts_Result *r)
          if (*r->selected.id) registry_open(&r->selected,&r->selected_preferences,r->selected_preferences.startup_online);
          else if (primary_app.saved_count) registry_popup(NULL,NULL,NULL);
       }
-   } else if (r->op==EFLMAIL_ACCOUNTS_PROFILE) {
+   } else if (r->op==BEACON_ACCOUNTS_PROFILE) {
       if (!r->profile.password) { registry_failure("Saved profile has no password. Open its configuration explicitly to reconnect.");return; }
       start_loaded_account(&r->profile,r->selected_preferences.profile_path,0,1);memcpy(app.storage_id,r->id,33);
       registry_text("Connecting saved account from its registered profile…");
-   } else if (r->op==EFLMAIL_ACCOUNTS_CHOOSE) {
+   } else if (r->op==BEACON_ACCOUNTS_CHOOSE) {
       int found=0;
       for (size_t i=0;i<primary_app.saved_count;i++) if (!strcmp(primary_app.saved_rows[i].id,r->id)) {
          primary_app.saved_preferences[i].startup_online=r->selected_preferences.startup_online;found=1;
@@ -99,22 +99,22 @@ static void registry_done(void *data,const Eflmail_Accounts_Result *r)
 static void registry_list(const char *after)
 {
    if (!primary_app.registry) return;
-   Eflmail_Accounts_Request q={.op=EFLMAIL_ACCOUNTS_LIST,.after=after,.serial=primary_app.registry_serial};
+   Eflmail_Accounts_Request q={.op=BEACON_ACCOUNTS_LIST,.after=after,.serial=primary_app.registry_serial};
    if (eflmail_accounts_submit(primary_app.registry,&q)) registry_failure("Account registry is busy; try again shortly.");
 }
 static void registry_remember(const char *id,int online)
 {
    if (!primary_app.registry || !id || !*id) return;
    if (concurrent_enabled && online<0 && (multi.loading || current_app!=focused_app)) return;
-   Eflmail_Accounts_Request q={.op=EFLMAIL_ACCOUNTS_CHOOSE,.id=id,.online=online,.serial=primary_app.registry_serial};
+   Eflmail_Accounts_Request q={.op=BEACON_ACCOUNTS_CHOOSE,.id=id,.online=online,.serial=primary_app.registry_serial};
    if (eflmail_accounts_submit(primary_app.registry,&q)) registry_failure("Could not save this account choice.");
 }
 static void registry_register(const char *path,const Eflmail_Account *a)
 {
    if (!primary_app.registry) return;
    char *canonical=g_canonicalize_filename(path,NULL);
-   Eflmail_Accounts_Request q={.op=EFLMAIL_ACCOUNTS_REGISTER,.path=canonical,.serial=primary_app.registry_serial,
-      .metadata={.provider=EFLMAIL_PROVIDER_IMAP,.label=a->name,.username=a->username,.imap_host=a->imap_host,.imap_port=a->imap_port,
+   Eflmail_Accounts_Request q={.op=BEACON_ACCOUNTS_REGISTER,.path=canonical,.serial=primary_app.registry_serial,
+      .metadata={.provider=BEACON_PROVIDER_IMAP,.label=a->name,.username=a->username,.imap_host=a->imap_host,.imap_port=a->imap_port,
       .imap_tls=a->imap_tls,.smtp_host=a->smtp_host,.smtp_port=a->smtp_port,.smtp_tls=a->smtp_tls}};
    if (eflmail_accounts_submit(primary_app.registry,&q)) registry_failure("Could not remember the account configuration.");
    g_free(canonical);
@@ -133,11 +133,11 @@ static void registry_render(void)
    elm_list_clear(primary_app.saved_list);
    for (size_t i=0;i<primary_app.saved_count;i++) {
       char *text=NULL;asprintf(&text,"%s — %s (%s)",primary_app.saved_rows[i].label,primary_app.saved_rows[i].username,
-         primary_app.saved_rows[i].provider==EFLMAIL_PROVIDER_GMAIL ? "Google" : "IMAP");
+         primary_app.saved_rows[i].provider==BEACON_PROVIDER_GMAIL ? "Google" : "IMAP");
       char *safe=escape_markup(text);elm_list_item_append(primary_app.saved_list,safe,NULL,NULL,registry_chosen,(void *)(uintptr_t)i);free(text);free(safe);
    }
    elm_list_go(primary_app.saved_list);elm_object_disabled_set(primary_app.saved_connect,EINA_TRUE);elm_object_disabled_set(primary_app.saved_offline,EINA_TRUE);
-   elm_object_disabled_set(primary_app.saved_more,primary_app.saved_count<EFLMAIL_STORE_ACCOUNT_PAGE);
+   elm_object_disabled_set(primary_app.saved_more,primary_app.saved_count<BEACON_STORE_ACCOUNT_PAGE);
    if (primary_app.saved_count) memcpy(primary_app.saved_after,primary_app.saved_rows[primary_app.saved_count-1].id,33);
 }
 static void registry_open_clicked(void *data,Evas_Object *obj,void *event)

@@ -6,9 +6,9 @@ import tempfile
 from fake_handlers import isolated_handlers
 from process_probe import run_monitored
 
-with tempfile.TemporaryDirectory(prefix='eflmail-html-measure-') as tmp:
+with tempfile.TemporaryDirectory(prefix='beacon-html-measure-') as tmp:
     env,record=isolated_handlers(pathlib.Path(tmp))
-    env['EFLMAIL_MEASURE_RENDERER']='1'
+    env['BEACON_MEASURE_RENDERER']='1'
     result,stdout,stderr,metrics=run_monitored([sys.argv[1]],env,timeout=35)
     assert not result,(stdout,stderr[-6000:])
     assert metrics['separate_components'].get('webkit_tree',{}).get('processes',0)>0,metrics

@@ -14,13 +14,13 @@ MODES = ("full", "fallback", "nohost", "latefree")
 
 
 def reexec_in_session():
-    if os.environ.get("EFLMAIL_SNI_PRIVATE_BUS") == "1":
+    if os.environ.get("BEACON_SNI_PRIVATE_BUS") == "1":
         return
     launcher = shutil.which("dbus-run-session")
     if not launcher:
         raise SystemExit("dbus-run-session is required for tray-sni")
     environment = os.environ.copy()
-    environment["EFLMAIL_SNI_PRIVATE_BUS"] = "1"
+    environment["BEACON_SNI_PRIVATE_BUS"] = "1"
     os.execvpe(launcher, [launcher, "--", sys.executable,
                           os.path.abspath(__file__), *sys.argv[1:]], environment)
 
@@ -35,10 +35,10 @@ def check(mode, record, output):
         if len(record.get("register_calls") or []) != 1:
             failures.append(f"register calls: {record.get('register_calls')!r}")
         if not record.get("register_calls") or not \
-                record["register_calls"][0].startswith("org.kde.StatusNotifierItem.eflmail-"):
+                record["register_calls"][0].startswith("org.kde.StatusNotifierItem.beacon-"):
             failures.append(f"registered name: {record.get('register_calls')!r}")
         props = record.get("getall") or {}
-        expected = {"Id": "eflmail", "Category": "Communications",
+        expected = {"Id": "beacon", "Category": "Communications",
                     "Title": "Beacon", "Status": "Active",
                     "IconName": "mail-unread", "Menu": "/StatusNotifierItem/menu"}
         for key, want in expected.items():
@@ -123,7 +123,7 @@ def main():
     if len(sys.argv) != 2:
         raise SystemExit("usage: test_tray_sni.py TRAY_SNI_BINARY")
     binary = os.path.abspath(sys.argv[1])
-    directory = tempfile.mkdtemp(prefix="eflmail-tray-sni-")
+    directory = tempfile.mkdtemp(prefix="beacon-tray-sni-")
     failures = []
     try:
         for mode in MODES:

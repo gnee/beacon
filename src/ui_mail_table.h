@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_UI_MAIL_TABLE_H
-#define EFLMAIL_UI_MAIL_TABLE_H
+#ifndef BEACON_UI_MAIL_TABLE_H
+#define BEACON_UI_MAIL_TABLE_H
 #include <Elementary.h>
 #include "ui_icons.h"
 typedef struct {

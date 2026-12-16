@@ -2,8 +2,8 @@
  * Every view has its own existing history/cache workers and bounded message page. */
 static struct {
    Eflmail_Sessions *sessions;
-   Eflmail_App extra[EFLMAIL_SESSIONS_MAX-1];
-   Eflmail_App *views[EFLMAIL_SESSIONS_MAX];size_t count;
+   Eflmail_App extra[BEACON_SESSIONS_MAX-1];
+   Eflmail_App *views[BEACON_SESSIONS_MAX];size_t count;
    Evas_Object *layout,*tree,*host,*banner,*banner_box,*shown;
    uint64_t next_load,list_serial,register_serial;
    Eflmail_Account pending_profile;char *pending_path;int pending_online;
@@ -147,7 +147,7 @@ static void multi_start_transport(Eflmail_App *a)
    }
    history_clear();a->offline_mode=0;a->offline_opening=0;a->transport_generation=0;
    Eflmail_Session_Options options={.oauth=a->google_email!=NULL,.history=1,.retry_initial=1};
-#ifdef EFLMAIL_TESTING
+#ifdef BEACON_TESTING
    options.ca_file=multi_test_ca;
 #endif
    if (eflmail_sessions_start(multi.sessions,a->storage_id,&a->account,&options)) {
@@ -158,30 +158,30 @@ static int multi_event(void *data,const Eflmail_Session_Event *e)
 {
    (void)data;Eflmail_App *a=multi_find(e->account_id);if (!a || concurrent_closing) return 1;
    UI_SCOPE(a);
-   if (e->type==EFLMAIL_SESSION_STOPPED) {
+   if (e->type==BEACON_SESSION_STOPPED) {
       a->retiring=0;a->conn=NULL;
       if (a->restart_requested) { a->restart_requested=0;multi_start_transport(a); }
       return 0;
    }
-   if (e->type==EFLMAIL_SESSION_FOCUSED) return 0;
+   if (e->type==BEACON_SESSION_FOCUSED) return 0;
    if (a->transport_generation!=e->generation) {
       a->transport_generation=e->generation;
       a->conn=eflmail_sessions_connection(multi.sessions,e->account_id,e->generation);
 
    }
    switch (e->type) {
-      case EFLMAIL_SESSION_STATUS:conn_on_status(a,e->text);break;
-      case EFLMAIL_SESSION_LOGIN:
+      case BEACON_SESSION_STATUS:conn_on_status(a,e->text);break;
+      case BEACON_SESSION_LOGIN:
          if (e->ok) { a->successful_logins++;a->connection_error[0]=0;conn_on_login(a,1,NULL);if (a->compose) eflmail_compose_send_allowed(a->compose,1); }
          else {
             snprintf(a->connection_error,sizeof a->connection_error,"%s",e->error ? e->error : "Sign in again to this account");
             history_clear();cache_open();conn_on_login(a,0,a->connection_error);
          }
          break;
-      case EFLMAIL_SESSION_FOLDERS:
+      case BEACON_SESSION_FOLDERS:
          if (a->offline_mode) { history_clear();a->offline_mode=0;a->offline_opening=0; }
          conn_on_folders(a,e->folders,e->count);
-         if (e->count>=0 && e->count<=(int)EFLMAIL_FOLDER_DIRECTORY_MAX) {
+         if (e->count>=0 && e->count<=(int)BEACON_FOLDER_DIRECTORY_MAX) {
             eflmail_folder_directory_clear(&a->directory);
             a->directory.names=calloc((size_t)e->count,sizeof *a->directory.names);
             if (a->directory.names || !e->count) {
@@ -193,22 +193,22 @@ static int multi_event(void *data,const Eflmail_Session_Event *e)
             }
          }
          break;
-      case EFLMAIL_SESSION_MESSAGES:conn_on_messages(a,e->messages,e->count);break;
-      case EFLMAIL_SESSION_CONTENT:conn_on_content(a,e->uid,e->content);break;
-      case EFLMAIL_SESSION_BODY:conn_on_body(a,e->uid,e->text,e->error);break;
-      case EFLMAIL_SESSION_RAW_BODY:conn_on_raw_body(a,e->serial,e->uid,e->raw,e->length,e->error);break;
-      case EFLMAIL_SESSION_MAILBOX_CHANGE:conn_on_change(a,e->total);break;
-      case EFLMAIL_SESSION_HISTORY:conn_on_history(a,e->page);break;
-      case EFLMAIL_SESSION_SELECTED:conn_on_selected(a,e->mailbox,e->validity);break;
-      case EFLMAIL_SESSION_SEEN:conn_on_seen(a,e->serial,(uint32_t)e->uid,e->seen,e->outcome);break;
-      case EFLMAIL_SESSION_LABELS:conn_on_labels(a,e->labels);break;
-      case EFLMAIL_SESSION_FLAGS:return conn_on_flags(a,e->serial,(uint32_t)e->uid,e->seen);
-      case EFLMAIL_SESSION_TOKEN_NEEDED:
+      case BEACON_SESSION_MESSAGES:conn_on_messages(a,e->messages,e->count);break;
+      case BEACON_SESSION_CONTENT:conn_on_content(a,e->uid,e->content);break;
+      case BEACON_SESSION_BODY:conn_on_body(a,e->uid,e->text,e->error);break;
+      case BEACON_SESSION_RAW_BODY:conn_on_raw_body(a,e->serial,e->uid,e->raw,e->length,e->error);break;
+      case BEACON_SESSION_MAILBOX_CHANGE:conn_on_change(a,e->total);break;
+      case BEACON_SESSION_HISTORY:conn_on_history(a,e->page);break;
+      case BEACON_SESSION_SELECTED:conn_on_selected(a,e->mailbox,e->validity);break;
+      case BEACON_SESSION_SEEN:conn_on_seen(a,e->serial,(uint32_t)e->uid,e->seen,e->outcome);break;
+      case BEACON_SESSION_LABELS:conn_on_labels(a,e->labels);break;
+      case BEACON_SESSION_FLAGS:return conn_on_flags(a,e->serial,(uint32_t)e->uid,e->seen);
+      case BEACON_SESSION_TOKEN_NEEDED:
          a->token_ticket=e->serial;
          if (a->google_token && a->google_expiry>time(NULL)+30) {
             eflmail_sessions_oauth_token(multi.sessions,a->storage_id,e->generation,e->serial,a->google_token);
             explicit_bzero(a->google_token,strlen(a->google_token));free(a->google_token);a->google_token=NULL;
-         } else if (!a->google_refreshing) google_begin(EFLMAIL_GOOGLE_CONNECT,a->google_email,NULL,NULL,1);
+         } else if (!a->google_refreshing) google_begin(BEACON_GOOGLE_CONNECT,a->google_email,NULL,NULL,1);
          break;
       default:break;
    }
@@ -217,7 +217,7 @@ static int multi_event(void *data,const Eflmail_Session_Event *e)
 static Eflmail_App *multi_admit(const Eflmail_Stored_Account *saved,const Eflmail_Account_Preferences *prefs)
 {
    Eflmail_App *a=multi_find(saved->id);if (a) { a->startup_online=prefs->startup_online;return a; }
-   if (multi.count==EFLMAIL_SESSIONS_MAX) { registry_failure("Account session limit reached (8); remaining accounts are available in Saved accounts.");return NULL; }
+   if (multi.count==BEACON_SESSIONS_MAX) { registry_failure("Account session limit reached (8); remaining accounts are available in Saved accounts.");return NULL; }
    a=!multi.count ? &primary_app : &multi.extra[multi.count-1];
    if (eflmail_sessions_add(multi.sessions,saved->id,saved->label)) return NULL;
    multi.views[multi.count++]=a;
@@ -231,7 +231,7 @@ static Eflmail_App *multi_admit(const Eflmail_Stored_Account *saved,const Eflmai
    eflmail_account_init(&a->account);a->account.name=g_strdup(saved->label);a->account.username=g_strdup(saved->username);
    a->account.imap_host=g_strdup(saved->imap_host);a->account.imap_port=saved->imap_port;a->account.imap_tls=saved->imap_tls;
    a->account.smtp_host=g_strdup(saved->smtp_host);a->account.smtp_port=saved->smtp_port;a->account.smtp_tls=saved->smtp_tls;
-   if (saved->provider==EFLMAIL_PROVIDER_GMAIL) a->google_email=g_strdup(saved->username);
+   if (saved->provider==BEACON_PROVIDER_GMAIL) a->google_email=g_strdup(saved->username);
    else if (prefs->profile_path) { a->config_path=g_strdup(prefs->profile_path);a->profile_key=g_compute_checksum_for_string(G_CHECKSUM_SHA256,prefs->profile_path,-1); }
    a->account_ready=1;a->mode=UI_ACCOUNT;a->live=1;a->workspace=a->mail_layout;
    Eflmail_Stored_Account printable=*saved;
@@ -248,15 +248,15 @@ static void multi_connect(Eflmail_App *a)
 {
    UI_SCOPE(a);
    if (!a || a->load_pending || concurrent_closing) return;
-   if (a->google_email) { a->load_pending=1;google_begin(EFLMAIL_GOOGLE_CONNECT,a->google_email,NULL,NULL,0);return; }
+   if (a->google_email) { a->load_pending=1;google_begin(BEACON_GOOGLE_CONNECT,a->google_email,NULL,NULL,0);return; }
    if (++multi.next_load==0) ++multi.next_load;
    a->load_serial=multi.next_load;a->load_pending=1;
-   Eflmail_Accounts_Request q={.op=EFLMAIL_ACCOUNTS_PROFILE,.id=a->storage_id,.serial=a->load_serial};
+   Eflmail_Accounts_Request q={.op=BEACON_ACCOUNTS_PROFILE,.id=a->storage_id,.serial=a->load_serial};
    if (eflmail_accounts_submit(primary_app.registry,&q)) { a->load_pending=0;conn_on_status(a,"Could not load profile; cached mail remains available."); }
 }
 static int multi_profile_result(const Eflmail_Accounts_Result *r)
 {
-   if (!concurrent_enabled || r->op!=EFLMAIL_ACCOUNTS_PROFILE) return 0;
+   if (!concurrent_enabled || r->op!=BEACON_ACCOUNTS_PROFILE) return 0;
    Eflmail_App *a=multi_find(r->id);if (!a || !a->load_pending || a->load_serial!=r->serial) return 1;
    UI_SCOPE(a);a->load_pending=0;
    if (r->status || !r->profile.password) { snprintf(a->connection_error,sizeof a->connection_error,"Saved profile unavailable, unsafe or changed; cached mail remains available.");conn_on_status(a,a->connection_error);return 1; }
@@ -270,7 +270,7 @@ static int multi_google_result(const Eflmail_Google_Result *r)
    if (!concurrent_enabled) return 0;
    Eflmail_App *a=multi_find(r->account_id);
    if (!a) {
-      Eflmail_Stored_Account saved={.provider=EFLMAIL_PROVIDER_GMAIL,.label=(char *)r->email,.username=(char *)r->email,
+      Eflmail_Stored_Account saved={.provider=BEACON_PROVIDER_GMAIL,.label=(char *)r->email,.username=(char *)r->email,
          .imap_host="imap.gmail.com",.imap_port=993,.imap_tls=1,.smtp_host="smtp.gmail.com",.smtp_port=465,.smtp_tls=1};
       memcpy(saved.id,r->account_id,33);Eflmail_Account_Preferences prefs={.startup_online=1};a=multi_admit(&saved,&prefs);
    }
@@ -336,7 +336,7 @@ static void multi_registry_begin(int automatic)
 }
 static Eflmail_Stored_Account multi_metadata(const Eflmail_Account *a)
 {
-   return (Eflmail_Stored_Account){.provider=EFLMAIL_PROVIDER_IMAP,.label=a->name,.username=a->username,
+   return (Eflmail_Stored_Account){.provider=BEACON_PROVIDER_IMAP,.label=a->name,.username=a->username,
       .imap_host=a->imap_host,.imap_port=a->imap_port,.imap_tls=a->imap_tls,
       .smtp_host=a->smtp_host,.smtp_port=a->smtp_port,.smtp_tls=a->smtp_tls};
 }
@@ -356,18 +356,18 @@ static int multi_open_loaded(const Eflmail_Account *loaded,const char *path,int 
    } else if (eflmail_config_parse_file(path,&account,&error)) {
       conn_on_status(current_app,error ? error : "Configuration could not be opened.");free(error);eflmail_account_free(&account);return -1;
    }
-   if (!offline && !account.password && getenv("EFLMAIL_PASSWORD")) account.password=g_strdup(getenv("EFLMAIL_PASSWORD"));
+   if (!offline && !account.password && getenv("BEACON_PASSWORD")) account.password=g_strdup(getenv("BEACON_PASSWORD"));
    multi.pending_profile=account;multi.pending_path=g_canonicalize_filename(path,NULL);multi.pending_online=!offline;
    multi.register_serial=++multi.next_load;
-   Eflmail_Accounts_Request q={.op=EFLMAIL_ACCOUNTS_REGISTER,.path=multi.pending_path,.serial=multi.register_serial,.metadata=multi_metadata(&account)};
+   Eflmail_Accounts_Request q={.op=BEACON_ACCOUNTS_REGISTER,.path=multi.pending_path,.serial=multi.register_serial,.metadata=multi_metadata(&account)};
    if (eflmail_accounts_submit(primary_app.registry,&q)) { multi_pending_clear();conn_on_status(current_app,"Could not queue account registration.");return -1; }
    return 0;
 }
 static int multi_registry_result(const Eflmail_Accounts_Result *r)
 {
    if (!concurrent_enabled) return 0;
-   if (r->op==EFLMAIL_ACCOUNTS_PROFILE) return multi_profile_result(r);
-   if (r->op==EFLMAIL_ACCOUNTS_REGISTER && multi.pending_path && r->serial==multi.register_serial) {
+   if (r->op==BEACON_ACCOUNTS_PROFILE) return multi_profile_result(r);
+   if (r->op==BEACON_ACCOUNTS_REGISTER && multi.pending_path && r->serial==multi.register_serial) {
       if (r->status) { multi_pending_clear();registry_failure("Account identity could not be registered; existing accounts remain available.");return 1; }
       Eflmail_Stored_Account saved=multi_metadata(&multi.pending_profile);memcpy(saved.id,r->id,33);
       Eflmail_Account_Preferences prefs={.profile_path=multi.pending_path,.startup_online=multi.pending_online};
@@ -379,16 +379,16 @@ static int multi_registry_result(const Eflmail_Accounts_Result *r)
       }
       multi_pending_clear();return 1;
    }
-   if (r->op!=EFLMAIL_ACCOUNTS_LIST || !multi.loading || r->serial!=multi.list_serial) return 0;
+   if (r->op!=BEACON_ACCOUNTS_LIST || !multi.loading || r->serial!=multi.list_serial) return 0;
    if (r->status) { multi.loading=0;registry_failure("Could not list saved accounts; existing views are retained.");return 1; }
    if (*r->selected.id) memcpy(multi.selected,r->selected.id,33);
    for (size_t i=0;i<r->page.count;i++) {
       Eflmail_App *a=multi_admit(&r->page.rows[i],&r->preferences[i]);
       if (a && r->preferences[i].startup_online) multi_connect(a);
    }
-   if (r->page.count==EFLMAIL_STORE_ACCOUNT_PAGE && multi.count<EFLMAIL_SESSIONS_MAX) {
+   if (r->page.count==BEACON_STORE_ACCOUNT_PAGE && multi.count<BEACON_SESSIONS_MAX) {
       memcpy(multi.after,r->page.rows[r->page.count-1].id,33);
-      Eflmail_Accounts_Request q={.op=EFLMAIL_ACCOUNTS_LIST,.after=multi.after,.serial=multi.list_serial};
+      Eflmail_Accounts_Request q={.op=BEACON_ACCOUNTS_LIST,.after=multi.after,.serial=multi.list_serial};
       if (!eflmail_accounts_submit(primary_app.registry,&q)) return 1;
    }
    multi.loading=0;
@@ -419,7 +419,7 @@ static void multi_setup_begin(Eflmail_Google_Action action,const char *email,con
    Eflmail_Google_Options options=app.google_options;options.oauth.login_hint=email;
    if (client && *client) { options.oauth.client_id=client;options.oauth.client_secret=secret; }
    else if (secret && *secret) options.oauth.client_secret=secret;
-   if (action==EFLMAIL_GOOGLE_AUTHORIZE && (!options.oauth.client_id || !*options.oauth.client_id)) {
+   if (action==BEACON_GOOGLE_AUTHORIZE && (!options.oauth.client_id || !*options.oauth.client_id)) {
       if (app.google_email && strcasecmp(app.google_email,email)) options.client_source_id=app.storage_id;
       else {
          for (size_t i=0;i<multi.count;i++) if (multi.views[i]->google_email && strcasecmp(multi.views[i]->google_email,email)) { options.client_source_id=multi.views[i]->storage_id;break; }

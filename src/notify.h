@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_NOTIFY_H
-#define EFLMAIL_NOTIFY_H
+#ifndef BEACON_NOTIFY_H
+#define BEACON_NOTIFY_H
 #include <stdint.h>
 
 /* Persistent new-mail notification gate.
@@ -20,11 +20,11 @@
  * sound, image download or message body is involved.
  */
 
-#ifndef EFLMAIL_NOTIFY_SEEN_MAX
-#define EFLMAIL_NOTIFY_SEEN_MAX 4096u
+#ifndef BEACON_NOTIFY_SEEN_MAX
+#define BEACON_NOTIFY_SEEN_MAX 4096u
 #endif
-#if EFLMAIL_NOTIFY_SEEN_MAX < 1
-#error "EFLMAIL_NOTIFY_SEEN_MAX must be positive"
+#if BEACON_NOTIFY_SEEN_MAX < 1
+#error "BEACON_NOTIFY_SEEN_MAX must be positive"
 #endif
 
 typedef struct _Eflmail_Notify Eflmail_Notify;

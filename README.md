@@ -16,9 +16,10 @@ The first daily-use delivery follows the approved order in [PLAN.md](PLAN.md).
 Its [workflow acceptance checklist](docs/daily-use-acceptance.md) distinguishes
 delivered foundations from remaining sending, account and desktop work.
 
-The application is now named **Beacon**. Existing data directories, protected
-account grants and the `eflmail` executable/internal identifiers are retained for
-compatibility, so the rename keeps configured accounts and cached messages.
+The application is named **Beacon**. Its executable, data directory
+(`$XDG_DATA_HOME/beacon`), D-Bus/SNI names, keyring schema, environment variables
+and desktop entry all use the Beacon identity; no legacy runtime identifier is
+kept. The C library API retains its existing `eflmail_*` symbol names.
 
 ## Build and run
 
@@ -39,9 +40,9 @@ Native embedding currently requires Ecore_X, Linux pidfd support and libc
 meson setup build                # only for a new build directory
 meson compile -C build
 meson test -C build --print-errorlogs
-build/eflmail                    # restore saved accounts; welcome if none
-build/eflmail --demo             # explicit synthetic/offline demo
-build/eflmail --offline /path/to/private/account.conf # cached messages only
+build/beacon                    # restore saved accounts; welcome if none
+build/beacon --demo             # explicit synthetic/offline demo
+build/beacon --offline /path/to/private/account.conf # cached messages only
 ```
 
 Normal startup restores up to eight accounts into expandable folder trees and
@@ -59,7 +60,7 @@ content before parsing/connecting, including errors and empty accounts.
 To use a configured account directly, pass its private configuration file:
 
 ```sh
-build/eflmail /path/to/private/account.conf
+build/beacon /path/to/private/account.conf
 ```
 
 Configuration example (reserved, nonfunctional domains):
@@ -75,7 +76,7 @@ smtp_tls = true
 username = user@example.invalid
 ```
 
-Supply the password through `EFLMAIL_PASSWORD` in the launching environment,
+Supply the password through `BEACON_PASSWORD` in the launching environment,
 using a private prompt or secret manager. A `password` key is also supported;
 keep any such file outside Git and readable only by its owner. Configuration
 uses `#` comments and trims values. The wizard's managed `password_base64` field
@@ -135,8 +136,8 @@ configuration requires restarting the application.
   `YYYYMMDDTHHMMSSZ` for UTC or `YYYYMMDDTHHMMSS` for floating local time. Start
   and end must share a format, and edited events must end after their start.
   Selecting an event fills the editor. Load local calendar reloads the file.
-- The default file is `$XDG_DATA_HOME/eflmail/calendar.ics`, or
-  `$HOME/.local/share/eflmail/calendar.ics`. `EFLMAIL_CALENDAR_FILE` overrides it.
+- The default file is `$XDG_DATA_HOME/beacon/calendar.ics`, or
+  `$HOME/.local/share/beacon/calendar.ics`. `BEACON_CALENDAR_FILE` overrides it.
   File errors are displayed; failed loads cannot overwrite the original file.
 - Enter an HTTP(S) ICS URL and use Refresh feed to view it read-only. Refresh
   is manual; the URL/feed is not persisted. Failed refreshes keep the previous

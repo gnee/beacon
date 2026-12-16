@@ -36,8 +36,8 @@ The history lives in `notifications.seen` inside the caller's existing private
 state directory:
 
 - 64 hex characters per key, newest last;
-- at most `EFLMAIL_NOTIFY_SEEN_MAX` keys (default 4096, about 270 KiB);
-- header `eflmail-notify 1` for format/version checking;
+- at most `BEACON_NOTIFY_SEEN_MAX` keys (default 4096, about 270 KiB);
+- header `beacon-notify 1` for format/version checking;
 - written with `O_EXCL`, `0600`, `fsync` and atomic `rename`;
 - rejected on load when the directory or file is not owned by the user, is
   group/world accessible, is a symlink, has multiple hard links, contains NUL
@@ -51,10 +51,10 @@ notification service cannot create a retry storm on every synchronization.
 The default transport is the freedesktop.org notification service over the
 session bus (Eldbus):
 
-- `Notify` with app name `eflmail`, icon `mail-unread`;
+- `Notify` with app name `beacon`, icon `mail-unread`;
 - summary is the sender, body identifies the subject and account;
 - a single `default` action labelled `Open`;
-- `suppress-sound` and `desktop-entry=eflmail` hints, `timeout = -1`;
+- `suppress-sound` and `desktop-entry=beacon` hints, `timeout = -1`;
 - no message body, attachment, network fetch, image or sound is involved.
 
 Every untrusted fragment (sender, subject, account label) is escaped with

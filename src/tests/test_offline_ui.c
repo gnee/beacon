@@ -18,8 +18,8 @@ static void seed_local_storage(void)
    CHECK(!eflmail_store_open(path,&store));
    char *payload=malloc(18000); CHECK(payload); if (!payload || !store) { free(payload); return; }
    memset(payload,'s',18000);
-   CHECK(!eflmail_store_local_put(store,app.storage_id,"11111111111111111111111111111111",EFLMAIL_LOCAL_DRAFT,payload,12000,NULL));
-   CHECK(!eflmail_store_local_put(store,app.storage_id,"22222222222222222222222222222222",EFLMAIL_LOCAL_IMPORT,payload,18000,NULL));
+   CHECK(!eflmail_store_local_put(store,app.storage_id,"11111111111111111111111111111111",BEACON_LOCAL_DRAFT,payload,12000,NULL));
+   CHECK(!eflmail_store_local_put(store,app.storage_id,"22222222222222222222222222222222",BEACON_LOCAL_IMPORT,payload,18000,NULL));
    free(payload); CHECK(!eflmail_store_close(store)); local_seeded=1; app.cache_need_stats=1; cache_drive();
 }
 static Eina_Bool exercise(void *data)
@@ -52,7 +52,7 @@ static Eina_Bool exercise(void *data)
       }
    } else if (!strcmp(scenario,"error")) {
       if (!phase && ready() && app.history_state.headers_complete && app.cache_stats.blocked==1) {
-         on_cache_settings(NULL,NULL,NULL); elm_radio_value_set(app.cache_policy_radio,EFLMAIL_OFFLINE_ALL);
+         on_cache_settings(NULL,NULL,NULL); elm_radio_value_set(app.cache_policy_radio,BEACON_OFFLINE_ALL);
          on_cache_policy(NULL,NULL,NULL); phase=1;
       } else if (phase==1 && ready() && app.cache_stats.wanted==4 && app.cache_stats.available==3 && !app.cache_stats.pending && app.cache_stats.blocked==1) {
          CHECK(app.cache_stats.account_blocked==1 && app.cache_stats.available<app.cache_stats.total);
@@ -66,7 +66,7 @@ static Eina_Bool exercise(void *data)
          CHECK(strstr(elm_object_text_get(app.cache_spaces),"Evictable cache:") && strstr(elm_object_text_get(app.cache_spaces),"Protected offline copies:"));
          CHECK(!strcmp(elm_entry_entry_get(app.cache_budget_entry),"1000"));
          on_cache_pause((void *)1,NULL,NULL);
-         elm_radio_value_set(app.cache_policy_radio,EFLMAIL_OFFLINE_ALL); on_cache_policy(NULL,NULL,NULL); phase=1;
+         elm_radio_value_set(app.cache_policy_radio,BEACON_OFFLINE_ALL); on_cache_policy(NULL,NULL,NULL); phase=1;
       } else if (phase==1 && ready() && app.cache_stats.wanted==4 && app.cache_stats.available==1) {
          if (++wait_ticks<10) return ECORE_CALLBACK_RENEW;
          CHECK(app.cache_stats.pending==3 && !app.cache_network_uid);
@@ -77,7 +77,7 @@ static Eina_Bool exercise(void *data)
    } else {
       if (!phase && ready() && app.cache_stats.available==4 && !app.cache_stats.pending && !app.cache_network_uid) {
          on_cache_settings(NULL,NULL,NULL); CHECK(app.cache_popup);
-         elm_radio_value_set(app.cache_policy_radio,EFLMAIL_OFFLINE_RECENT); elm_entry_entry_set(app.cache_recent_entry,"2");
+         elm_radio_value_set(app.cache_policy_radio,BEACON_OFFLINE_RECENT); elm_entry_entry_set(app.cache_recent_entry,"2");
          on_cache_policy(NULL,NULL,NULL); phase=1;
       } else if (phase==1 && ready() && app.cache_stats.wanted==2) {
          select_uid(1); on_cache_pin((void *)1,NULL,NULL); phase=2;
@@ -86,7 +86,7 @@ static Eina_Bool exercise(void *data)
          CHECK(app.cache_stats.draft_bytes==12000 && app.cache_stats.local_only_bytes==18000);
          CHECK(app.cache_stats.draft_count==1 && app.cache_stats.local_only_count==1);
          CHECK(strstr(elm_object_text_get(app.cache_spaces),"Unsent/retained drafts:") && strstr(elm_object_text_get(app.cache_spaces),"Local-only imports:"));
-         if (getenv("EFLMAIL_UI_SCREENSHOTS")) { elm_win_activate(app.cache_popup); elm_win_raise(app.cache_popup); elm_scroller_region_show(app.cache_scroll,0,0,1,1); wait_ticks=0; phase=3; }
+         if (getenv("BEACON_UI_SCREENSHOTS")) { elm_win_activate(app.cache_popup); elm_win_raise(app.cache_popup); elm_scroller_region_show(app.cache_scroll,0,0,1,1); wait_ticks=0; phase=3; }
          else clear_now();
       } else if (phase==3 && ++wait_ticks>30) {
          snapshot_window(app.cache_popup,"offline-storage-spaces");
@@ -101,8 +101,8 @@ static Eina_Bool exercise(void *data)
          CHECK(app.cache_stats.draft_bytes==12000 && app.cache_stats.local_only_bytes==18000);
          CHECK((app.live_available[3]&3)==3 && !(app.live_available[2]&1));
          /* Account ALL inherits on Archive; existing INBOX recent override stays. */
-         elm_radio_value_set(app.cache_policy_radio,EFLMAIL_OFFLINE_ALL); on_cache_policy((void *)1,NULL,NULL); phase=5;
-      } else if (phase==5 && ready() && !app.cache_bulk_active && app.cache_bulk_started && app.current_folder==0 && app.cache_stats.account_policy.mode==EFLMAIL_OFFLINE_ALL && app.cache_stats.total==4 && app.cache_stats.available==3) {
+         elm_radio_value_set(app.cache_policy_radio,BEACON_OFFLINE_ALL); on_cache_policy((void *)1,NULL,NULL); phase=5;
+      } else if (phase==5 && ready() && !app.cache_bulk_active && app.cache_bulk_started && app.current_folder==0 && app.cache_stats.account_policy.mode==BEACON_OFFLINE_ALL && app.cache_stats.total==4 && app.cache_stats.available==3) {
          CHECK(app.cache_stats.pinned_bytes>30000 && !app.cache_stats.evictable_bytes);
          CHECK(app.cache_stats.account_wanted==5 && app.cache_stats.account_available==5 && !app.cache_stats.account_pending);
          on_cache_settings(NULL,NULL,NULL); on_cache_toggle(NULL,NULL,NULL); phase=6;

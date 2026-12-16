@@ -85,7 +85,7 @@ int main(int argc, char **argv)
    const char *encoded="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
    assert(!eflmail_base64_decode(encoded,strlen(encoded),&asset->file.data,&asset->file.length));
    char *hash=g_compute_checksum_for_data(G_CHECKSUM_SHA256,asset->file.data,asset->file.length);
-   asset->cid=g_strdup_printf("signature-%s@eflmail.invalid",hash);free(hash);
+   asset->cid=g_strdup_printf("signature-%s@beacon.invalid",hash);free(hash);
    char *input=g_strdup_printf("<table><tr><td>Company</td><td><img width='174' height='65' src='cid:%s'></td></tr></table>",asset->cid);
    assert(!eflmail_signature_normalize(input,&signature,resolve,&signature,NULL));free(input);assert(eflmail_signature_valid(&signature));
    char *signed_html=eflmail_signature_html(&signature,html,NULL),*signed_plain=eflmail_signature_plain(&signature,message.body);

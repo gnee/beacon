@@ -1,8 +1,8 @@
-#ifndef EFLMAIL_THREADING_H
-#define EFLMAIL_THREADING_H
+#ifndef BEACON_THREADING_H
+#define BEACON_THREADING_H
 #include <stddef.h>
-#define EFLMAIL_THREAD_MAX 16384
-#define EFLMAIL_THREAD_IDS 100
+#define BEACON_THREAD_MAX 16384
+#define BEACON_THREAD_IDS 100
 /* Strict bounded modern msg-id lists. ASCII, opaque/case preserved. Empty valid.
  * No comments/obsolete phrases or input line folding: normalize incoming FWS
  * before this API. Return canonical owned single-space lists or NULL on error. */

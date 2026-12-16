@@ -13,7 +13,7 @@ static void folders(void *d,const char **names,int n) {
  if (!strncmp(mode,"trash",5)) {
    assert(!eflmail_connection_select(conn,!strcmp(mode,"trash-source") ? "[Synthetic]/Corbeille" : !strcmp(mode,"trash-drafts") ? "Drafts" : "INBOX"));return;
  }
- assert(eflmail_connection_folder_role(conn,"[Synthetic]/All Mail")==EFLMAIL_FOLDER_ALL);
+ assert(eflmail_connection_folder_role(conn,"[Synthetic]/All Mail")==BEACON_FOLDER_ALL);
  assert(!eflmail_connection_select(conn,!strcmp(mode,"remove") || !strcmp(mode,"archive-work") ? "Work" : "INBOX"));
 }
 static void history(void *d,const Eflmail_History_Page *p) {
@@ -22,17 +22,17 @@ static void history(void *d,const Eflmail_History_Page *p) {
 static void result(void *d,const Eflmail_Label_Result *r) {
  (void)d; callbacks++; assert(r->serial==serial && r->uid==400 && !strcmp(r->provider_id,"123456"));
  int trash=!strncmp(mode,"trash",5);
- if ((!strcmp(mode,"drop") || !strncmp(mode,"trash-drop",10) || !strcmp(mode,"trash-timeout")) && callbacks==1) { assert(r->result==EFLMAIL_ACTION_UNCERTAIN); return; }
- Eflmail_Action_Result want=(!strcmp(mode,"rejected") || !strcmp(mode,"wrong-id") || !strcmp(mode,"draft") || !strcmp(mode,"readonly")) ? EFLMAIL_ACTION_FAILED :
- (!strcmp(mode,"post-conflict") || !strcmp(mode,"lost-label") || !strcmp(mode,"dest-id")) ? EFLMAIL_ACTION_UNCERTAIN : EFLMAIL_ACTION_CONFIRMED;
+ if ((!strcmp(mode,"drop") || !strncmp(mode,"trash-drop",10) || !strcmp(mode,"trash-timeout")) && callbacks==1) { assert(r->result==BEACON_ACTION_UNCERTAIN); return; }
+ Eflmail_Action_Result want=(!strcmp(mode,"rejected") || !strcmp(mode,"wrong-id") || !strcmp(mode,"draft") || !strcmp(mode,"readonly")) ? BEACON_ACTION_FAILED :
+ (!strcmp(mode,"post-conflict") || !strcmp(mode,"lost-label") || !strcmp(mode,"dest-id")) ? BEACON_ACTION_UNCERTAIN : BEACON_ACTION_CONFIRMED;
  if (trash) {
-   if (!strcmp(mode,"trash-rejected") || !strcmp(mode,"trash-draft") || !strcmp(mode,"trash-label-draft") || !strcmp(mode,"trash-wrong-id") || !strcmp(mode,"trash-readonly") || !strcmp(mode,"trash-already")) want=EFLMAIL_ACTION_FAILED;
-   else if (strstr(mode,"trash-post-") || !strncmp(mode,"trash-drop-",11) || !strcmp(mode,"trash-dest-empty") || !strcmp(mode,"trash-dest-multiple") || !strcmp(mode,"trash-dest-writable")) want=EFLMAIL_ACTION_UNCERTAIN;
-   else if (!strcmp(mode,"trash-switch")) want=EFLMAIL_ACTION_CANCELLED;
-   assert(r->action==EFLMAIL_LABEL_TRASH);
+   if (!strcmp(mode,"trash-rejected") || !strcmp(mode,"trash-draft") || !strcmp(mode,"trash-label-draft") || !strcmp(mode,"trash-wrong-id") || !strcmp(mode,"trash-readonly") || !strcmp(mode,"trash-already")) want=BEACON_ACTION_FAILED;
+   else if (strstr(mode,"trash-post-") || !strncmp(mode,"trash-drop-",11) || !strcmp(mode,"trash-dest-empty") || !strcmp(mode,"trash-dest-multiple") || !strcmp(mode,"trash-dest-writable")) want=BEACON_ACTION_UNCERTAIN;
+   else if (!strcmp(mode,"trash-switch")) want=BEACON_ACTION_CANCELLED;
+   assert(r->action==BEACON_LABEL_TRASH);
  }
  assert(r->result==want);
- if (want==EFLMAIL_ACTION_CONFIRMED) { assert(r->destination_uid==700 && r->destination_validity==335); assert(r->reconciliation==(!strcmp(mode,"drop") || !strcmp(mode,"trash-drop") || !strcmp(mode,"trash-timeout")));if (trash) assert(!strcmp(r->destination,"[Synthetic]/Corbeille")); }
+ if (want==BEACON_ACTION_CONFIRMED) { assert(r->destination_uid==700 && r->destination_validity==335); assert(r->reconciliation==(!strcmp(mode,"drop") || !strcmp(mode,"trash-drop") || !strcmp(mode,"trash-timeout")));if (trash) assert(!strcmp(r->destination,"[Synthetic]/Corbeille")); }
  completed=1; ecore_main_loop_quit();
 }
 static void status(void *d,const char *s) {
@@ -40,7 +40,7 @@ static void status(void *d,const char *s) {
  if (started && !strcmp(mode,"trash-switch") && strstr(s,"Moving message")) { assert(!eflmail_connection_select(conn,"Other"));return; }
  if (started || !strstr(s,"IDLE")) return;
  started=1;
- Eflmail_Label_Action action=!strncmp(mode,"trash",5) ? EFLMAIL_LABEL_TRASH : !strcmp(mode,"remove") ? EFLMAIL_LABEL_REMOVE : EFLMAIL_LABEL_ARCHIVE;
+ Eflmail_Label_Action action=!strncmp(mode,"trash",5) ? BEACON_LABEL_TRASH : !strcmp(mode,"remove") ? BEACON_LABEL_REMOVE : BEACON_LABEL_ARCHIVE;
  if (!strcmp(mode,"trash-missing") || !strcmp(mode,"trash-ambiguous") || !strcmp(mode,"trash-mixed") || !strcmp(mode,"trash-generic") || !strcmp(mode,"trash-source") || !strcmp(mode,"trash-drafts")) {
    assert(!eflmail_connection_labels_available(conn,action));assert(eflmail_connection_labels(conn,serial,123,400,"123456",action)<0);completed=1;ecore_main_loop_quit();return;
  }

@@ -15,7 +15,7 @@
 #define XEMBED_MAPPED 1u
 #define SNI_PATH "/StatusNotifierItem"
 #define SNI_INTERFACE "org.kde.StatusNotifierItem"
-#define SNI_NAME_FORMAT "org.kde.StatusNotifierItem.eflmail-%d"
+#define SNI_NAME_FORMAT "org.kde.StatusNotifierItem.beacon-%d"
 #define SNI_WATCHER "org.kde.StatusNotifierWatcher"
 #define SNI_WATCHER_PATH "/StatusNotifierWatcher"
 #define SNI_MENU_PATH "/StatusNotifierItem/menu"
@@ -231,7 +231,7 @@ static Eina_Bool sni_property_get(const Eldbus_Service_Interface *iface,
    Eldbus_Message **error)
 {
    (void)iface; (void)request; (void)error;
-   if (!strcmp(name,"Id")) return eldbus_message_iter_basic_append(iter,'s',"eflmail");
+   if (!strcmp(name,"Id")) return eldbus_message_iter_basic_append(iter,'s',"beacon");
    if (!strcmp(name,"Category")) return eldbus_message_iter_basic_append(iter,'s',"Communications");
    if (!strcmp(name,"Title")) return eldbus_message_iter_basic_append(iter,'s',"Beacon");
    if (!strcmp(name,"Status")) return eldbus_message_iter_basic_append(iter,'s',"Active");
@@ -623,7 +623,7 @@ Eflmail_Tray *eflmail_tray_new(Eflmail_Tray_Activate activate,
    tray->quit=quit;
    tray->closed=closed;
    tray->data=data;
-   if (!getenv("EFLMAIL_TRAY_XEMBED") && sni_start(tray)) {
+   if (!getenv("BEACON_TRAY_XEMBED") && sni_start(tray)) {
       tray->kind=1; /* embedded flips to 1 when the watcher confirms */
       return tray;
    }

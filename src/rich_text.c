@@ -13,7 +13,7 @@ typedef struct {
 static int buf_add(Buf *b, const char *text, size_t n)
 {
    if (b->failed) return -1;
-   if (n > EFLMAIL_RICH_TEXT_MAX - b->len) { b->failed = 1; return -1; }
+   if (n > BEACON_RICH_TEXT_MAX - b->len) { b->failed = 1; return -1; }
    if (b->len + n + 1 > b->cap) {
       size_t cap = b->cap ? b->cap : 256;
       while (cap < b->len + n + 1) cap *= 2;
@@ -379,13 +379,13 @@ typedef struct {
    int recognized;
    int empty;
    char tag;
-   char href[EFLMAIL_RICH_URL_MAX + 1];
+   char href[BEACON_RICH_URL_MAX + 1];
 } Tag;
 
 static int ascii_space(char c)
 { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
 
-static int href_value(const char *s, size_t n, char out[EFLMAIL_RICH_URL_MAX + 1])
+static int href_value(const char *s, size_t n, char out[BEACON_RICH_URL_MAX + 1])
 {
    size_t i = 0;
    while (i < n) {
@@ -402,11 +402,11 @@ static int href_value(const char *s, size_t n, char out[EFLMAIL_RICH_URL_MAX + 1
          size_t start = j;
          while (j < n && (quote ? s[j] != quote : !ascii_space(s[j]))) j++;
          size_t len = j - start;
-         if (!len || len > EFLMAIL_RICH_URL_MAX) return 0;
+         if (!len || len > BEACON_RICH_URL_MAX) return 0;
          Buf decoded = {0};
          if (add_text(&decoded, s + start, len, 0) || !decoded.data) { free(decoded.data); return 0; }
          size_t decoded_len = decoded.len;
-         if (decoded_len > EFLMAIL_RICH_URL_MAX || !eflmail_rich_url_valid(decoded.data)) {
+         if (decoded_len > BEACON_RICH_URL_MAX || !eflmail_rich_url_valid(decoded.data)) {
             free(decoded.data); return 0;
          }
          memcpy(out, decoded.data, decoded_len + 1);
@@ -498,8 +498,8 @@ static int stack_has(const Open *stack, int depth, char tag)
 char *eflmail_rich_normalize(const char *markup)
 {
    if (!markup) markup = "";
-   size_t n = strnlen(markup, EFLMAIL_RICH_TEXT_MAX + 1);
-   if (n > EFLMAIL_RICH_TEXT_MAX || !g_utf8_validate(markup, (gssize)n, NULL)) return NULL;
+   size_t n = strnlen(markup, BEACON_RICH_TEXT_MAX + 1);
+   if (n > BEACON_RICH_TEXT_MAX || !g_utf8_validate(markup, (gssize)n, NULL)) return NULL;
    Buf out = {0};
    Open stack[64];
    int depth = 0;
@@ -642,8 +642,8 @@ char *eflmail_rich_to_html(const char *markup)
 char *eflmail_rich_from_plain(const char *plain)
 {
    if (!plain) plain = "";
-   size_t n = strnlen(plain, EFLMAIL_RICH_TEXT_MAX + 1);
-   if (n > EFLMAIL_RICH_TEXT_MAX || !g_utf8_validate(plain, (gssize)n, NULL)) return NULL;
+   size_t n = strnlen(plain, BEACON_RICH_TEXT_MAX + 1);
+   if (n > BEACON_RICH_TEXT_MAX || !g_utf8_validate(plain, (gssize)n, NULL)) return NULL;
    Buf out = {0};
    for (size_t i = 0; i < n && !out.failed; i++) {
       if (plain[i] == '\r') {
@@ -663,8 +663,8 @@ char *eflmail_rich_from_plain(const char *plain)
 int eflmail_rich_url_valid(const char *url)
 {
    if (!url) return 0;
-   size_t n = strnlen(url, EFLMAIL_RICH_URL_MAX + 1);
-   if (!n || n > EFLMAIL_RICH_URL_MAX || !g_utf8_validate(url, (gssize)n, NULL)) return 0;
+   size_t n = strnlen(url, BEACON_RICH_URL_MAX + 1);
+   if (!n || n > BEACON_RICH_URL_MAX || !g_utf8_validate(url, (gssize)n, NULL)) return 0;
    for (size_t i = 0; i < n; i++) {
       unsigned char c = (unsigned char)url[i];
       if (c < 0x20 || c == 0x7f || c == ' ' || c == '"' || c == '\'' || c == '<' || c == '>' || c == '\\') return 0;

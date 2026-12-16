@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_ENCODING_H
-#define EFLMAIL_ENCODING_H
+#ifndef BEACON_ENCODING_H
+#define BEACON_ENCODING_H
 #include <stddef.h>
 /* Standard base64 without whitespace. Encode returns a NUL-terminated string
  * (empty input gives ""). Decode is strict: length must be a multiple of four,

@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_UI_COMPOSE_H
-#define EFLMAIL_UI_COMPOSE_H
+#ifndef BEACON_UI_COMPOSE_H
+#define BEACON_UI_COMPOSE_H
 #include <Elementary.h>
 #include "smtp.h"
 #include "draft_work.h"

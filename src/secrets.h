@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_SECRETS_H
-#define EFLMAIL_SECRETS_H
+#ifndef BEACON_SECRETS_H
+#define BEACON_SECRETS_H
 #include <gio/gio.h>
 typedef struct { char *client_id, *client_secret, *refresh_token, *subject, *email; } Eflmail_Secret;
 /* Synchronous: worker only. No fallback to a file or environment storage.

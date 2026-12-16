@@ -1,11 +1,11 @@
-#ifndef EFLMAIL_CONFIG_H
-#define EFLMAIL_CONFIG_H
+#ifndef BEACON_CONFIG_H
+#define BEACON_CONFIG_H
 
 /* Account configuration model and parser.
  *
  * Configuration is a simple "key = value" text file; '#' starts a comment.
  * Passwords are NOT stored in the repository: the password may appear as a
- * "password" key or come from the EFLMAIL_PASSWORD environment variable.
+ * "password" key or come from the BEACON_PASSWORD environment variable.
  */
 
 typedef struct
@@ -44,4 +44,4 @@ int eflmail_config_parse_text(const char *text, Eflmail_Account *acc,
 int eflmail_config_parse_file(const char *path, Eflmail_Account *acc,
                               char **err);
 
-#endif /* EFLMAIL_CONFIG_H */
+#endif /* BEACON_CONFIG_H */

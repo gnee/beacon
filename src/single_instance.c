@@ -15,7 +15,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define INSTANCE_PREFIX "eflmail"
+#define INSTANCE_PREFIX "beacon"
 #define INSTANCE_APPLICATION_MAX 40u
 #define INSTANCE_MESSAGE "activate\n"
 
@@ -167,7 +167,7 @@ int eflmail_instance_start(const char *application,const char *display,
             if (sent>0) return 0;
             if (sent<0) return -1;
          }
-         return fail(error,"Another eflmail instance owns the session but did not accept activation.");
+         return fail(error,"Another beacon instance owns the session but did not accept activation.");
       }
       return fail(error,"Could not own the single-instance socket: %s.",strerror(saved));
    }

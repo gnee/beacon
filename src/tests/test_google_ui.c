@@ -1,4 +1,4 @@
-#define EFLMAIL_TESTING
+#define BEACON_TESTING
 #include "../ui.c"
 static int phase,failures,ticks,completed,paint_ticks;
 static const char *endpoint,*directory;
@@ -31,7 +31,7 @@ static Eina_Bool exercise(void *data)
    } else if (phase==1 && app.account_ready && app.live_count==1) {
       CHECK(app.google_email && !app.account.password);
       CHECK(!elm_genlist_first_item_get(app.messages));
-      CHECK(!strstr(elm_entry_entry_get(app.reader),"Welcome to eflmail"));
+      CHECK(!strstr(elm_entry_entry_get(app.reader),"Welcome to beacon"));
       elm_win_activate(app.win); elm_win_raise(app.win); paint_ticks=0; phase=13; return ECORE_CALLBACK_RENEW;
    } else if (phase==13 && ++paint_ticks>=4) {
       snapshot_window(app.win,"google-connected");

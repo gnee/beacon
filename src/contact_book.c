@@ -38,7 +38,7 @@
 #include <sys/random.h>
 #endif
 
-#define APP_ID         "eflmail-contact-book"
+#define APP_ID         "beacon-contact-book"
 #define SCHEMA_VERSION "1"
 #define DB_FILENAME    "contacts.db"
 
@@ -49,7 +49,7 @@
 struct _Eflmail_Contact_Book
 {
   sqlite3  *db;
-  char      book_id[EFLMAIL_CONTACT_BOOK_ID_LEN + 1];
+  char      book_id[BEACON_CONTACT_BOOK_ID_LEN + 1];
   pthread_t owner_thread;
 };
 
@@ -65,10 +65,10 @@ is_hex_id (const char *s)
   if (s == NULL)
     return FALSE;
 
-  if (strlen (s) != EFLMAIL_CONTACT_BOOK_ID_LEN)
+  if (strlen (s) != BEACON_CONTACT_BOOK_ID_LEN)
     return FALSE;
 
-  for (i = 0; i < EFLMAIL_CONTACT_BOOK_ID_LEN; i++)
+  for (i = 0; i < BEACON_CONTACT_BOOK_ID_LEN; i++)
     {
       char c = s[i];
 
@@ -103,14 +103,14 @@ email_has_control_char (const char *email)
 static gboolean
 valid_stored_name (const char *name, gsize len)
 {
-  return len <= (gsize) EFLMAIL_CONTACT_BOOK_MAX_NAME_BYTES &&
+  return len <= (gsize) BEACON_CONTACT_BOOK_MAX_NAME_BYTES &&
          g_utf8_validate (name, (gssize) len, NULL);
 }
 
 static gboolean
 valid_stored_email (const char *email, gsize len)
 {
-  if (len == 0 || len > (gsize) EFLMAIL_CONTACT_BOOK_MAX_EMAIL_BYTES)
+  if (len == 0 || len > (gsize) BEACON_CONTACT_BOOK_MAX_EMAIL_BYTES)
     return FALSE;
 
   if (!g_utf8_validate (email, (gssize) len, NULL))
@@ -161,43 +161,43 @@ validate_contact_for_save (const Eflmail_Contact *contact)
   gsize len;
 
   if (!is_hex_id (contact->id))
-    return EFLMAIL_CONTACT_BOOK_INVALID;
+    return BEACON_CONTACT_BOOK_INVALID;
 
   if (contact->display_name != NULL)
     {
       len = strlen (contact->display_name);
 
       if (!valid_stored_name (contact->display_name, len))
-        return EFLMAIL_CONTACT_BOOK_INVALID;
+        return BEACON_CONTACT_BOOK_INVALID;
     }
 
   if (contact->email == NULL)
-    return EFLMAIL_CONTACT_BOOK_INVALID;
+    return BEACON_CONTACT_BOOK_INVALID;
 
   len = strlen (contact->email);
 
   if (!valid_stored_email (contact->email, len))
-    return EFLMAIL_CONTACT_BOOK_INVALID;
+    return BEACON_CONTACT_BOOK_INVALID;
 
-  return EFLMAIL_CONTACT_BOOK_OK;
+  return BEACON_CONTACT_BOOK_OK;
 }
 
 /* NULL query means browse; otherwise the query must be valid UTF-8 bounded
- * to EFLMAIL_CONTACT_BOOK_MAX_QUERY_BYTES. Empty/whitespace-only queries are
+ * to BEACON_CONTACT_BOOK_MAX_QUERY_BYTES. Empty/whitespace-only queries are
  * accepted here and simply match nothing (contact_matches() semantics). */
 static Eflmail_ContactBookStatus
 validate_query (const char *query)
 {
   if (query == NULL)
-    return EFLMAIL_CONTACT_BOOK_OK;
+    return BEACON_CONTACT_BOOK_OK;
 
-  if (strlen (query) > (gsize) EFLMAIL_CONTACT_BOOK_MAX_QUERY_BYTES)
-    return EFLMAIL_CONTACT_BOOK_INVALID;
+  if (strlen (query) > (gsize) BEACON_CONTACT_BOOK_MAX_QUERY_BYTES)
+    return BEACON_CONTACT_BOOK_INVALID;
 
   if (!g_utf8_validate (query, -1, NULL))
-    return EFLMAIL_CONTACT_BOOK_INVALID;
+    return BEACON_CONTACT_BOOK_INVALID;
 
-  return EFLMAIL_CONTACT_BOOK_OK;
+  return BEACON_CONTACT_BOOK_OK;
 }
 
 /* ------------------------------------------------------------------ */
@@ -249,7 +249,7 @@ prepare_db_file (const char *dir_path, gboolean *file_existed)
           g_warning ("contact_book: refusing non-regular database file %s",
                      path);
           g_free (path);
-          return EFLMAIL_CONTACT_BOOK_IO;
+          return BEACON_CONTACT_BOOK_IO;
         }
 
       /* A zero-byte file holds no data; treat it as new so a failed earlier
@@ -260,7 +260,7 @@ prepare_db_file (const char *dir_path, gboolean *file_existed)
     {
       g_warning ("contact_book: cannot stat %s: %s", path, g_strerror (errno));
       g_free (path);
-      return EFLMAIL_CONTACT_BOOK_IO;
+      return BEACON_CONTACT_BOOK_IO;
     }
   else
     {
@@ -273,7 +273,7 @@ prepare_db_file (const char *dir_path, gboolean *file_existed)
           g_warning ("contact_book: cannot create %s: %s",
                      path, g_strerror (errno));
           g_free (path);
-          return EFLMAIL_CONTACT_BOOK_IO;
+          return BEACON_CONTACT_BOOK_IO;
         }
 
       if (fchmod (fd, 0600) != 0)
@@ -282,7 +282,7 @@ prepare_db_file (const char *dir_path, gboolean *file_existed)
                      path, g_strerror (errno));
           close (fd);
           g_free (path);
-          return EFLMAIL_CONTACT_BOOK_IO;
+          return BEACON_CONTACT_BOOK_IO;
         }
 
       close (fd);
@@ -290,7 +290,7 @@ prepare_db_file (const char *dir_path, gboolean *file_existed)
     }
 
   g_free (path);
-  return EFLMAIL_CONTACT_BOOK_OK;
+  return BEACON_CONTACT_BOOK_OK;
 }
 
 /* Re-tighten an existing database file to owner-only (protective; never
@@ -319,16 +319,16 @@ run_sql_no_params (Eflmail_Contact_Book *book, const char *sql)
   if (rc == SQLITE_BUSY)
     {
       warn_sqlite (book, sql);
-      return EFLMAIL_CONTACT_BOOK_BUSY;
+      return BEACON_CONTACT_BOOK_BUSY;
     }
 
   if (rc != SQLITE_OK)
     {
       warn_sqlite (book, sql);
-      return EFLMAIL_CONTACT_BOOK_IO;
+      return BEACON_CONTACT_BOOK_IO;
     }
 
-  return EFLMAIL_CONTACT_BOOK_OK;
+  return BEACON_CONTACT_BOOK_OK;
 }
 
 static Eflmail_ContactBookStatus
@@ -338,7 +338,7 @@ commit_or_rollback (Eflmail_Contact_Book *book)
   /* SQLite leaves a failed COMMIT's transaction active (notably BUSY when
    * another connection holds a read lock). Never expose tentative changes
    * or let a subsequent operation inherit that transaction. */
-  if (status != EFLMAIL_CONTACT_BOOK_OK)
+  if (status != BEACON_CONTACT_BOOK_OK)
     run_sql_no_params (book, SQL_ROLLBACK);
   return status;
 }
@@ -350,7 +350,7 @@ init_schema (Eflmail_Contact_Book *book)
 
   status = run_sql_no_params (book, "BEGIN;");
 
-  if (status != EFLMAIL_CONTACT_BOOK_OK)
+  if (status != BEACON_CONTACT_BOOK_OK)
     return status;
 
   status = run_sql_no_params (book,
@@ -359,7 +359,7 @@ init_schema (Eflmail_Contact_Book *book)
     "  value TEXT NOT NULL"
     ");");
 
-  if (status == EFLMAIL_CONTACT_BOOK_OK)
+  if (status == BEACON_CONTACT_BOOK_OK)
     status = run_sql_no_params (book,
       "CREATE TABLE contacts ("
       "  id           TEXT NOT NULL,"
@@ -369,12 +369,12 @@ init_schema (Eflmail_Contact_Book *book)
       "  PRIMARY KEY (book_id, id)"
       ");");
 
-  if (status == EFLMAIL_CONTACT_BOOK_OK)
+  if (status == BEACON_CONTACT_BOOK_OK)
     status = run_sql_no_params (book,
       "INSERT INTO meta (key, value) VALUES "
       "('app_id', '" APP_ID "'), ('schema_version', '" SCHEMA_VERSION "');");
 
-  if (status == EFLMAIL_CONTACT_BOOK_OK)
+  if (status == BEACON_CONTACT_BOOK_OK)
     status = commit_or_rollback (book);
   else
     run_sql_no_params (book, SQL_ROLLBACK);
@@ -557,7 +557,7 @@ validate_existing_schema (Eflmail_Contact_Book *book)
     {
       g_warning ("contact_book: refusing database without the meta table "
                  "(foreign or unknown schema); no writes performed");
-      return EFLMAIL_CONTACT_BOOK_SCHEMA;
+      return BEACON_CONTACT_BOOK_SCHEMA;
     }
 
   app_id  = get_meta (book, "app_id");
@@ -569,7 +569,7 @@ validate_existing_schema (Eflmail_Contact_Book *book)
                  "application id; no writes performed");
       g_free (app_id);
       g_free (version);
-      return EFLMAIL_CONTACT_BOOK_SCHEMA;
+      return BEACON_CONTACT_BOOK_SCHEMA;
     }
 
   g_free (app_id);
@@ -580,7 +580,7 @@ validate_existing_schema (Eflmail_Contact_Book *book)
                  "schema version '%s'; no writes performed",
                  version != NULL ? version : "(missing)");
       g_free (version);
-      return EFLMAIL_CONTACT_BOOK_SCHEMA;
+      return BEACON_CONTACT_BOOK_SCHEMA;
     }
 
   g_free (version);
@@ -590,10 +590,10 @@ validate_existing_schema (Eflmail_Contact_Book *book)
     {
       g_warning ("contact_book: refusing database with unexpected contacts "
                  "table; no writes performed");
-      return EFLMAIL_CONTACT_BOOK_SCHEMA;
+      return BEACON_CONTACT_BOOK_SCHEMA;
     }
 
-  return EFLMAIL_CONTACT_BOOK_OK;
+  return BEACON_CONTACT_BOOK_OK;
 }
 
 /* ------------------------------------------------------------------ */
@@ -613,24 +613,24 @@ decode_row (sqlite3_stmt *stmt, Eflmail_Contact *out)
   int                  id_len, name_len, email_len;
 
   if (id == NULL || name == NULL || email == NULL)
-    return EFLMAIL_CONTACT_BOOK_SCHEMA;
+    return BEACON_CONTACT_BOOK_SCHEMA;
 
   id_len    = sqlite3_column_bytes (stmt, 0);
   name_len  = sqlite3_column_bytes (stmt, 1);
   email_len = sqlite3_column_bytes (stmt, 2);
 
-  if (id_len != EFLMAIL_CONTACT_BOOK_ID_LEN ||
+  if (id_len != BEACON_CONTACT_BOOK_ID_LEN ||
       !is_hex_id ((const char *) id) ||
       contains_nul ((const char *) id, (gsize) id_len))
-    return EFLMAIL_CONTACT_BOOK_SCHEMA;
+    return BEACON_CONTACT_BOOK_SCHEMA;
 
   if (contains_nul ((const char *) name, (gsize) name_len) ||
       !valid_stored_name ((const char *) name, (gsize) name_len))
-    return EFLMAIL_CONTACT_BOOK_SCHEMA;
+    return BEACON_CONTACT_BOOK_SCHEMA;
 
   if (contains_nul ((const char *) email, (gsize) email_len) ||
       !valid_stored_email ((const char *) email, (gsize) email_len))
-    return EFLMAIL_CONTACT_BOOK_SCHEMA;
+    return BEACON_CONTACT_BOOK_SCHEMA;
 
   memcpy (out->id, id, (size_t) id_len);
   out->id[id_len] = '\0';
@@ -643,10 +643,10 @@ decode_row (sqlite3_stmt *stmt, Eflmail_Contact *out)
       g_free (out->email);
       out->display_name = NULL;
       out->email = NULL;
-      return EFLMAIL_CONTACT_BOOK_IO; /* out of memory */
+      return BEACON_CONTACT_BOOK_IO; /* out of memory */
     }
 
-  return EFLMAIL_CONTACT_BOOK_OK;
+  return BEACON_CONTACT_BOOK_OK;
 }
 
 /* ------------------------------------------------------------------ */
@@ -654,7 +654,7 @@ decode_row (sqlite3_stmt *stmt, Eflmail_Contact *out)
 /* ------------------------------------------------------------------ */
 
 gboolean
-eflmail_contact_book_generate_id (char out_id[EFLMAIL_CONTACT_BOOK_ID_LEN + 1])
+eflmail_contact_book_generate_id (char out_id[BEACON_CONTACT_BOOK_ID_LEN + 1])
 {
   static const char hex[] = "0123456789abcdef";
   unsigned char     bytes[16];
@@ -689,7 +689,7 @@ eflmail_contact_book_generate_id (char out_id[EFLMAIL_CONTACT_BOOK_ID_LEN + 1])
       out_id[2 * i + 1] = hex[bytes[i] & 0x0F];
     }
 
-  out_id[EFLMAIL_CONTACT_BOOK_ID_LEN] = '\0';
+  out_id[BEACON_CONTACT_BOOK_ID_LEN] = '\0';
   return TRUE;
 }
 
@@ -705,28 +705,28 @@ eflmail_contact_book_open (const char            *dir_path,
   int                  rc;
 
   if (out_book == NULL)
-    return EFLMAIL_CONTACT_BOOK_INVALID;
+    return BEACON_CONTACT_BOOK_INVALID;
 
   *out_book = NULL;
 
   if (dir_path == NULL || !is_hex_id (book_id))
-    return EFLMAIL_CONTACT_BOOK_INVALID;
+    return BEACON_CONTACT_BOOK_INVALID;
 
   if (!dir_is_usable (dir_path))
     {
       g_warning ("contact_book: directory '%s' must exist, be user-owned "
                  "and private (no group/other bits)", dir_path);
-      return EFLMAIL_CONTACT_BOOK_IO;
+      return BEACON_CONTACT_BOOK_IO;
     }
 
   status = prepare_db_file (dir_path, &file_existed);
 
-  if (status != EFLMAIL_CONTACT_BOOK_OK)
+  if (status != BEACON_CONTACT_BOOK_OK)
     return status;
 
   book = g_new0 (Eflmail_Contact_Book, 1);
-  memcpy (book->book_id, book_id, EFLMAIL_CONTACT_BOOK_ID_LEN);
-  book->book_id[EFLMAIL_CONTACT_BOOK_ID_LEN] = '\0';
+  memcpy (book->book_id, book_id, BEACON_CONTACT_BOOK_ID_LEN);
+  book->book_id[BEACON_CONTACT_BOOK_ID_LEN] = '\0';
   book->owner_thread = pthread_self ();
 
   db_path = g_build_filename (dir_path, DB_FILENAME, NULL);
@@ -742,7 +742,7 @@ eflmail_contact_book_open (const char            *dir_path,
         sqlite3_close (book->db);
       g_free (book);
       g_free (db_path);
-      return EFLMAIL_CONTACT_BOOK_IO;
+      return BEACON_CONTACT_BOOK_IO;
     }
 
   g_free (db_path);
@@ -758,7 +758,7 @@ eflmail_contact_book_open (const char            *dir_path,
   else
     status = init_schema (book);
 
-  if (status != EFLMAIL_CONTACT_BOOK_OK)
+  if (status != BEACON_CONTACT_BOOK_OK)
     {
       sqlite3_close (book->db);
       g_free (book);
@@ -766,7 +766,7 @@ eflmail_contact_book_open (const char            *dir_path,
     }
 
   *out_book = book;
-  return EFLMAIL_CONTACT_BOOK_OK;
+  return BEACON_CONTACT_BOOK_OK;
 }
 
 void
@@ -829,36 +829,36 @@ eflmail_contact_book_save (Eflmail_Contact_Book        *book,
   sqlite3_stmt             *stmt = NULL;
 
   if (book == NULL)
-    return EFLMAIL_CONTACT_BOOK_INVALID;
+    return BEACON_CONTACT_BOOK_INVALID;
 
   /* Thread ownership is checked before anything else: touching the handle
    * from another thread is a contract violation regardless of arguments. */
   if (!thread_is_owner (book))
     {
       g_warning ("contact_book: save() refused from a non-owner thread");
-      return EFLMAIL_CONTACT_BOOK_THREAD;
+      return BEACON_CONTACT_BOOK_THREAD;
     }
 
   if (contact == NULL)
-    return EFLMAIL_CONTACT_BOOK_INVALID;
+    return BEACON_CONTACT_BOOK_INVALID;
 
   status = validate_contact_for_save (contact);
 
-  if (status != EFLMAIL_CONTACT_BOOK_OK)
+  if (status != BEACON_CONTACT_BOOK_OK)
     return status;
 
   if (cancel != NULL && cancel (cancel_data))
-    return EFLMAIL_CONTACT_BOOK_CANCELLED;
+    return BEACON_CONTACT_BOOK_CANCELLED;
 
   status = run_sql_no_params (book, SQL_BEGIN_IMMEDIATE);
 
-  if (status != EFLMAIL_CONTACT_BOOK_OK)
+  if (status != BEACON_CONTACT_BOOK_OK)
     return status;
 
   if (cancel != NULL && cancel (cancel_data))
     {
       run_sql_no_params (book, SQL_ROLLBACK);
-      return EFLMAIL_CONTACT_BOOK_CANCELLED;
+      return BEACON_CONTACT_BOOK_CANCELLED;
     }
 
   {
@@ -874,7 +874,7 @@ eflmail_contact_book_save (Eflmail_Contact_Book        *book,
       {
         warn_sqlite (book, "prepare save");
         run_sql_no_params (book, SQL_ROLLBACK);
-        return EFLMAIL_CONTACT_BOOK_IO;
+        return BEACON_CONTACT_BOOK_IO;
       }
 
     sqlite3_bind_text (stmt, 1, contact->id, -1, SQLITE_TRANSIENT);
@@ -893,14 +893,14 @@ eflmail_contact_book_save (Eflmail_Contact_Book        *book,
       {
         warn_sqlite (book, "save");
         run_sql_no_params (book, SQL_ROLLBACK);
-        return EFLMAIL_CONTACT_BOOK_BUSY;
+        return BEACON_CONTACT_BOOK_BUSY;
       }
 
     if (rc != SQLITE_DONE)
       {
         warn_sqlite (book, "save");
         run_sql_no_params (book, SQL_ROLLBACK);
-        return EFLMAIL_CONTACT_BOOK_IO;
+        return BEACON_CONTACT_BOOK_IO;
       }
   }
 
@@ -917,16 +917,16 @@ eflmail_contact_book_load (Eflmail_Contact_Book *book,
   int                       rc;
 
   if (book == NULL)
-    return EFLMAIL_CONTACT_BOOK_INVALID;
+    return BEACON_CONTACT_BOOK_INVALID;
 
   if (!thread_is_owner (book))
     {
       g_warning ("contact_book: load() refused from a non-owner thread");
-      return EFLMAIL_CONTACT_BOOK_THREAD;
+      return BEACON_CONTACT_BOOK_THREAD;
     }
 
   if (out_contact == NULL || !is_hex_id (id))
-    return EFLMAIL_CONTACT_BOOK_INVALID;
+    return BEACON_CONTACT_BOOK_INVALID;
 
   rc = sqlite3_prepare_v2 (book->db,
     "SELECT id, display_name, email FROM contacts"
@@ -936,7 +936,7 @@ eflmail_contact_book_load (Eflmail_Contact_Book *book,
   if (rc != SQLITE_OK)
     {
       warn_sqlite (book, "prepare load");
-      return EFLMAIL_CONTACT_BOOK_IO;
+      return BEACON_CONTACT_BOOK_IO;
     }
 
   sqlite3_bind_text (stmt, 1, book->book_id, -1, SQLITE_TRANSIENT);
@@ -949,19 +949,19 @@ eflmail_contact_book_load (Eflmail_Contact_Book *book,
   else if (rc == SQLITE_BUSY)
     {
       warn_sqlite (book, "load");
-      status = EFLMAIL_CONTACT_BOOK_BUSY;
+      status = BEACON_CONTACT_BOOK_BUSY;
     }
   else if (rc == SQLITE_DONE)
-    status = EFLMAIL_CONTACT_BOOK_NOT_FOUND;
+    status = BEACON_CONTACT_BOOK_NOT_FOUND;
   else
     {
       warn_sqlite (book, "load");
-      status = EFLMAIL_CONTACT_BOOK_IO;
+      status = BEACON_CONTACT_BOOK_IO;
     }
 
   sqlite3_finalize (stmt);
 
-  if (status != EFLMAIL_CONTACT_BOOK_OK)
+  if (status != BEACON_CONTACT_BOOK_OK)
     {
       /* Leave the caller's struct untouched/zeroed: never hand back
        * partially decoded data. */
@@ -983,29 +983,29 @@ eflmail_contact_book_delete (Eflmail_Contact_Book        *book,
   int                       rc;
 
   if (book == NULL)
-    return EFLMAIL_CONTACT_BOOK_INVALID;
+    return BEACON_CONTACT_BOOK_INVALID;
 
   if (!thread_is_owner (book))
     {
       g_warning ("contact_book: delete() refused from a non-owner thread");
-      return EFLMAIL_CONTACT_BOOK_THREAD;
+      return BEACON_CONTACT_BOOK_THREAD;
     }
 
   if (!is_hex_id (id))
-    return EFLMAIL_CONTACT_BOOK_INVALID;
+    return BEACON_CONTACT_BOOK_INVALID;
 
   if (cancel != NULL && cancel (cancel_data))
-    return EFLMAIL_CONTACT_BOOK_CANCELLED;
+    return BEACON_CONTACT_BOOK_CANCELLED;
 
   status = run_sql_no_params (book, SQL_BEGIN_IMMEDIATE);
 
-  if (status != EFLMAIL_CONTACT_BOOK_OK)
+  if (status != BEACON_CONTACT_BOOK_OK)
     return status;
 
   if (cancel != NULL && cancel (cancel_data))
     {
       run_sql_no_params (book, SQL_ROLLBACK);
-      return EFLMAIL_CONTACT_BOOK_CANCELLED;
+      return BEACON_CONTACT_BOOK_CANCELLED;
     }
 
   rc = sqlite3_prepare_v2 (book->db,
@@ -1016,7 +1016,7 @@ eflmail_contact_book_delete (Eflmail_Contact_Book        *book,
     {
       warn_sqlite (book, "prepare delete");
       run_sql_no_params (book, SQL_ROLLBACK);
-      return EFLMAIL_CONTACT_BOOK_IO;
+      return BEACON_CONTACT_BOOK_IO;
     }
 
   sqlite3_bind_text (stmt, 1, book->book_id, -1, SQLITE_TRANSIENT);
@@ -1029,21 +1029,21 @@ eflmail_contact_book_delete (Eflmail_Contact_Book        *book,
     {
       warn_sqlite (book, "delete");
       run_sql_no_params (book, SQL_ROLLBACK);
-      return EFLMAIL_CONTACT_BOOK_BUSY;
+      return BEACON_CONTACT_BOOK_BUSY;
     }
 
   if (rc != SQLITE_DONE)
     {
       warn_sqlite (book, "delete");
       run_sql_no_params (book, SQL_ROLLBACK);
-      return EFLMAIL_CONTACT_BOOK_IO;
+      return BEACON_CONTACT_BOOK_IO;
     }
 
   if (sqlite3_changes (book->db) == 0)
     {
       status = commit_or_rollback (book);
-      return status == EFLMAIL_CONTACT_BOOK_OK
-        ? EFLMAIL_CONTACT_BOOK_NOT_FOUND : status;
+      return status == BEACON_CONTACT_BOOK_OK
+        ? BEACON_CONTACT_BOOK_NOT_FOUND : status;
     }
 
   return commit_or_rollback (book);
@@ -1095,28 +1095,28 @@ eflmail_contact_book_page (Eflmail_Contact_Book        *book,
   int                       rc;
 
   if (book == NULL)
-    return EFLMAIL_CONTACT_BOOK_INVALID;
+    return BEACON_CONTACT_BOOK_INVALID;
 
   if (!thread_is_owner (book))
     {
       g_warning ("contact_book: page() refused from a non-owner thread");
-      return EFLMAIL_CONTACT_BOOK_THREAD;
+      return BEACON_CONTACT_BOOK_THREAD;
     }
 
   if (out_page == NULL)
-    return EFLMAIL_CONTACT_BOOK_INVALID;
+    return BEACON_CONTACT_BOOK_INVALID;
 
   page_zero (out_page);
 
-  if (limit == 0 || limit > EFLMAIL_CONTACT_BOOK_PAGE_LIMIT_MAX)
-    return EFLMAIL_CONTACT_BOOK_INVALID;
+  if (limit == 0 || limit > BEACON_CONTACT_BOOK_PAGE_LIMIT_MAX)
+    return BEACON_CONTACT_BOOK_INVALID;
 
   if (after_id != NULL && !is_hex_id (after_id))
-    return EFLMAIL_CONTACT_BOOK_INVALID;
+    return BEACON_CONTACT_BOOK_INVALID;
 
   status = validate_query (query);
 
-  if (status != EFLMAIL_CONTACT_BOOK_OK)
+  if (status != BEACON_CONTACT_BOOK_OK)
     return status;
 
   items = g_array_new (FALSE, TRUE, sizeof (Eflmail_Contact));
@@ -1134,7 +1134,7 @@ eflmail_contact_book_page (Eflmail_Contact_Book        *book,
       if (rc != SQLITE_OK)
         {
           warn_sqlite (book, "prepare browse page");
-          status = EFLMAIL_CONTACT_BOOK_IO;
+          status = BEACON_CONTACT_BOOK_IO;
           goto done;
         }
 
@@ -1149,15 +1149,15 @@ eflmail_contact_book_page (Eflmail_Contact_Book        *book,
 
           if (cancel != NULL && cancel (cancel_data))
             {
-              status = EFLMAIL_CONTACT_BOOK_CANCELLED;
+              status = BEACON_CONTACT_BOOK_CANCELLED;
               goto done;
             }
 
           status = decode_row (stmt, &decoded);
 
-          if (status != EFLMAIL_CONTACT_BOOK_OK)
+          if (status != BEACON_CONTACT_BOOK_OK)
             {
-              if (status == EFLMAIL_CONTACT_BOOK_SCHEMA)
+              if (status == BEACON_CONTACT_BOOK_SCHEMA)
                 g_warning ("contact_book: corrupt stored row refused "
                            "during browse");
               goto done;
@@ -1175,7 +1175,7 @@ eflmail_contact_book_page (Eflmail_Contact_Book        *book,
 
           if (!page_append (items, &decoded))
             {
-              status = EFLMAIL_CONTACT_BOOK_IO;
+              status = BEACON_CONTACT_BOOK_IO;
               goto done;
             }
         }
@@ -1185,15 +1185,15 @@ eflmail_contact_book_page (Eflmail_Contact_Book        *book,
           if (rc == SQLITE_BUSY)
             {
               warn_sqlite (book, "browse page");
-              status = EFLMAIL_CONTACT_BOOK_BUSY;
+              status = BEACON_CONTACT_BOOK_BUSY;
             }
           else if (rc != SQLITE_DONE)
             {
               warn_sqlite (book, "browse page");
-              status = EFLMAIL_CONTACT_BOOK_IO;
+              status = BEACON_CONTACT_BOOK_IO;
             }
           else
-            status = EFLMAIL_CONTACT_BOOK_OK;
+            status = BEACON_CONTACT_BOOK_OK;
         }
     }
   else
@@ -1211,7 +1211,7 @@ eflmail_contact_book_page (Eflmail_Contact_Book        *book,
       if (rc != SQLITE_OK)
         {
           warn_sqlite (book, "prepare search page");
-          status = EFLMAIL_CONTACT_BOOK_IO;
+          status = BEACON_CONTACT_BOOK_IO;
           goto done;
         }
 
@@ -1219,7 +1219,7 @@ eflmail_contact_book_page (Eflmail_Contact_Book        *book,
       sqlite3_bind_text (stmt, 2, after_id != NULL ? after_id : "",
                          -1, SQLITE_TRANSIENT);
 
-      status = EFLMAIL_CONTACT_BOOK_OK;
+      status = BEACON_CONTACT_BOOK_OK;
 
       while ((rc = sqlite3_step (stmt)) == SQLITE_ROW)
         {
@@ -1227,15 +1227,15 @@ eflmail_contact_book_page (Eflmail_Contact_Book        *book,
 
           if (cancel != NULL && cancel (cancel_data))
             {
-              status = EFLMAIL_CONTACT_BOOK_CANCELLED;
+              status = BEACON_CONTACT_BOOK_CANCELLED;
               goto done;
             }
 
           status = decode_row (stmt, &decoded);
 
-          if (status != EFLMAIL_CONTACT_BOOK_OK)
+          if (status != BEACON_CONTACT_BOOK_OK)
             {
-              if (status == EFLMAIL_CONTACT_BOOK_SCHEMA)
+              if (status == BEACON_CONTACT_BOOK_SCHEMA)
                 g_warning ("contact_book: corrupt stored row refused "
                            "during search");
               goto done;
@@ -1259,22 +1259,22 @@ eflmail_contact_book_page (Eflmail_Contact_Book        *book,
 
           if (!page_append (items, &decoded))
             {
-              status = EFLMAIL_CONTACT_BOOK_IO;
+              status = BEACON_CONTACT_BOOK_IO;
               goto done;
             }
         }
 
-      if (status == EFLMAIL_CONTACT_BOOK_OK && !stopped_early)
+      if (status == BEACON_CONTACT_BOOK_OK && !stopped_early)
         {
           if (rc == SQLITE_BUSY)
             {
               warn_sqlite (book, "search page");
-              status = EFLMAIL_CONTACT_BOOK_BUSY;
+              status = BEACON_CONTACT_BOOK_BUSY;
             }
           else if (rc != SQLITE_DONE)
             {
               warn_sqlite (book, "search page");
-              status = EFLMAIL_CONTACT_BOOK_IO;
+              status = BEACON_CONTACT_BOOK_IO;
             }
         }
     }
@@ -1283,7 +1283,7 @@ done:
   if (stmt != NULL)
     sqlite3_finalize (stmt);
 
-  if (status != EFLMAIL_CONTACT_BOOK_OK)
+  if (status != BEACON_CONTACT_BOOK_OK)
     {
       if (items != NULL)
         {
@@ -1298,5 +1298,5 @@ done:
   out_page->count = items->len;
   out_page->items = (Eflmail_Contact *) g_array_free (items, FALSE);
 
-  return EFLMAIL_CONTACT_BOOK_OK;
+  return BEACON_CONTACT_BOOK_OK;
 }

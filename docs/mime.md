@@ -70,7 +70,7 @@ fixture opens cached MIME without a connection, interacts with the attachment
 inline rows and native file chooser, saves bytes on a worker, refuses overwrite and clears
 attachment controls on message change. A separate loopback test exercises the
 4 MiB rejection followed by explicit larger retrieval. Desktop screenshot:
-`/tmp/eflmail-b0-verified/mime-attachments-inline.png` (inspected actual-desktop
+`/tmp/beacon-b0-verified/mime-attachments-inline.png` (inspected actual-desktop
 synthetic validation artifact). Headless MIME UI/opener tests run under Xvfb
 with a fixture-only minimal WM: without WM_STATE, EFL considers windows withdrawn
 and leaves layouts unallocated. The same binary comparison isolated that cause.

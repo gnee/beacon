@@ -33,10 +33,10 @@ static void copy_metadata(Eflmail_Stored_Account *out,const Eflmail_Stored_Accou
 static void work(void *data,Ecore_Thread *thread)
 {
    Job *j=data; (void)thread;
-   if (atomic_load(&j->cancelled)) { j->result=EFLMAIL_STORE_CANCELLED; return; }
+   if (atomic_load(&j->cancelled)) { j->result=BEACON_STORE_CANCELLED; return; }
    struct stat st;
-   if (!j->config.directory && g_mkdir_with_parents(j->directory,0700)<0) { j->result=EFLMAIL_STORE_IO; return; }
-   if (lstat(j->directory,&st) || !S_ISDIR(st.st_mode) || st.st_uid!=getuid() || (st.st_mode&0077)) { j->result=EFLMAIL_STORE_IO; return; }
+   if (!j->config.directory && g_mkdir_with_parents(j->directory,0700)<0) { j->result=BEACON_STORE_IO; return; }
+   if (lstat(j->directory,&st) || !S_ISDIR(st.st_mode) || st.st_uid!=getuid() || (st.st_mode&0077)) { j->result=BEACON_STORE_IO; return; }
    char *path=g_build_filename(j->directory,"accounts.sqlite",NULL); Eflmail_Store *store=NULL;
    j->result=eflmail_store_open(path,&store); g_free(path); if (j->result) return;
    if (!*j->account_id) {
@@ -45,7 +45,7 @@ static void work(void *data,Ecore_Thread *thread)
    }
    Eflmail_Stored_Account account={0};
    j->result=eflmail_store_account_get(store,j->account_id,&account);
-   int gmail=!j->result && account.provider==EFLMAIL_PROVIDER_GMAIL;
+   int gmail=!j->result && account.provider==BEACON_PROVIDER_GMAIL;
    eflmail_stored_account_clear(&account); if (j->result) goto done;
    if (j->read) j->result=eflmail_store_history_page(store,&j->state.scope,j->state.scan_revision,j->cursor,j->newer,50,&j->page);
    else {
@@ -77,12 +77,12 @@ static void complete(void *data,Ecore_Thread *thread)
    Eflmail_History *h=j->owner;
    if (h) {
       h->job=NULL;
-      if (atomic_load(&j->cancelled)) j->result=EFLMAIL_STORE_CANCELLED;
+      if (atomic_load(&j->cancelled)) j->result=BEACON_STORE_CANCELLED;
       if (!j->result) { h->state=j->state; h->serial=j->serial; memcpy(h->account_id,j->account_id,33); }
       if (h->pending) {
          Job *pending=h->pending; h->pending=NULL;
          if (j->result) { pending->owner=NULL; complete(pending,NULL); }
-         else { pending->state=h->state; if (launch(h,pending)<0) j->result=EFLMAIL_STORE_ERROR; }
+         else { pending->state=h->state; if (launch(h,pending)<0) j->result=BEACON_STORE_ERROR; }
       }
       Eflmail_History_Result result={.read=j->read,.serial=j->serial,.state=j->state,.page=&j->page};
       if (h->done) h->done(h->data,j->result ? NULL : &result,j->result ? eflmail_store_result_string(j->result) : NULL);
@@ -112,7 +112,7 @@ Eflmail_History *eflmail_history_new(const Eflmail_History_Config *c,void (*done
    if (!c || (c->account_id && (strlen(c->account_id)!=32 || strspn(c->account_id,"0123456789abcdef")!=32)) ||
        (!c->account_id && (!c->profile_key || strlen(c->profile_key)!=64))) return NULL;
    Eflmail_History *h=calloc(1,sizeof *h); if (!h) return NULL;
-   h->directory=c->directory ? g_strdup(c->directory) : g_build_filename(g_get_user_data_dir(),"eflmail",NULL);
+   h->directory=c->directory ? g_strdup(c->directory) : g_build_filename(g_get_user_data_dir(),"beacon",NULL);
    h->profile_key=g_strdup(c->profile_key); if (c->account_id) memcpy(h->account_id,c->account_id,33);
    copy_metadata(&h->metadata,&c->metadata);
    h->explicit_directory=c->directory!=NULL;
@@ -128,7 +128,7 @@ int eflmail_history_write(Eflmail_History *h,const Eflmail_History_Page *p)
    j->first_sequence=p->first_sequence; j->mailbox=g_strdup(p->mailbox);
    for (int i=0;i<p->count;i++) {
       const Eflmail_Message *m=&p->messages[i];
-      j->rows[i]=(Eflmail_Stored_Message){.uid=m->uid,.flags=(m->seen ? EFLMAIL_STORE_FLAG_SEEN : 0) | (m->draft ? EFLMAIL_STORE_FLAG_DRAFT : 0),.size=m->size,
+      j->rows[i]=(Eflmail_Stored_Message){.uid=m->uid,.flags=(m->seen ? BEACON_STORE_FLAG_SEEN : 0) | (m->draft ? BEACON_STORE_FLAG_DRAFT : 0),.size=m->size,
          .provider_id=g_strdup(m->provider_id),.subject=g_strdup(m->subject),.sender=g_strdup(m->from),.date=g_strdup(m->date)};
    }
    if (h->job) { h->pending=j; return 0; }

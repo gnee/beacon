@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_UI_CALENDAR_H
-#define EFLMAIL_UI_CALENDAR_H
+#ifndef BEACON_UI_CALENDAR_H
+#define BEACON_UI_CALENDAR_H
 #include <Elementary.h>
 #include "calendar.h"
 #include "feed.h"

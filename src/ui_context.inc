@@ -3,7 +3,7 @@
 static Eflmail_App primary_app;
 static Eflmail_App *current_app=&primary_app,*focused_app=&primary_app;
 static int concurrent_enabled,concurrent_closing,ui_common_callbacks;
-#ifdef EFLMAIL_TESTING
+#ifdef BEACON_TESTING
 static const char *multi_test_ca;
 #endif
 #define app (*current_app)
@@ -14,7 +14,7 @@ static Ui_Context ui_context_enter(Eflmail_App *value)
 { Ui_Context scope={current_app,focused_app};if (value) current_app=value;return scope; }
 #define UI_SCOPE(value) Ui_Context ui_scope __attribute__((cleanup(ui_context_restore)))=ui_context_enter(value)
 static Eflmail_App *ui_widget_context(Evas_Object *obj)
-{ return obj ? evas_object_data_get(obj,"eflmail-context") : NULL; }
+{ return obj ? evas_object_data_get(obj,"beacon-context") : NULL; }
 #define UI_WIDGET_SCOPE(obj) UI_SCOPE(ui_widget_context(obj))
 typedef struct {
    Eflmail_App *owner;

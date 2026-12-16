@@ -23,7 +23,7 @@ static void complete(void *data,Ecore_Thread *thread)
 Eflmail_Reply_Work *eflmail_reply_work_start(Eflmail_Content *content,const char *from,Eflmail_Reply_Mode mode,
    void (*done)(void *,const Eflmail_Draft *,unsigned,const char *),void *data)
 {
-   if (!content || !from || !done || mode<EFLMAIL_REPLY || mode>EFLMAIL_FORWARD) return NULL;
+   if (!content || !from || !done || mode<BEACON_REPLY || mode>BEACON_FORWARD) return NULL;
    Eflmail_Reply_Work *j=calloc(1,sizeof *j);if (!j) return NULL;
    atomic_init(&j->cancelled,0);j->content=eflmail_content_ref(content);j->from=g_strdup(from);j->mode=mode;j->done=done;j->data=data;active++;
    j->thread=ecore_thread_run(work,complete,complete,j);

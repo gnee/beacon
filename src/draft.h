@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_DRAFT_H
-#define EFLMAIL_DRAFT_H
+#ifndef BEACON_DRAFT_H
+#define BEACON_DRAFT_H
 #include "store.h"
 #include "message.h"
 #include "rich_text.h"
@@ -7,10 +7,10 @@
 /* Worker-only local drafts. No SMTP, IMAP, credential or body-cache access.
  * Recipient fields preserve unfinished input; sending validation is separate.
  * Attachments are bounded binary data persisted in the same atomic draft row. */
-#define EFLMAIL_DRAFT_TEXT_MAX (8u * 1024u * 1024u)
-#define EFLMAIL_DRAFT_PAGE_SIZE 32u
+#define BEACON_DRAFT_TEXT_MAX (8u * 1024u * 1024u)
+#define BEACON_DRAFT_PAGE_SIZE 32u
 typedef struct {
-   char id[EFLMAIL_STORE_ID_SIZE];
+   char id[BEACON_STORE_ID_SIZE];
    char *from,*to,*cc,*bcc,*subject,*body;
    /* Canonical Entry markup for the body. NULL means derive it from the plain
     * body when saving; loaded drafts always provide it. */
@@ -21,12 +21,12 @@ typedef struct {
    Eflmail_Signature signature; /* Immutable signature snapshot, separate from body edits. */
 } Eflmail_Draft;
 typedef struct {
-   char ids[EFLMAIL_DRAFT_PAGE_SIZE][EFLMAIL_STORE_ID_SIZE];
+   char ids[BEACON_DRAFT_PAGE_SIZE][BEACON_STORE_ID_SIZE];
    size_t count;
    int has_more;
 } Eflmail_Draft_Page;
 /* New identity only; does not write or replace an existing saved draft. */
-int eflmail_draft_id_new(char id[EFLMAIL_STORE_ID_SIZE]);
+int eflmail_draft_id_new(char id[BEACON_STORE_ID_SIZE]);
 /* Input strings borrowed, NULL means empty. Versioned UTF-8 plain text plus validated thread ids, no
  * account secrets. Save is atomic under the account/id pair. Loaded strings
  * caller-owned; clear after use. Output must be zeroed; stays unchanged on error.

@@ -1,4 +1,4 @@
-#define EFLMAIL_TESTING
+#define BEACON_TESTING
 #include "../ui.c"
 #include "../secrets.h"
 #include <pthread.h>
@@ -96,7 +96,7 @@ int main(int argc,char **argv)
    char *token=g_strconcat(endpoint,"/token",NULL),*user=g_strconcat(endpoint,"/user",NULL);
    app.google_options.oauth.authorize_url=endpoint;app.google_options.oauth.token_url=token;app.google_options.oauth.userinfo_url=user;
    app.google_options.directory=directory;app.google_options.oauth.authorization_timeout=6;app.google_options.oauth.request_timeout=2;
-   setenv("EFLMAIL_RESTORE_ACCOUNTS","1",1);setenv("EFLMAIL_CONCURRENT_ACCOUNTS","1",1);unsetenv("EFLMAIL_GOOGLE_CLIENT_ID");
+   setenv("BEACON_RESTORE_ACCOUNTS","1",1);setenv("BEACON_CONCURRENT_ACCOUNTS","1",1);unsetenv("BEACON_GOOGLE_CLIENT_ID");
    elm_init(1,argv);app.google_options.open_browser=0;
    ecore_timer_add(.01,exercise,NULL);char *args[]={argv[0],NULL};int result=eflmail_ui_run(1,args);
    CHECK(finished && !eflmail_google_active() && !eflmail_accounts_active());elm_shutdown();

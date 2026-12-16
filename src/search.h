@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_SEARCH_H
-#define EFLMAIL_SEARCH_H
+#ifndef BEACON_SEARCH_H
+#define BEACON_SEARCH_H
 #include "store.h"
 typedef struct Eflmail_Search Eflmail_Search;
 /* One cancellable local read on a worker; strings/scope copied. Callback borrows

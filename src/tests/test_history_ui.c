@@ -55,7 +55,7 @@ static Eina_Bool exercise(void *data)
       evas_object_smart_callback_call(app.history_newest,"clicked",NULL); phase=3;
    } else if (phase==3 && !app.history_navigation && app.message_count && app.live_messages[0].uid==30000 && strstr(elm_entry_entry_get(app.reader),"Body 30000 in INBOX")) {
       CHECK(app.history_synced==10000);
-      if (getenv("EFLMAIL_UI_SCREENSHOTS")) { elm_win_activate(app.win); elm_win_raise(app.win); phase=30; return ECORE_CALLBACK_RENEW; }
+      if (getenv("BEACON_UI_SCREENSHOTS")) { elm_win_activate(app.win); elm_win_raise(app.win); phase=30; return ECORE_CALLBACK_RENEW; }
       phase=4;
    } else if (phase==30) {
       static int wait; if (++wait<30) return ECORE_CALLBACK_RENEW;

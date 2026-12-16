@@ -32,7 +32,7 @@ class FixtureServer(http.server.ThreadingHTTPServer):
         if not isinstance(error, (ConnectionError, ssl.SSLError)):
             self.errors.append(repr(error))
 
-with tempfile.TemporaryDirectory(prefix='eflmail-feed-tls-') as tmp:
+with tempfile.TemporaryDirectory(prefix='beacon-feed-tls-') as tmp:
     ca, key = str(pathlib.Path(tmp)/'cert.pem'), str(pathlib.Path(tmp)/'key.pem')
     subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1',
                     '-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost',

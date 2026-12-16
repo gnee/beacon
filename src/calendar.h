@@ -1,14 +1,14 @@
-#ifndef EFLMAIL_CALENDAR_H
-#define EFLMAIL_CALENDAR_H
+#ifndef BEACON_CALENDAR_H
+#define BEACON_CALENDAR_H
 #include <stddef.h>
-#define EFLMAIL_CALENDAR_LIMIT (1024 * 1024)
-#define EFLMAIL_EVENT_LIMIT 512
+#define BEACON_CALENDAR_LIMIT (1024 * 1024)
+#define BEACON_EVENT_LIMIT 512
 typedef struct {
    char *uid, *summary, *start, *end, *description;
    int unsupported;
 } Eflmail_Event;
 typedef struct {
-   Eflmail_Event events[EFLMAIL_EVENT_LIMIT];
+   Eflmail_Event events[BEACON_EVENT_LIMIT];
    size_t count;
    int read_only;
 } Eflmail_Calendar;

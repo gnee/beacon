@@ -1,6 +1,6 @@
 /* Address/password is the primary setup flow. Advanced fields remain optional. */
 static Eflmail_App *wizard_owner;
-#ifdef EFLMAIL_TESTING
+#ifdef BEACON_TESTING
 static const char *wizard_test_tb_root,*wizard_test_ispdb;
 static int wizard_test_network;
 #endif
@@ -45,7 +45,7 @@ static void wizard_google(Eflmail_App *a)
 {
    elm_entry_entry_set(a->auto_password,"");
    wizard_status(a,"Opening Google sign-in in your browser…");
-   on_google_action((void *)(intptr_t)EFLMAIL_GOOGLE_AUTHORIZE,NULL,NULL);
+   on_google_action((void *)(intptr_t)BEACON_GOOGLE_AUTHORIZE,NULL,NULL);
 }
 static void wizard_ready(void *data,const Eflmail_Autoconfig_Result *result,const char *error)
 {
@@ -79,9 +79,9 @@ static void wizard_connect(void *data,Evas_Object *obj,void *event)
       wizard_google(a);
       goto done;
    }
-   if (!existing && multi.count==EFLMAIL_SESSIONS_MAX) { wizard_status(a,"Eight accounts are already open. Use Saved accounts to manage them.");goto done; }
+   if (!existing && multi.count==BEACON_SESSIONS_MAX) { wizard_status(a,"Eight accounts are already open. Use Saved accounts to manage them.");goto done; }
    Eflmail_Autoconfig_Options options={.directory=a->history_directory ? a->history_directory : a->google_options.directory,.allow_network=1};
-#ifdef EFLMAIL_TESTING
+#ifdef BEACON_TESTING
    options.thunderbird_root=wizard_test_tb_root;options.ispdb_base=wizard_test_ispdb;options.allow_network=wizard_test_network;
 #endif
    Eflmail_Account manual;eflmail_account_init(&manual);
@@ -137,11 +137,11 @@ static void account_wizard_open(Eflmail_App *a)
    label=wizard_label(a->auto_advanced);elm_object_text_set(label,"Verified implicit TLS (SSL/TLS) is required for IMAP and SMTP.");
    a->auto_imap_host=google_entry(a->auto_advanced,"IMAP server",NULL,0);a->auto_imap_port=google_entry(a->auto_advanced,"IMAP port","993",0);
    a->auto_smtp_host=google_entry(a->auto_advanced,"SMTP server",NULL,0);a->auto_smtp_port=google_entry(a->auto_advanced,"SMTP port","465",0);
-   a->google_client=google_entry(a->auto_advanced,"Google desktop client ID (if needed)",getenv("EFLMAIL_GOOGLE_CLIENT_ID"),0);
+   a->google_client=google_entry(a->auto_advanced,"Google desktop client ID (if needed)",getenv("BEACON_GOOGLE_CLIENT_ID"),0);
    a->google_secret=google_entry(a->auto_advanced,"Google client secret (if issued)",NULL,1);
-   a->google_signin=google_button(a->auto_advanced,"Sign in with Google",EFLMAIL_GOOGLE_AUTHORIZE);
-   a->google_saved=google_button(a->auto_advanced,"Connect saved Google authorization",EFLMAIL_GOOGLE_CONNECT);
-   a->google_revoke=google_button(a->auto_advanced,"Revoke Google authorization",EFLMAIL_GOOGLE_REVOKE);
+   a->google_signin=google_button(a->auto_advanced,"Sign in with Google",BEACON_GOOGLE_AUTHORIZE);
+   a->google_saved=google_button(a->auto_advanced,"Connect saved Google authorization",BEACON_GOOGLE_CONNECT);
+   a->google_revoke=google_button(a->auto_advanced,"Revoke Google authorization",BEACON_GOOGLE_REVOKE);
    a->setup_path=google_entry(a->auto_advanced,"Existing configuration file (optional)",NULL,0);
    a->setup_connect=wizard_button(a->auto_advanced,"Open existing configuration",on_setup_connect,a);
    a->setup_error=a->auto_status;

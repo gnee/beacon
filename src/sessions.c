@@ -12,7 +12,7 @@ typedef struct {
    int removing;
 } Slot;
 struct Eflmail_Sessions {
-   Slot slots[EFLMAIL_SESSIONS_MAX];
+   Slot slots[BEACON_SESSIONS_MAX];
    char focus[33];uint64_t next_generation,next_token;
    int dead;
    Ecore_Job *cleanup;
@@ -29,7 +29,7 @@ static int id_valid(const char *id)
 static Slot *find(const Eflmail_Sessions *p,const char *id)
 {
    if (!p || p->dead || !id_valid(id)) return NULL;
-   for (size_t i=0;i<EFLMAIL_SESSIONS_MAX;i++) if (!p->slots[i].removing && !strcmp(p->slots[i].info.id,id)) return (Slot *)&p->slots[i];
+   for (size_t i=0;i<BEACON_SESSIONS_MAX;i++) if (!p->slots[i].removing && !strcmp(p->slots[i].info.id,id)) return (Slot *)&p->slots[i];
    return NULL;
 }
 static int emit(Eflmail_Sessions *p,Slot *slot,uint64_t generation,Eflmail_Session_Event *event)
@@ -43,46 +43,46 @@ static int dispatch(Link *link,Eflmail_Session_Event *event)
    return emit(link->owner,link->slot,link->generation,event);
 }
 static void status(void *data,const char *text)
-{ Eflmail_Session_Event e={.type=EFLMAIL_SESSION_STATUS,.text=text};dispatch(data,&e); }
+{ Eflmail_Session_Event e={.type=BEACON_SESSION_STATUS,.text=text};dispatch(data,&e); }
 static void login(void *data,int ok,const char *error)
-{ Link *link=data;link->token_pending=0;Eflmail_Session_Event e={.type=EFLMAIL_SESSION_LOGIN,.ok=ok,.error=error};dispatch(link,&e); }
+{ Link *link=data;link->token_pending=0;Eflmail_Session_Event e={.type=BEACON_SESSION_LOGIN,.ok=ok,.error=error};dispatch(link,&e); }
 static void folders(void *data,const char **names,int count)
-{ Eflmail_Session_Event e={.type=EFLMAIL_SESSION_FOLDERS,.folders=names,.count=count};dispatch(data,&e); }
+{ Eflmail_Session_Event e={.type=BEACON_SESSION_FOLDERS,.folders=names,.count=count};dispatch(data,&e); }
 static void messages(void *data,const Eflmail_Message *rows,int count)
-{ Eflmail_Session_Event e={.type=EFLMAIL_SESSION_MESSAGES,.messages=rows,.count=count};dispatch(data,&e); }
+{ Eflmail_Session_Event e={.type=BEACON_SESSION_MESSAGES,.messages=rows,.count=count};dispatch(data,&e); }
 static void content(void *data,unsigned long uid,Eflmail_Content *value)
-{ Eflmail_Session_Event e={.type=EFLMAIL_SESSION_CONTENT,.uid=uid,.content=value};dispatch(data,&e); }
+{ Eflmail_Session_Event e={.type=BEACON_SESSION_CONTENT,.uid=uid,.content=value};dispatch(data,&e); }
 static void body(void *data,unsigned long uid,const char *value,const char *error)
-{ Eflmail_Session_Event e={.type=EFLMAIL_SESSION_BODY,.uid=uid,.text=value,.error=error};dispatch(data,&e); }
+{ Eflmail_Session_Event e={.type=BEACON_SESSION_BODY,.uid=uid,.text=value,.error=error};dispatch(data,&e); }
 static void raw(void *data,uint64_t serial,unsigned long uid,const void *value,size_t length,const char *error)
-{ Eflmail_Session_Event e={.type=EFLMAIL_SESSION_RAW_BODY,.serial=serial,.uid=uid,.raw=value,.length=length,.error=error};dispatch(data,&e); }
+{ Eflmail_Session_Event e={.type=BEACON_SESSION_RAW_BODY,.serial=serial,.uid=uid,.raw=value,.length=length,.error=error};dispatch(data,&e); }
 static void change(void *data,unsigned long count)
-{ Eflmail_Session_Event e={.type=EFLMAIL_SESSION_MAILBOX_CHANGE,.total=count};dispatch(data,&e); }
+{ Eflmail_Session_Event e={.type=BEACON_SESSION_MAILBOX_CHANGE,.total=count};dispatch(data,&e); }
 static void history(void *data,const Eflmail_History_Page *page)
-{ Eflmail_Session_Event e={.type=EFLMAIL_SESSION_HISTORY,.serial=page->serial,.page=page,.mailbox=page->mailbox,.validity=page->uidvalidity};dispatch(data,&e); }
+{ Eflmail_Session_Event e={.type=BEACON_SESSION_HISTORY,.serial=page->serial,.page=page,.mailbox=page->mailbox,.validity=page->uidvalidity};dispatch(data,&e); }
 static void selected(void *data,const char *mailbox,uint32_t validity)
-{ Eflmail_Session_Event e={.type=EFLMAIL_SESSION_SELECTED,.mailbox=mailbox,.validity=validity};dispatch(data,&e); }
+{ Eflmail_Session_Event e={.type=BEACON_SESSION_SELECTED,.mailbox=mailbox,.validity=validity};dispatch(data,&e); }
 static void seen(void *data,uint64_t serial,uint32_t uid,int value,Eflmail_Action_Result outcome)
-{ Eflmail_Session_Event e={.type=EFLMAIL_SESSION_SEEN,.serial=serial,.uid=uid,.seen=value,.outcome=outcome};dispatch(data,&e); }
+{ Eflmail_Session_Event e={.type=BEACON_SESSION_SEEN,.serial=serial,.uid=uid,.seen=value,.outcome=outcome};dispatch(data,&e); }
 static void labels(void *data,const Eflmail_Label_Result *result)
-{ Eflmail_Session_Event e={.type=EFLMAIL_SESSION_LABELS,.serial=result->serial,.labels=result,.uid=result->uid,.outcome=result->result};dispatch(data,&e); }
+{ Eflmail_Session_Event e={.type=BEACON_SESSION_LABELS,.serial=result->serial,.labels=result,.uid=result->uid,.outcome=result->result};dispatch(data,&e); }
 static int flags(void *data,uint64_t serial,uint32_t uid,int value)
-{ Eflmail_Session_Event e={.type=EFLMAIL_SESSION_FLAGS,.serial=serial,.uid=uid,.seen=value};return dispatch(data,&e); }
+{ Eflmail_Session_Event e={.type=BEACON_SESSION_FLAGS,.serial=serial,.uid=uid,.seen=value};return dispatch(data,&e); }
 static void token_needed(void *data)
 {
    Link *link=data;
    if (!link->running || link->owner->dead || link->owner->next_token==UINT64_MAX) return;
    link->token_request=++link->owner->next_token;link->token_pending=1;
-   Eflmail_Session_Event e={.type=EFLMAIL_SESSION_TOKEN_NEEDED,.serial=link->token_request};dispatch(link,&e);
+   Eflmail_Session_Event e={.type=BEACON_SESSION_TOKEN_NEEDED,.serial=link->token_request};dispatch(link,&e);
 }
 static void cleanup(void *data)
 {
    Eflmail_Sessions *p=data;p->cleanup=NULL;
-   for (size_t i=0;i<EFLMAIL_SESSIONS_MAX;i++) {
+   for (size_t i=0;i<BEACON_SESSIONS_MAX;i++) {
       Slot *s=&p->slots[i];Link *link=s->link;
       if (link && !link->running) {
          uint64_t generation=link->generation;s->link=NULL;eflmail_connection_free(link->connection);free(link);
-         if (!s->removing) { Eflmail_Session_Event e={.type=EFLMAIL_SESSION_STOPPED};emit(p,s,generation,&e); }
+         if (!s->removing) { Eflmail_Session_Event e={.type=BEACON_SESSION_STOPPED};emit(p,s,generation,&e); }
       }
       if (s->removing && !s->link) memset(s,0,sizeof *s);
    }
@@ -102,7 +102,7 @@ int eflmail_sessions_add(Eflmail_Sessions *p,const char *id,const char *label)
 {
    if (!p || p->dead || !id_valid(id) || !label || strnlen(label,513)>512 || !g_utf8_validate(label,-1,NULL)) return -1;
    Slot *free_slot=NULL;
-   for (size_t i=0;i<EFLMAIL_SESSIONS_MAX;i++) {
+   for (size_t i=0;i<BEACON_SESSIONS_MAX;i++) {
       if (!strcmp(p->slots[i].info.id,id)) return -1;
       if (!*p->slots[i].info.id && !free_slot) free_slot=&p->slots[i];
    }
@@ -111,7 +111,7 @@ int eflmail_sessions_add(Eflmail_Sessions *p,const char *id,const char *label)
 }
 size_t eflmail_sessions_count(const Eflmail_Sessions *p)
 {
-   size_t n=0;if (p && !p->dead) for (size_t i=0;i<EFLMAIL_SESSIONS_MAX;i++) if (*p->slots[i].info.id && !p->slots[i].removing) n++;
+   size_t n=0;if (p && !p->dead) for (size_t i=0;i<BEACON_SESSIONS_MAX;i++) if (*p->slots[i].info.id && !p->slots[i].removing) n++;
    return n;
 }
 int eflmail_sessions_get(const Eflmail_Sessions *p,const char *id,Eflmail_Session_Info *out)
@@ -168,7 +168,7 @@ int eflmail_sessions_focus(Eflmail_Sessions *p,const char *id)
 {
    Slot *s=find(p,id);if (!s) return -1;
    if (!strcmp(p->focus,id)) return 0;
-   memcpy(p->focus,id,33);Eflmail_Session_Event e={.type=EFLMAIL_SESSION_FOCUSED};emit(p,s,s->info.generation,&e);return 0;
+   memcpy(p->focus,id,33);Eflmail_Session_Event e={.type=BEACON_SESSION_FOCUSED};emit(p,s,s->info.generation,&e);return 0;
 }
 const char *eflmail_sessions_focused(const Eflmail_Sessions *p)
 { return p && !p->dead && *p->focus ? p->focus : NULL; }
@@ -185,7 +185,7 @@ void eflmail_sessions_free(Eflmail_Sessions *p)
 {
    if (!p || p->dead) return;
    p->dead=1;p->event=NULL;p->data=NULL;
-   for (size_t i=0;i<EFLMAIL_SESSIONS_MAX;i++) if (p->slots[i].link) { p->slots[i].link->running=0;p->slots[i].info.running=0; }
+   for (size_t i=0;i<BEACON_SESSIONS_MAX;i++) if (p->slots[i].link) { p->slots[i].link->running=0;p->slots[i].info.running=0; }
    schedule(p);
 }
 int eflmail_sessions_pending(void) { return pending; }

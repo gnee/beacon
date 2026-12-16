@@ -42,8 +42,8 @@ int main(void)
       CHECK(value && !strcmp(value, headers[i].expected));
       free(value);
    }
-   char *big = calloc(EFLMAIL_BODY_MAX + 2, 1), *error;
-   char *text = eflmail_message_decode(big, EFLMAIL_BODY_MAX + 1, &error);
+   char *big = calloc(BEACON_BODY_MAX + 2, 1), *error;
+   char *text = eflmail_message_decode(big, BEACON_BODY_MAX + 1, &error);
    CHECK(!text && error); free(text); free(error); free(big);
    return failures ? 1 : 0;
 }

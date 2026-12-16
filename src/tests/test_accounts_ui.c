@@ -1,4 +1,4 @@
-#define EFLMAIL_TESTING
+#define BEACON_TESTING
 #include "../ui.c"
 #include "../secrets.h"
 #include <assert.h>
@@ -10,7 +10,7 @@ static int phase,ticks,failed,finished;
 static void seed_message(Eflmail_Store *s,const char *id,const char *text)
 {
    Eflmail_Mailbox_State box={0};assert(!eflmail_store_mailbox_observe(s,id,"INBOX",123,&box));
-   Eflmail_Stored_Message m={.uid=1,.flags=EFLMAIL_STORE_FLAG_SEEN,.size=strlen(text),.subject="Cached fixture",.sender="peer@example.invalid",.date=""};
+   Eflmail_Stored_Message m={.uid=1,.flags=BEACON_STORE_FLAG_SEEN,.size=strlen(text),.subject="Cached fixture",.sender="peer@example.invalid",.date=""};
    assert(!eflmail_store_batch_begin(s,&box.scope,NULL));assert(!eflmail_store_batch_put(s,&m,NULL));assert(!eflmail_store_batch_commit(s,1,"",1));
    assert(!eflmail_store_body_put(s,&box.scope,1,text,strlen(text),NULL));
 }
@@ -83,7 +83,7 @@ int main(int argc,char **argv)
    int fresh=access(path,F_OK)!=0;Eflmail_Store *s=NULL;assert(!eflmail_store_open(path,&s));
    if (fresh) {
       assert(!eflmail_store_google_account(s,"saved@example.invalid","saved-subject",a_id));
-      Eflmail_Stored_Account account={.provider=EFLMAIL_PROVIDER_IMAP,.label="Generic fixture",.username="generic@example.invalid",
+      Eflmail_Stored_Account account={.provider=BEACON_PROVIDER_IMAP,.label="Generic fixture",.username="generic@example.invalid",
          .imap_host="127.0.0.1",.imap_port=port,.smtp_host="127.0.0.1",.smtp_port=465,.smtp_tls=1};
       char *key=g_compute_checksum_for_string(G_CHECKSUM_SHA256,profile,-1);assert(!eflmail_store_imap_account(s,key,&account,b_id));g_free(key);
       assert(!eflmail_store_account_profile(s,b_id,profile,NULL));
@@ -91,7 +91,7 @@ int main(int argc,char **argv)
       FILE *file=fopen(profile,"w");assert(file);fprintf(file,"name=Generic fixture\nusername=generic@example.invalid\nimap_host=127.0.0.1\nimap_port=%d\nimap_tls=false\nsmtp_host=127.0.0.1\npassword=synthetic-password\n",port);fclose(file);assert(!chmod(profile,0600));
    } else {
       Eflmail_Account_Page page={0};assert(!eflmail_store_accounts_page(s,NULL,32,&page));
-      for (size_t i=0;i<page.count;i++) memcpy(page.rows[i].provider==EFLMAIL_PROVIDER_GMAIL ? a_id : b_id,page.rows[i].id,33);
+      for (size_t i=0;i<page.count;i++) memcpy(page.rows[i].provider==BEACON_PROVIDER_GMAIL ? a_id : b_id,page.rows[i].id,33);
       eflmail_account_page_clear(&page);
    }
    if (!strcmp(mode,"generic-auto") || !strcmp(mode,"changed-profile") || !strcmp(mode,"missing-profile")) assert(!eflmail_store_account_choose(s,b_id,1,NULL));
@@ -99,7 +99,7 @@ int main(int argc,char **argv)
    if (!strcmp(mode,"changed-profile")) { FILE *file=fopen(profile,"w");assert(file);fputs("name=Changed\nusername=wrong@example.invalid\nimap_host=127.0.0.1\nsmtp_host=127.0.0.1\npassword=should-not-be-used\n",file);fclose(file); }
    if (!strcmp(mode,"missing-profile")) assert(!unlink(profile));
    if (!strcmp(mode,"google-auto")) { pthread_t worker;assert(!pthread_create(&worker,NULL,seed_secret,NULL));assert(!pthread_join(worker,NULL)); }
-   setenv("EFLMAIL_RESTORE_ACCOUNTS",!strcmp(mode,"opt-out") ? "0" : "1",1);app.history_directory=directory;
+   setenv("BEACON_RESTORE_ACCOUNTS",!strcmp(mode,"opt-out") ? "0" : "1",1);app.history_directory=directory;
    eflmail_oauth_google_config(&app.google_options.oauth);app.google_options.oauth.token_url=argv[4];app.google_options.directory=directory;
    google_imap_port=port;elm_init(1,argv);ecore_timer_add(.01,exercise,NULL);char *args[]={argv[0],NULL};int rc=eflmail_ui_run(1,args);
    CHECK(finished && !eflmail_accounts_active());elm_shutdown();return rc || failed;

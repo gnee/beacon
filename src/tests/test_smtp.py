@@ -21,7 +21,7 @@ def transaction(conn, mode='success', commands=None):
         if not line:
             return
         commands.append(line)
-        assert line == b'EHLO eflmail.local\r\n'
+        assert line == b'EHLO beacon.local\r\n'
         if mode == 'malformed':
             conn.sendall(b'250-First\r\n550 Wrong code\r\n')
             assert not stream.read(1)

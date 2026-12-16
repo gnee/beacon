@@ -80,10 +80,10 @@ test_dir_cleanup (TestDir *td)
 static char *
 new_id (void)
 {
-  char *id = g_new (char, EFLMAIL_CONTACT_BOOK_ID_LEN + 1);
+  char *id = g_new (char, BEACON_CONTACT_BOOK_ID_LEN + 1);
 
   g_assert_true (eflmail_contact_book_generate_id (id));
-  g_assert_cmpuint (strlen (id), ==, EFLMAIL_CONTACT_BOOK_ID_LEN);
+  g_assert_cmpuint (strlen (id), ==, BEACON_CONTACT_BOOK_ID_LEN);
   return id;
 }
 
@@ -123,7 +123,7 @@ static char **
 collect_all_ids (Eflmail_Contact_Book *book, const char *query)
 {
   GPtrArray *ids = g_ptr_array_new_with_free_func (g_free);
-  char       cursor[EFLMAIL_CONTACT_BOOK_ID_LEN + 1] = "";
+  char       cursor[BEACON_CONTACT_BOOK_ID_LEN + 1] = "";
   gboolean   have_cursor = FALSE;
 
   for (;;)
@@ -137,7 +137,7 @@ collect_all_ids (Eflmail_Contact_Book *book, const char *query)
       st = eflmail_contact_book_page (book,
                                       have_cursor ? cursor : NULL,
                                       50, query, NULL, NULL, &page);
-      g_assert_cmpint (st, ==, EFLMAIL_CONTACT_BOOK_OK);
+      g_assert_cmpint (st, ==, BEACON_CONTACT_BOOK_OK);
 
       has_more = page.has_more;
       count    = page.count;
@@ -192,7 +192,7 @@ test_crud_roundtrip_and_restart (void)
   test_dir_init (&td);
 
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_nonnull (book);
 
   id1 = new_id ();
@@ -201,15 +201,15 @@ test_crud_roundtrip_and_restart (void)
 
   ASSERT_STATUS (save_contact (book, id1, "Alice Example",
                                "alice@example.com"),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   ASSERT_STATUS (save_contact (book, id2, "Bob", "bob@example.com"),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   ASSERT_STATUS (save_contact (book, id3, "Carol", "carol@example.com"),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   /* Load returns the original bytes verbatim. */
   ASSERT_STATUS (eflmail_contact_book_load (book, id2, &loaded),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpstr (loaded.id, ==, id2);
   g_assert_cmpstr (loaded.display_name, ==, "Bob");
   g_assert_cmpstr (loaded.email, ==, "bob@example.com");
@@ -221,7 +221,7 @@ test_crud_roundtrip_and_restart (void)
 
     ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50, NULL,
                                               NULL, NULL, &page),
-                   EFLMAIL_CONTACT_BOOK_OK);
+                   BEACON_CONTACT_BOOK_OK);
     g_assert_cmpuint (page.count, ==, 3);
     g_assert_false (page.has_more);
 
@@ -234,28 +234,28 @@ test_crud_roundtrip_and_restart (void)
 
   /* Delete the middle contact. */
   ASSERT_STATUS (eflmail_contact_book_delete (book, id2, NULL, NULL),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   ASSERT_STATUS (eflmail_contact_book_load (book, id2, &loaded),
-                 EFLMAIL_CONTACT_BOOK_NOT_FOUND);
+                 BEACON_CONTACT_BOOK_NOT_FOUND);
 
   /* Restart: close and reopen the same directory/book. */
   eflmail_contact_book_close (book);
   book = NULL;
 
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   ASSERT_STATUS (eflmail_contact_book_load (book, id1, &loaded),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpstr (loaded.display_name, ==, "Alice Example");
   g_assert_cmpstr (loaded.email, ==, "alice@example.com");
   eflmail_contact_book_contact_free (&loaded);
 
   ASSERT_STATUS (eflmail_contact_book_load (book, id2, &loaded),
-                 EFLMAIL_CONTACT_BOOK_NOT_FOUND);
+                 BEACON_CONTACT_BOOK_NOT_FOUND);
 
   ASSERT_STATUS (eflmail_contact_book_load (book, id3, &loaded),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpstr (loaded.display_name, ==, "Carol");
   eflmail_contact_book_contact_free (&loaded);
 
@@ -278,20 +278,20 @@ test_update_is_stable_without_duplicates (void)
 
   test_dir_init (&td);
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   id = new_id ();
 
   ASSERT_STATUS (save_contact (book, id, "First Name", "first@example.com"),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   /* Update the same id with different bytes: an upsert, never a new row. */
   ASSERT_STATUS (save_contact (book, id, "Second Name", "second@example.com"),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   ASSERT_STATUS (save_contact (book, id, "", "third@example.com"),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   ASSERT_STATUS (eflmail_contact_book_load (book, id, &loaded),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpstr (loaded.id, ==, id); /* id stable across edits */
   g_assert_cmpstr (loaded.display_name, ==, "");
   g_assert_cmpstr (loaded.email, ==, "third@example.com");
@@ -299,7 +299,7 @@ test_update_is_stable_without_duplicates (void)
 
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50, NULL,
                                             NULL, NULL, &page),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpuint (page.count, ==, 1); /* no duplication */
   g_assert_false (page.has_more);
   g_assert_cmpstr (page.items[0].id, ==, id);
@@ -308,9 +308,9 @@ test_update_is_stable_without_duplicates (void)
   /* The update survives a restart too. */
   eflmail_contact_book_close (book);
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   ASSERT_STATUS (eflmail_contact_book_load (book, id, &loaded),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpstr (loaded.email, ==, "third@example.com");
   eflmail_contact_book_contact_free (&loaded);
   eflmail_contact_book_close (book);
@@ -334,7 +334,7 @@ test_page_order_and_uniqueness (void)
 
   test_dir_init (&td);
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   for (i = 0; i < N; i++)
     {
@@ -343,7 +343,7 @@ test_page_order_and_uniqueness (void)
       ids[i] = new_id ();
       ASSERT_STATUS (save_contact (book, ids[i], name,
                                    "contact@example.com"),
-                     EFLMAIL_CONTACT_BOOK_OK);
+                     BEACON_CONTACT_BOOK_OK);
       g_free (name);
     }
 
@@ -377,9 +377,9 @@ test_book_isolation (void)
   /* Both books live in the same directory (same database file) but are
    * bound to different explicit book ids. */
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book_a),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_B, &book_b),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   /* The SAME contact id is stored in both books: allowed, and the rows
    * must not leak into each other. */
@@ -387,19 +387,19 @@ test_book_isolation (void)
 
   ASSERT_STATUS (save_contact (book_a, shared_id, "Personal Alice",
                                "personal@example.com"),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   ASSERT_STATUS (save_contact (book_b, shared_id, "Professional Alice",
                                "work@example.com"),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   ASSERT_STATUS (eflmail_contact_book_load (book_a, shared_id, &loaded),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpstr (loaded.display_name, ==, "Personal Alice");
   g_assert_cmpstr (loaded.email, ==, "personal@example.com");
   eflmail_contact_book_contact_free (&loaded);
 
   ASSERT_STATUS (eflmail_contact_book_load (book_b, shared_id, &loaded),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpstr (loaded.display_name, ==, "Professional Alice");
   g_assert_cmpstr (loaded.email, ==, "work@example.com");
   eflmail_contact_book_contact_free (&loaded);
@@ -409,30 +409,30 @@ test_book_isolation (void)
     char *only_a = new_id ();
 
     ASSERT_STATUS (save_contact (book_a, only_a, "Only A", "onlya@a.com"),
-                   EFLMAIL_CONTACT_BOOK_OK);
+                   BEACON_CONTACT_BOOK_OK);
     ASSERT_STATUS (eflmail_contact_book_load (book_b, only_a, &loaded),
-                   EFLMAIL_CONTACT_BOOK_NOT_FOUND);
+                   BEACON_CONTACT_BOOK_NOT_FOUND);
 
     /* Deleting in book A leaves book B untouched. */
     ASSERT_STATUS (eflmail_contact_book_delete (book_a, only_a, NULL, NULL),
-                   EFLMAIL_CONTACT_BOOK_OK);
+                   BEACON_CONTACT_BOOK_OK);
     ASSERT_STATUS (eflmail_contact_book_load (book_a, only_a, &loaded),
-                   EFLMAIL_CONTACT_BOOK_NOT_FOUND);
+                   BEACON_CONTACT_BOOK_NOT_FOUND);
     g_free (only_a);
   }
 
   /* Book B still sees its own row. */
   ASSERT_STATUS (eflmail_contact_book_load (book_b, shared_id, &loaded),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   eflmail_contact_book_contact_free (&loaded);
 
   /* Deleting the shared id from book A does not affect book B. */
   ASSERT_STATUS (eflmail_contact_book_delete (book_a, shared_id, NULL, NULL),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   ASSERT_STATUS (eflmail_contact_book_load (book_a, shared_id, &loaded),
-                 EFLMAIL_CONTACT_BOOK_NOT_FOUND);
+                 BEACON_CONTACT_BOOK_NOT_FOUND);
   ASSERT_STATUS (eflmail_contact_book_load (book_b, shared_id, &loaded),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpstr (loaded.display_name, ==, "Professional Alice");
   eflmail_contact_book_contact_free (&loaded);
 
@@ -451,21 +451,21 @@ test_missing_ids (void)
 
   test_dir_init (&td);
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   /* Well-formed id that was never saved. */
   ASSERT_STATUS (eflmail_contact_book_load (book, TEST_BOOK_B, &loaded),
-                 EFLMAIL_CONTACT_BOOK_NOT_FOUND);
+                 BEACON_CONTACT_BOOK_NOT_FOUND);
   ASSERT_STATUS (eflmail_contact_book_delete (book, TEST_BOOK_B, NULL, NULL),
-                 EFLMAIL_CONTACT_BOOK_NOT_FOUND);
+                 BEACON_CONTACT_BOOK_NOT_FOUND);
 
   /* Malformed ids are INVALID, not NOT_FOUND. */
   ASSERT_STATUS (eflmail_contact_book_load (book, "not-an-id", &loaded),
-                 EFLMAIL_CONTACT_BOOK_INVALID);
+                 BEACON_CONTACT_BOOK_INVALID);
   ASSERT_STATUS (eflmail_contact_book_load (book, NULL, &loaded),
-                 EFLMAIL_CONTACT_BOOK_INVALID);
+                 BEACON_CONTACT_BOOK_INVALID);
   ASSERT_STATUS (eflmail_contact_book_delete (book, "AAA", NULL, NULL),
-                 EFLMAIL_CONTACT_BOOK_INVALID);
+                 BEACON_CONTACT_BOOK_INVALID);
 
   eflmail_contact_book_close (book);
   test_dir_cleanup (&td);
@@ -482,41 +482,41 @@ test_invalid_open_and_save_inputs (void)
 
   /* --- open(): bad book ids --- */
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, NULL, &book),
-                 EFLMAIL_CONTACT_BOOK_INVALID);
+                 BEACON_CONTACT_BOOK_INVALID);
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, "", &book),
-                 EFLMAIL_CONTACT_BOOK_INVALID);
+                 BEACON_CONTACT_BOOK_INVALID);
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, "abc", &book),
-                 EFLMAIL_CONTACT_BOOK_INVALID);
+                 BEACON_CONTACT_BOOK_INVALID);
   /* 31 chars. */
   ASSERT_STATUS (eflmail_contact_book_open (td.dir,
                                             "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
                                             &book),
-                 EFLMAIL_CONTACT_BOOK_INVALID);
+                 BEACON_CONTACT_BOOK_INVALID);
   /* Uppercase hex is not a valid id. */
   ASSERT_STATUS (eflmail_contact_book_open (td.dir,
                                             "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
                                             &book),
-                 EFLMAIL_CONTACT_BOOK_INVALID);
+                 BEACON_CONTACT_BOOK_INVALID);
   /* Non-hex character. */
   ASSERT_STATUS (eflmail_contact_book_open (td.dir,
                                             "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaag",
                                             &book),
-                 EFLMAIL_CONTACT_BOOK_INVALID);
+                 BEACON_CONTACT_BOOK_INVALID);
 
   /* --- open(): bad directories ---
    * Each refusal logs a g_warning(); the test framework treats warnings as
    * fatal, so each expected one is declared with g_test_expect_message()
    * and verified with g_test_assert_expected_messages() below. */
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, NULL),
-                 EFLMAIL_CONTACT_BOOK_INVALID);
+                 BEACON_CONTACT_BOOK_INVALID);
   ASSERT_STATUS (eflmail_contact_book_open (NULL, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_INVALID);
+                 BEACON_CONTACT_BOOK_INVALID);
 
   g_test_expect_message (NULL, G_LOG_LEVEL_WARNING,
                          "contact_book: directory *");
   ASSERT_STATUS (eflmail_contact_book_open ("/nonexistent-dir-xyz",
                                             TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_IO);
+                 BEACON_CONTACT_BOOK_IO);
 
   /* A file (not a directory) is refused. */
   {
@@ -528,7 +528,7 @@ test_invalid_open_and_save_inputs (void)
     g_test_expect_message (NULL, G_LOG_LEVEL_WARNING,
                            "contact_book: directory *");
     ASSERT_STATUS (eflmail_contact_book_open (file_path, TEST_BOOK_A, &book),
-                   EFLMAIL_CONTACT_BOOK_IO);
+                   BEACON_CONTACT_BOOK_IO);
     unlink (file_path);
     g_free (file_path);
   }
@@ -542,7 +542,7 @@ test_invalid_open_and_save_inputs (void)
     g_test_expect_message (NULL, G_LOG_LEVEL_WARNING,
                            "contact_book: directory *");
     ASSERT_STATUS (eflmail_contact_book_open (pub_dir, TEST_BOOK_A, &book),
-                   EFLMAIL_CONTACT_BOOK_IO);
+                   BEACON_CONTACT_BOOK_IO);
     g_assert_cmpint (chmod (pub_dir, 0700), ==, 0);
     rmdir (pub_dir);
     g_free (pub_dir);
@@ -550,20 +550,20 @@ test_invalid_open_and_save_inputs (void)
 
   /* --- save(): bad contact fields --- */
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   /* NULL contact. */
   ASSERT_STATUS (eflmail_contact_book_save (book, NULL, NULL, NULL),
-                 EFLMAIL_CONTACT_BOOK_INVALID);
+                 BEACON_CONTACT_BOOK_INVALID);
 
   /* Bad id. */
   memset (&bad, 0, sizeof bad);
   bad.email = g_strdup ("a@b.c");
   ASSERT_STATUS (eflmail_contact_book_save (book, &bad, NULL, NULL),
-                 EFLMAIL_CONTACT_BOOK_INVALID); /* empty id */
+                 BEACON_CONTACT_BOOK_INVALID); /* empty id */
   g_strlcpy (bad.id, "XYZ", sizeof bad.id);
   ASSERT_STATUS (eflmail_contact_book_save (book, &bad, NULL, NULL),
-                 EFLMAIL_CONTACT_BOOK_INVALID); /* non-hex id */
+                 BEACON_CONTACT_BOOK_INVALID); /* non-hex id */
   g_free (bad.email);
 
   /* Bad email: NULL, empty, control chars, oversized, invalid UTF-8. */
@@ -577,67 +577,67 @@ test_invalid_open_and_save_inputs (void)
     bad.display_name = NULL;
     bad.email = NULL;
     ASSERT_STATUS (eflmail_contact_book_save (book, &bad, NULL, NULL),
-                   EFLMAIL_CONTACT_BOOK_INVALID);
+                   BEACON_CONTACT_BOOK_INVALID);
 
     bad.email = g_strdup ("");
     ASSERT_STATUS (eflmail_contact_book_save (book, &bad, NULL, NULL),
-                   EFLMAIL_CONTACT_BOOK_INVALID);
+                   BEACON_CONTACT_BOOK_INVALID);
 
     /* (Literals are split so a hex escape never swallows a following hex
      * digit, as documented in test_contacts.c.) */
     g_free (bad.email);
     bad.email = g_strdup ("has\x01" "control");
     ASSERT_STATUS (eflmail_contact_book_save (book, &bad, NULL, NULL),
-                   EFLMAIL_CONTACT_BOOK_INVALID);
+                   BEACON_CONTACT_BOOK_INVALID);
 
     g_free (bad.email);
     bad.email = g_strdup ("has\x7f" "del");
     ASSERT_STATUS (eflmail_contact_book_save (book, &bad, NULL, NULL),
-                   EFLMAIL_CONTACT_BOOK_INVALID);
+                   BEACON_CONTACT_BOOK_INVALID);
 
     /* C1 control U+009F. */
     g_free (bad.email);
     bad.email = g_strdup ("has\xc2\x9f" "ctl");
     ASSERT_STATUS (eflmail_contact_book_save (book, &bad, NULL, NULL),
-                   EFLMAIL_CONTACT_BOOK_INVALID);
+                   BEACON_CONTACT_BOOK_INVALID);
 
     /* 999 bytes: one over the 998 limit. */
     g_free (bad.email);
     big = g_strnfill (999, 'a');
     bad.email = big;
     ASSERT_STATUS (eflmail_contact_book_save (book, &bad, NULL, NULL),
-                   EFLMAIL_CONTACT_BOOK_INVALID);
+                   BEACON_CONTACT_BOOK_INVALID);
 
     /* 998 bytes exactly: accepted (boundary). */
     g_free (bad.email);
     big = g_strnfill (998, 'a');
     bad.email = big;
     ASSERT_STATUS (eflmail_contact_book_save (book, &bad, NULL, NULL),
-                   EFLMAIL_CONTACT_BOOK_OK);
+                   BEACON_CONTACT_BOOK_OK);
 
     /* Invalid UTF-8. */
     g_free (bad.email);
     bad.email = g_strdup ("\x80" "abc");
     ASSERT_STATUS (eflmail_contact_book_save (book, &bad, NULL, NULL),
-                   EFLMAIL_CONTACT_BOOK_INVALID);
+                   BEACON_CONTACT_BOOK_INVALID);
 
     /* Bad display name: invalid UTF-8 and oversized. */
     g_free (bad.email);
     bad.email = g_strdup ("ok@example.com");
     bad.display_name = g_strdup ("\xc3" /* truncated 2-byte seq */);
     ASSERT_STATUS (eflmail_contact_book_save (book, &bad, NULL, NULL),
-                   EFLMAIL_CONTACT_BOOK_INVALID);
+                   BEACON_CONTACT_BOOK_INVALID);
 
     g_free (bad.display_name);
     bad.display_name = g_strnfill (4097, 'n');
     ASSERT_STATUS (eflmail_contact_book_save (book, &bad, NULL, NULL),
-                   EFLMAIL_CONTACT_BOOK_INVALID);
+                   BEACON_CONTACT_BOOK_INVALID);
 
     /* 4096 bytes exactly: accepted (boundary). */
     g_free (bad.display_name);
     bad.display_name = g_strnfill (4096, 'n');
     ASSERT_STATUS (eflmail_contact_book_save (book, &bad, NULL, NULL),
-                   EFLMAIL_CONTACT_BOOK_OK);
+                   BEACON_CONTACT_BOOK_OK);
     g_free (bad.display_name);
     g_free (bad.email);
 
@@ -645,12 +645,12 @@ test_invalid_open_and_save_inputs (void)
     bad.display_name = NULL;
     bad.email = g_strdup ("nilname@example.com");
     ASSERT_STATUS (eflmail_contact_book_save (book, &bad, NULL, NULL),
-                   EFLMAIL_CONTACT_BOOK_OK);
+                   BEACON_CONTACT_BOOK_OK);
     {
       Eflmail_Contact loaded = { { 0 }, NULL, NULL };
 
       ASSERT_STATUS (eflmail_contact_book_load (book, bad.id, &loaded),
-                     EFLMAIL_CONTACT_BOOK_OK);
+                     BEACON_CONTACT_BOOK_OK);
       g_assert_cmpstr (loaded.display_name, ==, "");
       g_assert_cmpstr (loaded.email, ==, "nilname@example.com");
       eflmail_contact_book_contact_free (&loaded);
@@ -680,14 +680,14 @@ test_quote_and_sql_like_roundtrip (void)
 
   test_dir_init (&td);
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   id = new_id ();
   ASSERT_STATUS (save_contact (book, id, NAME, EMAIL),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   ASSERT_STATUS (eflmail_contact_book_load (book, id, &loaded),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpstr (loaded.display_name, ==, NAME);
   g_assert_cmpstr (loaded.email, ==, EMAIL);
   eflmail_contact_book_contact_free (&loaded);
@@ -699,7 +699,7 @@ test_quote_and_sql_like_roundtrip (void)
     ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50,
                                               "'); DROP TABLE contacts;--",
                                               NULL, NULL, &page),
-                   EFLMAIL_CONTACT_BOOK_OK);
+                   BEACON_CONTACT_BOOK_OK);
     g_assert_cmpuint (page.count, ==, 0);
     eflmail_contact_book_page_free (&page);
   }
@@ -708,11 +708,11 @@ test_quote_and_sql_like_roundtrip (void)
    * restart byte-for-byte. */
   eflmail_contact_book_close (book);
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   ASSERT_STATUS (save_contact (book, id, NAME, EMAIL),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   ASSERT_STATUS (eflmail_contact_book_load (book, id, &loaded),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpstr (loaded.display_name, ==, NAME);
   g_assert_cmpstr (loaded.email, ==, EMAIL);
   eflmail_contact_book_contact_free (&loaded);
@@ -731,7 +731,7 @@ test_database_file_permissions (void)
 
   test_dir_init (&td);
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   /* The database file exists and is owner-only readable/writable. */
   g_assert_cmpint (stat (td.db_path, &st), ==, 0);
@@ -742,7 +742,7 @@ test_database_file_permissions (void)
   /* Reopening re-tightens a loosened file rather than leaving it open. */
   g_assert_cmpint (chmod (td.db_path, 0644), ==, 0);
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpint (stat (td.db_path, &st), ==, 0);
   g_assert_cmpuint (st.st_mode & 0777, ==, 0600);
   eflmail_contact_book_close (book);
@@ -757,7 +757,7 @@ test_database_file_permissions (void)
 typedef struct
 {
   Eflmail_Contact_Book  *book;
-  char                   id[EFLMAIL_CONTACT_BOOK_ID_LEN + 1];
+  char                   id[BEACON_CONTACT_BOOK_ID_LEN + 1];
   Eflmail_ContactBookStatus save_st;
   Eflmail_ContactBookStatus load_st;
   Eflmail_ContactBookStatus page_st;
@@ -796,11 +796,11 @@ test_wrong_thread_refused (void)
 
   test_dir_init (&td);
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   id = new_id ();
   ASSERT_STATUS (save_contact (book, id, "Thread Test", "thread@example.com"),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   memset (&d, 0, sizeof d);
   d.book = book;
@@ -827,14 +827,14 @@ test_wrong_thread_refused (void)
 
   g_test_assert_expected_messages ();
 
-  ASSERT_STATUS (d.save_st, EFLMAIL_CONTACT_BOOK_THREAD);
-  ASSERT_STATUS (d.load_st, EFLMAIL_CONTACT_BOOK_THREAD);
-  ASSERT_STATUS (d.page_st, EFLMAIL_CONTACT_BOOK_THREAD);
-  ASSERT_STATUS (d.delete_st, EFLMAIL_CONTACT_BOOK_THREAD);
+  ASSERT_STATUS (d.save_st, BEACON_CONTACT_BOOK_THREAD);
+  ASSERT_STATUS (d.load_st, BEACON_CONTACT_BOOK_THREAD);
+  ASSERT_STATUS (d.page_st, BEACON_CONTACT_BOOK_THREAD);
+  ASSERT_STATUS (d.delete_st, BEACON_CONTACT_BOOK_THREAD);
 
   /* The refused close() left the handle intact for its owner. */
   ASSERT_STATUS (eflmail_contact_book_load (book, id, &loaded),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpstr (loaded.display_name, ==, "Thread Test");
   eflmail_contact_book_contact_free (&loaded);
 
@@ -876,16 +876,16 @@ cancel_when_count (gpointer user_data)
  * ids come from the CSPRNG and are unrelated to insertion order.
  */
 static void
-make_ordered_id (char out[EFLMAIL_CONTACT_BOOK_ID_LEN + 1], guint seq)
+make_ordered_id (char out[BEACON_CONTACT_BOOK_ID_LEN + 1], guint seq)
 {
   guint i;
 
   g_assert_cmpuint (seq, <, 256);
 
-  for (i = 0; i < EFLMAIL_CONTACT_BOOK_ID_LEN - 2; i++)
+  for (i = 0; i < BEACON_CONTACT_BOOK_ID_LEN - 2; i++)
     out[i] = '0';
-  g_snprintf (out + (EFLMAIL_CONTACT_BOOK_ID_LEN - 2), 3, "%02x", seq);
-  out[EFLMAIL_CONTACT_BOOK_ID_LEN] = '\0';
+  g_snprintf (out + (BEACON_CONTACT_BOOK_ID_LEN - 2), 3, "%02x", seq);
+  out[BEACON_CONTACT_BOOK_ID_LEN] = '\0';
 }
 
 /* Creates (replacing any existing file at @db_path) a SQLite database built
@@ -961,18 +961,18 @@ test_page_boundaries (void)
 
   test_dir_init (&td);
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   /* 51 contacts with ordered ids so the row order is deterministic. */
   for (i = 0; i < 51; i++)
     {
-      char   id[EFLMAIL_CONTACT_BOOK_ID_LEN + 1];
+      char   id[BEACON_CONTACT_BOOK_ID_LEN + 1];
       gchar *name  = g_strdup_printf ("Bulk %03u", i);
       gchar *email = g_strdup_printf ("bulk%03u@example.com", i);
 
       make_ordered_id (id, i);
       ASSERT_STATUS (save_contact (book, id, name, email),
-                     EFLMAIL_CONTACT_BOOK_OK);
+                     BEACON_CONTACT_BOOK_OK);
       if (i == 50)
         last_id = g_strdup (id);
       g_free (name);
@@ -982,7 +982,7 @@ test_page_boundaries (void)
   /* A full first page of 50 must report has_more. */
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50, NULL, NULL, NULL,
                                             &page),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpuint (page.count, ==, 50);
   g_assert_true (page.has_more);
   cursor = g_strdup (page.items[49].id);
@@ -991,7 +991,7 @@ test_page_boundaries (void)
   /* The exclusive cursor continuation returns exactly the 51st contact. */
   ASSERT_STATUS (eflmail_contact_book_page (book, cursor, 50, NULL, NULL,
                                             NULL, &page),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpuint (page.count, ==, 1);
   g_assert_false (page.has_more);
   g_assert_cmpstr (page.items[0].id, ==, last_id);
@@ -1002,17 +1002,17 @@ test_page_boundaries (void)
   /* Out-of-range limits are rejected and the out page is left zeroed. */
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 0, NULL, NULL, NULL,
                                             &page),
-                 EFLMAIL_CONTACT_BOOK_INVALID);
+                 BEACON_CONTACT_BOOK_INVALID);
   g_assert_null (page.items);
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 51, NULL, NULL, NULL,
                                             &page),
-                 EFLMAIL_CONTACT_BOOK_INVALID);
+                 BEACON_CONTACT_BOOK_INVALID);
   g_assert_null (page.items);
 
   /* A limit of 1 returns exactly one row and reports that more remain. */
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 1, NULL, NULL, NULL,
                                             &page),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpuint (page.count, ==, 1);
   g_assert_true (page.has_more);
   eflmail_contact_book_page_free (&page);
@@ -1025,23 +1025,23 @@ test_page_boundaries (void)
     Eflmail_Contact_Book *book_b = NULL;
 
     ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_B, &book_b),
-                   EFLMAIL_CONTACT_BOOK_OK);
+                   BEACON_CONTACT_BOOK_OK);
     for (i = 0; i < 50; i++)
       {
-        char   id[EFLMAIL_CONTACT_BOOK_ID_LEN + 1];
+        char   id[BEACON_CONTACT_BOOK_ID_LEN + 1];
         gchar *name  = g_strdup_printf ("Exact %03u", i);
         gchar *email = g_strdup_printf ("exact%03u@example.com", i);
 
         make_ordered_id (id, i);
         ASSERT_STATUS (save_contact (book_b, id, name, email),
-                       EFLMAIL_CONTACT_BOOK_OK);
+                       BEACON_CONTACT_BOOK_OK);
         g_free (name);
         g_free (email);
       }
 
     ASSERT_STATUS (eflmail_contact_book_page (book_b, NULL, 50, NULL, NULL,
                                               NULL, &page),
-                   EFLMAIL_CONTACT_BOOK_OK);
+                   BEACON_CONTACT_BOOK_OK);
     g_assert_cmpuint (page.count, ==, 50);
     g_assert_false (page.has_more);
     eflmail_contact_book_page_free (&page);
@@ -1064,7 +1064,7 @@ test_search_unicode_and_canonical (void)
 
   test_dir_init (&td);
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   id_elodie  = new_id ();
   id_zoe     = new_id ();
@@ -1077,34 +1077,34 @@ test_search_unicode_and_canonical (void)
   ASSERT_STATUS (save_contact (book, id_elodie,
                                "\xc3\x89" "lodie Dupont",
                                "elodie@example.com"),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   ASSERT_STATUS (save_contact (book, id_zoe,
                                "Zo" "\xc3\xab" " ZOO",
                                "zoo@example.com"),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   ASSERT_STATUS (save_contact (book, id_strasse,
                                "Stra" "\xc3\x9f" "e",
                                "strasse@example.com"),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   /* Cyrillic А (U+0410) ... а (U+0430). */
   ASSERT_STATUS (save_contact (book, id_anna,
                                "\xd0\x90\xd0\xbd\xd0\xbd\xd0\xb0",
                                "anna@example.com"),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   ASSERT_STATUS (save_contact (book, id_marie,
                                "Marie Curie",
                                "marie@curie.fr"),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   ASSERT_STATUS (save_contact (book, id_span,
                                "Alice Wonderland",
                                "alice.bob@example.com"),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   /* Canonical equivalence: a decomposed query matches a composed name. */
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50,
                                             "E" "\xcc\x81" "lodie", NULL,
                                             NULL, &page),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpuint (page.count, ==, 1);
   g_assert_cmpstr (page.items[0].id, ==, id_elodie);
   eflmail_contact_book_page_free (&page);
@@ -1113,7 +1113,7 @@ test_search_unicode_and_canonical (void)
    * "ELODIE" would deliberately NOT match "Élodie"). */
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50, "MARIE", NULL,
                                             NULL, &page),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpuint (page.count, ==, 1);
   g_assert_cmpstr (page.items[0].id, ==, id_marie);
   eflmail_contact_book_page_free (&page);
@@ -1121,7 +1121,7 @@ test_search_unicode_and_canonical (void)
   /* Accent preservation: "zoe" does not match "Zoë" ... */
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50, "zoe", NULL, NULL,
                                             &page),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpuint (page.count, ==, 0);
   eflmail_contact_book_page_free (&page);
 
@@ -1129,7 +1129,7 @@ test_search_unicode_and_canonical (void)
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50,
                                             "zo" "\xc3\xab", NULL, NULL,
                                             &page),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpuint (page.count, ==, 1);
   g_assert_cmpstr (page.items[0].id, ==, id_zoe);
   eflmail_contact_book_page_free (&page);
@@ -1137,7 +1137,7 @@ test_search_unicode_and_canonical (void)
   /* ß folds to "ss". */
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50, "strasse", NULL,
                                             NULL, &page),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpuint (page.count, ==, 1);
   g_assert_cmpstr (page.items[0].id, ==, id_strasse);
   eflmail_contact_book_page_free (&page);
@@ -1146,7 +1146,7 @@ test_search_unicode_and_canonical (void)
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50,
                                             "\xd0\xb0\xd0\xbd\xd0\xbd\xd0\xb0",
                                             NULL, NULL, &page),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpuint (page.count, ==, 1);
   g_assert_cmpstr (page.items[0].id, ==, id_anna);
   eflmail_contact_book_page_free (&page);
@@ -1154,7 +1154,7 @@ test_search_unicode_and_canonical (void)
   /* E-mail substring match. */
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50, "curie.fr", NULL,
                                             NULL, &page),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpuint (page.count, ==, 1);
   g_assert_cmpstr (page.items[0].id, ==, id_marie);
   eflmail_contact_book_page_free (&page);
@@ -1163,7 +1163,7 @@ test_search_unicode_and_canonical (void)
    * only in the e-mail); a term can never span the two fields. */
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50, "alice bob", NULL,
                                             NULL, &page),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpuint (page.count, ==, 1);
   g_assert_cmpstr (page.items[0].id, ==, id_span);
   eflmail_contact_book_page_free (&page);
@@ -1171,7 +1171,7 @@ test_search_unicode_and_canonical (void)
   /* A query that matches nothing. */
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50, "nonexistent",
                                             NULL, NULL, &page),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpuint (page.count, ==, 0);
   eflmail_contact_book_page_free (&page);
 
@@ -1197,12 +1197,12 @@ test_search_scans_beyond_first_page (void)
 
   test_dir_init (&td);
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   /* 100 non-matching contacts sort (ordered ids) before 20 matching ones. */
   for (i = 0; i < 120; i++)
     {
-      char   id[EFLMAIL_CONTACT_BOOK_ID_LEN + 1];
+      char   id[BEACON_CONTACT_BOOK_ID_LEN + 1];
       gchar *name;
       gchar *email;
 
@@ -1218,7 +1218,7 @@ test_search_scans_beyond_first_page (void)
           email = g_strdup_printf ("target%u@example.com", i);
         }
       ASSERT_STATUS (save_contact (book, id, name, email),
-                     EFLMAIL_CONTACT_BOOK_OK);
+                     BEACON_CONTACT_BOOK_OK);
       g_free (name);
       g_free (email);
     }
@@ -1227,7 +1227,7 @@ test_search_scans_beyond_first_page (void)
    * rows; a first-page-only scan would return nothing. */
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50, "target", NULL,
                                             NULL, &page),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpuint (page.count, ==, 20);
   g_assert_false (page.has_more);
   for (i = 0; i < page.count; i++)
@@ -1252,12 +1252,12 @@ test_search_paginates_all_matches (void)
 
   test_dir_init (&td);
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   /* 120 alternating Alpha/Beta contacts (ordered ids): 60 match "alpha". */
   for (i = 0; i < 120; i++)
     {
-      char   id[EFLMAIL_CONTACT_BOOK_ID_LEN + 1];
+      char   id[BEACON_CONTACT_BOOK_ID_LEN + 1];
       gchar *name;
       gchar *email;
 
@@ -1273,7 +1273,7 @@ test_search_paginates_all_matches (void)
           email = g_strdup_printf ("beta%u@example.com", i);
         }
       ASSERT_STATUS (save_contact (book, id, name, email),
-                     EFLMAIL_CONTACT_BOOK_OK);
+                     BEACON_CONTACT_BOOK_OK);
       g_free (name);
       g_free (email);
     }
@@ -1287,7 +1287,7 @@ test_search_paginates_all_matches (void)
 
       ASSERT_STATUS (eflmail_contact_book_page (book, cursor, 50, "alpha",
                                                 NULL, NULL, &page),
-                     EFLMAIL_CONTACT_BOOK_OK);
+                     BEACON_CONTACT_BOOK_OK);
       g_assert_cmpuint (page.count, <=, 50);
       count     = page.count;
       have_more = page.has_more;
@@ -1339,57 +1339,57 @@ test_search_query_validation (void)
 
   test_dir_init (&td);
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   id = new_id ();
   ASSERT_STATUS (save_contact (book, id, "Seed Person", "seed@example.com"),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   /* A real match, to prove the book is searchable. */
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50, "seed", NULL,
                                             NULL, &page),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpuint (page.count, ==, 1);
   eflmail_contact_book_page_free (&page);
 
   /* Empty and whitespace-only queries are accepted and match nothing. */
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50, "", NULL, NULL,
                                             &page),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpuint (page.count, ==, 0);
   eflmail_contact_book_page_free (&page);
 
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50, "   ", NULL, NULL,
                                             &page),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpuint (page.count, ==, 0);
   eflmail_contact_book_page_free (&page);
 
   /* A non-breaking space is Unicode whitespace: also matches nothing. */
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50, "\xc2\xa0", NULL,
                                             NULL, &page),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpuint (page.count, ==, 0);
   eflmail_contact_book_page_free (&page);
 
   /* Invalid UTF-8 is rejected. */
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50, "\x80" "abc",
                                             NULL, NULL, &page),
-                 EFLMAIL_CONTACT_BOOK_INVALID);
+                 BEACON_CONTACT_BOOK_INVALID);
   g_assert_null (page.items);
 
   /* Oversized queries are rejected; exactly at the limit is accepted. */
-  long_query  = g_strnfill (EFLMAIL_CONTACT_BOOK_MAX_QUERY_BYTES + 1, 'a');
-  exact_query = g_strnfill (EFLMAIL_CONTACT_BOOK_MAX_QUERY_BYTES, 'a');
+  long_query  = g_strnfill (BEACON_CONTACT_BOOK_MAX_QUERY_BYTES + 1, 'a');
+  exact_query = g_strnfill (BEACON_CONTACT_BOOK_MAX_QUERY_BYTES, 'a');
 
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50, long_query, NULL,
                                             NULL, &page),
-                 EFLMAIL_CONTACT_BOOK_INVALID);
+                 BEACON_CONTACT_BOOK_INVALID);
   g_assert_null (page.items);
 
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50, exact_query, NULL,
                                             NULL, &page),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpuint (page.count, ==, 0);
   eflmail_contact_book_page_free (&page);
 
@@ -1415,12 +1415,12 @@ test_cancel_preserves_committed_contents (void)
 
   test_dir_init (&td);
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   id_a = new_id ();
   id_b = new_id ();
   ASSERT_STATUS (save_contact (book, id_a, "Original", "orig@example.com"),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   /* (1) save() cancelled before the transaction starts: nothing is written. */
   state.calls = 0;
@@ -1431,12 +1431,12 @@ test_cancel_preserves_committed_contents (void)
   c.email = g_strdup ("no@example.com");
   ASSERT_STATUS (eflmail_contact_book_save (book, &c, cancel_when_count,
                                             &state),
-                 EFLMAIL_CONTACT_BOOK_CANCELLED);
+                 BEACON_CONTACT_BOOK_CANCELLED);
   g_free (c.display_name);
   g_free (c.email);
 
   ASSERT_STATUS (eflmail_contact_book_load (book, id_b, &loaded),
-                 EFLMAIL_CONTACT_BOOK_NOT_FOUND);
+                 BEACON_CONTACT_BOOK_NOT_FOUND);
 
   /* (2) save() cancelled inside the transaction: the update rolls back. */
   state.calls = 0;
@@ -1447,12 +1447,12 @@ test_cancel_preserves_committed_contents (void)
   c.email = g_strdup ("changed@example.com");
   ASSERT_STATUS (eflmail_contact_book_save (book, &c, cancel_when_count,
                                             &state),
-                 EFLMAIL_CONTACT_BOOK_CANCELLED);
+                 BEACON_CONTACT_BOOK_CANCELLED);
   g_free (c.display_name);
   g_free (c.email);
 
   ASSERT_STATUS (eflmail_contact_book_load (book, id_a, &loaded),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpstr (loaded.display_name, ==, "Original");
   g_assert_cmpstr (loaded.email, ==, "orig@example.com");
   eflmail_contact_book_contact_free (&loaded);
@@ -1462,7 +1462,7 @@ test_cancel_preserves_committed_contents (void)
   state.fire_after = 0;
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50, "orig",
                                             cancel_when_count, &state, &page),
-                 EFLMAIL_CONTACT_BOOK_CANCELLED);
+                 BEACON_CONTACT_BOOK_CANCELLED);
   g_assert_null (page.items);
   g_assert_cmpuint (page.count, ==, 0);
   g_assert_false (page.has_more);
@@ -1472,7 +1472,7 @@ test_cancel_preserves_committed_contents (void)
   state.fire_after = 0;
   ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50, NULL,
                                             cancel_when_count, &state, &page),
-                 EFLMAIL_CONTACT_BOOK_CANCELLED);
+                 BEACON_CONTACT_BOOK_CANCELLED);
   g_assert_null (page.items);
   g_assert_cmpuint (page.count, ==, 0);
   g_assert_false (page.has_more);
@@ -1482,9 +1482,9 @@ test_cancel_preserves_committed_contents (void)
   state.fire_after = 0;
   ASSERT_STATUS (eflmail_contact_book_delete (book, id_a, cancel_when_count,
                                               &state),
-                 EFLMAIL_CONTACT_BOOK_CANCELLED);
+                 BEACON_CONTACT_BOOK_CANCELLED);
   ASSERT_STATUS (eflmail_contact_book_load (book, id_a, &loaded),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   eflmail_contact_book_contact_free (&loaded);
 
   g_free (id_a);
@@ -1507,12 +1507,12 @@ test_busy_preserves_committed_contents (void)
 
   test_dir_init (&td);
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   id_a = new_id ();
   id_b = new_id ();
   ASSERT_STATUS (save_contact (book, id_a, "Original", "orig@example.com"),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
 
   /* An external connection holds an exclusive lock on the database. */
   g_assert_cmpint (sqlite3_open (td.db_path, &ext), ==, SQLITE_OK);
@@ -1527,7 +1527,7 @@ test_busy_preserves_committed_contents (void)
   c.display_name = g_strdup ("Locked Out");
   c.email = g_strdup ("locked@example.com");
   ASSERT_STATUS (eflmail_contact_book_save (book, &c, NULL, NULL),
-                 EFLMAIL_CONTACT_BOOK_BUSY);
+                 BEACON_CONTACT_BOOK_BUSY);
   g_free (c.display_name);
   g_free (c.email);
 
@@ -1539,9 +1539,9 @@ test_busy_preserves_committed_contents (void)
 
   /* Nothing was written by the refused save. */
   ASSERT_STATUS (eflmail_contact_book_load (book, id_b, &loaded),
-                 EFLMAIL_CONTACT_BOOK_NOT_FOUND);
+                 BEACON_CONTACT_BOOK_NOT_FOUND);
   ASSERT_STATUS (eflmail_contact_book_load (book, id_a, &loaded),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpstr (loaded.display_name, ==, "Original");
   eflmail_contact_book_contact_free (&loaded);
 
@@ -1551,12 +1551,12 @@ test_busy_preserves_committed_contents (void)
   c.display_name = g_strdup ("Now Stored");
   c.email = g_strdup ("stored@example.com");
   ASSERT_STATUS (eflmail_contact_book_save (book, &c, NULL, NULL),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_free (c.display_name);
   g_free (c.email);
 
   ASSERT_STATUS (eflmail_contact_book_load (book, id_b, &loaded),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   g_assert_cmpstr (loaded.display_name, ==, "Now Stored");
   eflmail_contact_book_contact_free (&loaded);
 
@@ -1595,10 +1595,10 @@ test_refuses_unknown_or_foreign_schema (void)
     " display_name TEXT NOT NULL, email TEXT NOT NULL,"
     " PRIMARY KEY (book_id, id));"
     "INSERT INTO meta (key, value) VALUES"
-    " ('app_id', 'eflmail-contact-book'), ('schema_version', '999');");
+    " ('app_id', 'beacon-contact-book'), ('schema_version', '999');");
 
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_SCHEMA);
+                 BEACON_CONTACT_BOOK_SCHEMA);
   g_assert_null (book);
 
   /* No migration: the stored version is untouched. */
@@ -1614,7 +1614,7 @@ test_refuses_unknown_or_foreign_schema (void)
     " ('app_id', 'some-other-app'), ('schema_version', '1');");
 
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_SCHEMA);
+                 BEACON_CONTACT_BOOK_SCHEMA);
   g_assert_null (book);
 
   value = read_meta (td.db_path, "app_id");
@@ -1629,7 +1629,7 @@ test_refuses_unknown_or_foreign_schema (void)
     "INSERT INTO accounts (id, name) VALUES (1, 'seed');");
 
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_SCHEMA);
+                 BEACON_CONTACT_BOOK_SCHEMA);
   g_assert_null (book);
 
   /* The foreign table is intact and no module table was added. */
@@ -1673,7 +1673,7 @@ test_refuses_unexpected_schema_objects (void)
       test_dir_init (&td);
       char *sql = g_strconcat (
         "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);"
-        "INSERT INTO meta VALUES ('app_id','eflmail-contact-book'), ('schema_version','1');",
+        "INSERT INTO meta VALUES ('app_id','beacon-contact-book'), ('schema_version','1');",
         variants[i], NULL);
       create_db_with (td.db_path, sql);
       g_free (sql);
@@ -1681,7 +1681,7 @@ test_refuses_unexpected_schema_objects (void)
       gsize before_len = 0, after_len = 0;
       g_assert_true (g_file_get_contents (td.db_path, &before, &before_len, NULL));
       g_test_expect_message (NULL, G_LOG_LEVEL_WARNING, "contact_book: refusing database with unexpected *");
-      ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book), EFLMAIL_CONTACT_BOOK_SCHEMA);
+      ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book), BEACON_CONTACT_BOOK_SCHEMA);
       g_test_assert_expected_messages ();
       g_assert_null (book);
       g_assert_true (g_file_get_contents (td.db_path, &after, &after_len, NULL));
@@ -1698,18 +1698,18 @@ test_partial_page_cleanup (void)
   Eflmail_Contact_Book *book = NULL;
   test_dir_init (&td);
   ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book),
-                 EFLMAIL_CONTACT_BOOK_OK);
+                 BEACON_CONTACT_BOOK_OK);
   ASSERT_STATUS (save_contact (book, "00000000000000000000000000000001",
-                               "First", "first@example.invalid"), EFLMAIL_CONTACT_BOOK_OK);
+                               "First", "first@example.invalid"), BEACON_CONTACT_BOOK_OK);
   ASSERT_STATUS (save_contact (book, "00000000000000000000000000000002",
-                               "Second", "second@example.invalid"), EFLMAIL_CONTACT_BOOK_OK);
+                               "Second", "second@example.invalid"), BEACON_CONTACT_BOOK_OK);
   for (int search = 0; search < 2; search++)
     {
       Eflmail_ContactPage page = {0};
       CancelState state = {0, 1}; /* cancel after one row has been retained */
       ASSERT_STATUS (eflmail_contact_book_page (book, NULL, 50,
                        search ? "example" : NULL, cancel_when_count, &state, &page),
-                     EFLMAIL_CONTACT_BOOK_CANCELLED);
+                     BEACON_CONTACT_BOOK_CANCELLED);
       g_assert_null (page.items);
       g_assert_cmpuint (page.count, ==, 0);
       g_assert_false (page.has_more);
@@ -1727,8 +1727,8 @@ test_commit_busy_rolls_back (void)
   const char *id = "00000000000000000000000000000001";
   sqlite3 *reader = NULL;
   test_dir_init (&td);
-  ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book), EFLMAIL_CONTACT_BOOK_OK);
-  ASSERT_STATUS (save_contact (book, id, "Original", "original@example.invalid"), EFLMAIL_CONTACT_BOOK_OK);
+  ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book), BEACON_CONTACT_BOOK_OK);
+  ASSERT_STATUS (save_contact (book, id, "Original", "original@example.invalid"), BEACON_CONTACT_BOOK_OK);
   g_assert_cmpint (sqlite3_open (td.db_path, &reader), ==, SQLITE_OK);
   for (int deleting = 0; deleting < 2; deleting++)
     {
@@ -1737,20 +1737,20 @@ test_commit_busy_rolls_back (void)
       Eflmail_ContactBookStatus status = deleting
         ? eflmail_contact_book_delete (book, id, NULL, NULL)
         : save_contact (book, id, "Uncommitted", "changed@example.invalid");
-      ASSERT_STATUS (status, EFLMAIL_CONTACT_BOOK_BUSY);
+      ASSERT_STATUS (status, BEACON_CONTACT_BOOK_BUSY);
       g_test_assert_expected_messages ();
       /* Even this connection must see the original, not an open transaction. */
-      ASSERT_STATUS (eflmail_contact_book_load (book, id, &loaded), EFLMAIL_CONTACT_BOOK_OK);
+      ASSERT_STATUS (eflmail_contact_book_load (book, id, &loaded), BEACON_CONTACT_BOOK_OK);
       g_assert_cmpstr (loaded.display_name, ==, "Original");
       g_assert_cmpstr (loaded.email, ==, "original@example.invalid");
       eflmail_contact_book_contact_free (&loaded);
       g_assert_cmpint (sqlite3_exec (reader, "ROLLBACK;", NULL, NULL, NULL), ==, SQLITE_OK);
-      ASSERT_STATUS (save_contact (book, id, "Original", "original@example.invalid"), EFLMAIL_CONTACT_BOOK_OK);
+      ASSERT_STATUS (save_contact (book, id, "Original", "original@example.invalid"), BEACON_CONTACT_BOOK_OK);
     }
   sqlite3_close (reader);
   eflmail_contact_book_close (book);
-  ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book), EFLMAIL_CONTACT_BOOK_OK);
-  ASSERT_STATUS (eflmail_contact_book_load (book, id, &loaded), EFLMAIL_CONTACT_BOOK_OK);
+  ASSERT_STATUS (eflmail_contact_book_open (td.dir, TEST_BOOK_A, &book), BEACON_CONTACT_BOOK_OK);
+  ASSERT_STATUS (eflmail_contact_book_load (book, id, &loaded), BEACON_CONTACT_BOOK_OK);
   g_assert_cmpstr (loaded.display_name, ==, "Original");
   eflmail_contact_book_contact_free (&loaded);
   eflmail_contact_book_close (book);

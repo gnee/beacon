@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_OAUTH_H
-#define EFLMAIL_OAUTH_H
+#ifndef BEACON_OAUTH_H
+#define BEACON_OAUTH_H
 #include <time.h>
 typedef struct Eflmail_OAuth Eflmail_OAuth;
 typedef struct {

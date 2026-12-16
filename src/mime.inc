@@ -112,7 +112,7 @@ static char *safe_name(const char *s)
 }
 static int parse_part(Mime *m,const unsigned char *raw,size_t length,unsigned depth)
 {
-   if (depth>EFLMAIL_MIME_DEPTH || ++m->parts>EFLMAIL_MIME_PARTS) { m->error="MIME nesting or part limit exceeded"; return -1; }
+   if (depth>BEACON_MIME_DEPTH || ++m->parts>BEACON_MIME_PARTS) { m->error="MIME nesting or part limit exceeded"; return -1; }
    size_t h=0,sep=0;
    for (;h<length && h<=65536;h++) {
       if (h+3<length && !memcmp(raw+h,"\r\n\r\n",4)) { sep=4; break; }
@@ -202,7 +202,7 @@ static int parse_part(Mime *m,const unsigned char *raw,size_t length,unsigned de
    char *decoded=transfer((const char *)body,n,encoding,0,&decoded_n);
    if (!decoded) { m->error="Invalid or unsupported transfer encoding"; goto done; }
    m->decoded+=decoded_n;
-   if (m->decoded>EFLMAIL_BODY_MAX) { free(decoded); m->error="Decoded MIME data exceeds 64 MiB limit"; goto done; }
+   if (m->decoded>BEACON_BODY_MAX) { free(decoded); m->error="Decoded MIME data exceeds 64 MiB limit"; goto done; }
    int attachment=filename || !strncasecmp(disposition,"attachment",10);
    if (!attachment && (!strcasecmp(media,"text/plain") || !strcasecmp(media,"text/html"))) {
       if (decoded_n>8*1024*1024) { free(decoded); m->error="Text part exceeds 8 MiB rendering limit; save the original message"; goto done; }
@@ -242,7 +242,7 @@ done:
 Eflmail_Content *eflmail_message_parse(const void *raw,size_t length,char **error)
 {
    *error=NULL;
-   if (!raw || length>EFLMAIL_BODY_MAX) { *error=strdup("Message exceeds 64 MiB hard limit"); return NULL; }
+   if (!raw || length>BEACON_BODY_MAX) { *error=strdup("Message exceeds 64 MiB hard limit"); return NULL; }
    Eflmail_Content *c=calloc(1,sizeof *c); if (!c) { *error=strdup("Out of memory"); return NULL; }
    c->references=1; Mime m={.content=c,.error="Out of memory"};
    if (parse_part(&m,raw,length,0)) { *error=strdup(m.error); eflmail_content_unref(c); return NULL; }

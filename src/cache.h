@@ -1,9 +1,9 @@
-#ifndef EFLMAIL_CACHE_H
-#define EFLMAIL_CACHE_H
+#ifndef BEACON_CACHE_H
+#define BEACON_CACHE_H
 #include "store.h"
-#define EFLMAIL_CACHE_DEFAULT_BUDGET UINT64_C(1000000000)
-#define EFLMAIL_CACHE_BODY_MAX (64u*1024u*1024u)
-typedef enum { EFLMAIL_OFFLINE_INHERIT=-1,EFLMAIL_OFFLINE_DEMAND=0,EFLMAIL_OFFLINE_RECENT=1,EFLMAIL_OFFLINE_ALL=2 } Eflmail_Offline_Mode;
+#define BEACON_CACHE_DEFAULT_BUDGET UINT64_C(1000000000)
+#define BEACON_CACHE_BODY_MAX (64u*1024u*1024u)
+typedef enum { BEACON_OFFLINE_INHERIT=-1,BEACON_OFFLINE_DEMAND=0,BEACON_OFFLINE_RECENT=1,BEACON_OFFLINE_ALL=2 } Eflmail_Offline_Mode;
 typedef struct { Eflmail_Offline_Mode mode; unsigned int recent; } Eflmail_Offline_Policy;
 typedef struct {
    uint64_t budget,evictable_bytes,pinned_bytes,total,available,wanted,pending,blocked;

@@ -31,7 +31,7 @@ static void stored(void *data,const Eflmail_History_Result *r,const char *error)
          CHECK(expected==(!strcmp(scenario,"expunge") ? 3 : 0));
          phase=2; CHECK(!eflmail_history_read(history,cursor,1));
       } else {
-         for (size_t i=0;i<page->count;i++) { CHECK(page->rows[i].uid==expected); CHECK((page->rows[i].flags&EFLMAIL_STORE_FLAG_DRAFT)==(expected==30000 ? EFLMAIL_STORE_FLAG_DRAFT : 0));
+         for (size_t i=0;i<page->count;i++) { CHECK(page->rows[i].uid==expected); CHECK((page->rows[i].flags&BEACON_STORE_FLAG_DRAFT)==(expected==30000 ? BEACON_STORE_FLAG_DRAFT : 0));
             if (!strcmp(scenario,"gmail")) {
                char provider[32]; snprintf(provider,sizeof provider,"%llu",(unsigned long long)(UINT64_MAX-expected/3+1));
                CHECK(page->rows[i].provider_id && !strcmp(page->rows[i].provider_id,provider));
@@ -66,7 +66,7 @@ int main(int argc,char **argv)
    if (argc!=4) return 2;
    scenario=argv[3]; ecore_init(); ecore_con_init();
    Eflmail_History_Config config={.directory=argv[2],.profile_key="1111111111111111111111111111111111111111111111111111111111111111",.metadata={
-      .label="Synthetic history",.provider=EFLMAIL_PROVIDER_IMAP,.username="fixture",.imap_host="127.0.0.1",.imap_port=993,.imap_tls=1,
+      .label="Synthetic history",.provider=BEACON_PROVIDER_IMAP,.username="fixture",.imap_host="127.0.0.1",.imap_port=993,.imap_tls=1,
       .smtp_host="smtp.example.invalid",.smtp_port=465,.smtp_tls=1}};
    char gmail_account[33];
    if (!strcmp(scenario,"gmail")) {

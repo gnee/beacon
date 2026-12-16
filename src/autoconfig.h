@@ -1,12 +1,12 @@
-#ifndef EFLMAIL_AUTOCONFIG_H
-#define EFLMAIL_AUTOCONFIG_H
+#ifndef BEACON_AUTOCONFIG_H
+#define BEACON_AUTOCONFIG_H
 #include "config.h"
 #include <stddef.h>
 typedef struct Eflmail_Autoconfig Eflmail_Autoconfig;
-typedef enum { EFLMAIL_AUTOCONFIG_THUNDERBIRD=1,EFLMAIL_AUTOCONFIG_ISPDB,EFLMAIL_AUTOCONFIG_DOMAIN,EFLMAIL_AUTOCONFIG_MANUAL } Eflmail_Autoconfig_Source;
+typedef enum { BEACON_AUTOCONFIG_THUNDERBIRD=1,BEACON_AUTOCONFIG_ISPDB,BEACON_AUTOCONFIG_DOMAIN,BEACON_AUTOCONFIG_MANUAL } Eflmail_Autoconfig_Source;
 typedef struct {
    const char *directory,*thunderbird_root,*ispdb_base,*ca_file;
-   const char *profile_path; /* existing registered eflmail profile, explicit password update */
+   const char *profile_path; /* existing registered beacon profile, explicit password update */
    int allow_network;
    const Eflmail_Account *manual; /* optional advanced, verified implicit TLS */
 } Eflmail_Autoconfig_Options;

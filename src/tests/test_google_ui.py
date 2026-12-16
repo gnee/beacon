@@ -10,12 +10,12 @@ import urllib.parse
 import urllib.request
 from test_oauth import Server,Handler
 
-with tempfile.TemporaryDirectory(prefix='eflmail-google-ui-') as tmp:
+with tempfile.TemporaryDirectory(prefix='beacon-google-ui-') as tmp:
     if len(sys.argv)<4 or sys.argv[-1]!='child':
         env=dict(os.environ, GIO_USE_VFS='local', GSETTINGS_BACKEND='memory', GVFS_DISABLE_FUSE='1', HOME=tmp, XDG_DATA_HOME=tmp+'/data', XDG_CONFIG_HOME=tmp+'/config', XDG_CACHE_HOME=tmp+'/cache', XDG_RUNTIME_DIR=tmp+'/run')
         pathlib.Path(env['XDG_RUNTIME_DIR']).mkdir(mode=0o700)
         env.pop('DBUS_SESSION_BUS_ADDRESS',None)
-        env.pop('EFLMAIL_PASSWORD',None);env.pop('EFLMAIL_GOOGLE_CLIENT_ID',None)
+        env.pop('BEACON_PASSWORD',None);env.pop('BEACON_GOOGLE_CLIENT_ID',None)
         script='printf "%s" "synthetic-keyring-password" | gnome-keyring-daemon --unlock --components=secrets > /dev/null; "$1" "$2" "$3" "$4" child'
         subprocess.run(['dbus-run-session','--','sh','-c',script,'test-ui',sys.executable,__file__,str(pathlib.Path(sys.argv[1]).resolve()),sys.argv[2] if len(sys.argv)>2 else '-'],env=env,check=True,timeout=22)
     else:

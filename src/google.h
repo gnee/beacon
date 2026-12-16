@@ -1,8 +1,8 @@
-#ifndef EFLMAIL_GOOGLE_H
-#define EFLMAIL_GOOGLE_H
+#ifndef BEACON_GOOGLE_H
+#define BEACON_GOOGLE_H
 #include "oauth.h"
 typedef struct Eflmail_Google Eflmail_Google;
-typedef enum { EFLMAIL_GOOGLE_AUTHORIZE, EFLMAIL_GOOGLE_CONNECT, EFLMAIL_GOOGLE_REVOKE } Eflmail_Google_Action;
+typedef enum { BEACON_GOOGLE_AUTHORIZE, BEACON_GOOGLE_CONNECT, BEACON_GOOGLE_REVOKE } Eflmail_Google_Action;
 typedef struct {
    Eflmail_OAuth_Config oauth;
    const char *directory; /* Private existing directory, or NULL for XDG default. */

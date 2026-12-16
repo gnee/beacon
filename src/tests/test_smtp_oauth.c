@@ -54,10 +54,10 @@ int main(int argc, char **argv)
    char token[]="synthetic-token";
    smtp=eflmail_smtp_new_oauth_message(&account,token,&message,&cb,&error); assert(smtp && !error);
    token[0]='X'; /* transport owns its snapshot */
-   assert(eflmail_smtp_outcome(smtp)==EFLMAIL_SMTP_NOT_STARTED);
+   assert(eflmail_smtp_outcome(smtp)==BEACON_SMTP_NOT_STARTED);
    if (!strcmp(argv[6],"before-start")) {
       eflmail_smtp_cancel(smtp);eflmail_smtp_cancel(smtp);
-      assert(completed==1 && !accepted && eflmail_smtp_outcome(smtp)==EFLMAIL_SMTP_REJECTED);
+      assert(completed==1 && !accepted && eflmail_smtp_outcome(smtp)==BEACON_SMTP_REJECTED);
       assert(eflmail_smtp_start(smtp,.3,argv[3])==-1);
    } else {
       detach=!strcmp(argv[6],"detach");
@@ -69,7 +69,7 @@ int main(int argc, char **argv)
       if (detach) assert(!completed && !smtp);
       else {
          assert(completed==1 && eflmail_smtp_outcome(smtp)==(Eflmail_Smtp_Outcome)atoi(argv[4]));
-         assert(accepted==(atoi(argv[4])==EFLMAIL_SMTP_ACCEPTED));
+         assert(accepted==(atoi(argv[4])==BEACON_SMTP_ACCEPTED));
          eflmail_smtp_cancel(smtp);assert(completed==1);
          assert(eflmail_smtp_start(smtp,.3,argv[3])==-1); /* never replay */
       }

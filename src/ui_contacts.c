@@ -68,7 +68,7 @@ static void selected(void *data,Evas_Object *obj,void *event)
    (void)event;Eflmail_Contacts_UI *u=evas_object_data_get(obj,"contacts-owner");size_t i=(size_t)(uintptr_t)data;
    if (!u->busy) u->dirty=modified(u);
    if (i>=u->count || u->busy || u->dirty || u->reading) return;
-   Eflmail_Contact_Request q={.op=EFLMAIL_CONTACT_LOAD,.serial=++u->serial,.id=u->rows[i].id};
+   Eflmail_Contact_Request q={.op=BEACON_CONTACT_LOAD,.serial=++u->serial,.id=u->rows[i].id};
    u->operation_serial=q.serial;u->busy=1;u->confirm_delete=0;baseline(u,NULL,1);u->dirty=0;
    controls(u);status(u,"Loading selected contact…");
    if (eflmail_contact_work_submit(u->worker,&q)) failed(u,"Could not load the contact. Select it again to retry.");
@@ -76,7 +76,7 @@ static void selected(void *data,Evas_Object *obj,void *event)
 static void completed(void *data,const Eflmail_Contact_Result *r)
 {
    Eflmail_Contacts_UI *u=data;if (strcmp(r->book_id,u->book_id)) return;
-   if (r->op==EFLMAIL_CONTACT_PAGE) {
+   if (r->op==BEACON_CONTACT_PAGE) {
       if (r->serial!=u->read_serial) return;
       u->reading=0;
       if (r->status) { status(u,"Contact search failed. Your saved contacts are retained; try again.");controls(u);return; }
@@ -93,17 +93,17 @@ static void completed(void *data,const Eflmail_Contact_Result *r)
    }
    if (r->serial!=u->operation_serial) return;
    u->busy=0;
-   if (r->status && !(r->op==EFLMAIL_CONTACT_DELETE && r->status==EFLMAIL_CONTACT_BOOK_NOT_FOUND)) {
-      failed(u,r->status==EFLMAIL_CONTACT_BOOK_BUSY ? "Contact storage is busy. Your edits are retained; retry Save explicitly." :
+   if (r->status && !(r->op==BEACON_CONTACT_DELETE && r->status==BEACON_CONTACT_BOOK_NOT_FOUND)) {
+      failed(u,r->status==BEACON_CONTACT_BOOK_BUSY ? "Contact storage is busy. Your edits are retained; retry Save explicitly." :
          "Contact operation failed. Your edits and previously saved contacts are retained.");return;
    }
-   if (r->op==EFLMAIL_CONTACT_LOAD) { baseline(u,&r->contact,1);u->dirty=0;status(u,"Editing the selected contact."); }
-   else if (r->op==EFLMAIL_CONTACT_SAVE) { baseline(u,&u->pending,0);u->dirty=modified(u);status(u,u->dirty ? "Saved; newer edits remain in this window." : "Contact saved."); }
+   if (r->op==BEACON_CONTACT_LOAD) { baseline(u,&r->contact,1);u->dirty=0;status(u,"Editing the selected contact."); }
+   else if (r->op==BEACON_CONTACT_SAVE) { baseline(u,&u->pending,0);u->dirty=modified(u);status(u,u->dirty ? "Saved; newer edits remain in this window." : "Contact saved."); }
    else { baseline(u,NULL,1);u->dirty=0;u->confirm_delete=0;status(u,"Contact removed."); }
    controls(u);
-   if (r->op!=EFLMAIL_CONTACT_LOAD && u->changed) u->changed(u->data,u->book_id);
+   if (r->op!=BEACON_CONTACT_LOAD && u->changed) u->changed(u->data,u->book_id);
    if (u->close_after_save) { eflmail_contacts_ui_request_close(u);return; }
-   if (r->op!=EFLMAIL_CONTACT_LOAD && !u->dirty) request_page(u,NULL);
+   if (r->op!=BEACON_CONTACT_LOAD && !u->dirty) request_page(u,NULL);
 }
 static void request_page(Eflmail_Contacts_UI *u,const char *after)
 {
@@ -111,7 +111,7 @@ static void request_page(Eflmail_Contacts_UI *u,const char *after)
    if (u->busy || u->dirty) return;
    char cursor[33]={0};if (after && *after) memcpy(cursor,after,33);
    char *query=text(u->query);
-   Eflmail_Contact_Request q={.op=EFLMAIL_CONTACT_PAGE,.serial=++u->serial,.after=*cursor ? cursor : NULL,.query=*query ? query : NULL,.limit=50};
+   Eflmail_Contact_Request q={.op=BEACON_CONTACT_PAGE,.serial=++u->serial,.after=*cursor ? cursor : NULL,.query=*query ? query : NULL,.limit=50};
    u->read_serial=q.serial;u->reading=1;controls(u);status(u,"Loading contacts…");
    if (eflmail_contact_work_submit(u->worker,&q)) { u->reading=0;status(u,"Contact search could not start. Try again.");controls(u); }
    free(query);
@@ -130,7 +130,7 @@ static void save_clicked(void *data,Evas_Object *obj,void *event)
    if (*u->baseline.id) memcpy(u->pending.id,u->baseline.id,33);
    else if (!eflmail_contact_book_generate_id(u->pending.id)) { free(name);free(email);failed(u,"Could not create a contact identity.");return; }
    u->pending.display_name=name;u->pending.email=email;
-   Eflmail_Contact_Request q={.op=EFLMAIL_CONTACT_SAVE,.serial=++u->serial,.contact=u->pending};
+   Eflmail_Contact_Request q={.op=BEACON_CONTACT_SAVE,.serial=++u->serial,.contact=u->pending};
    u->operation_serial=q.serial;u->busy=1;eflmail_contact_work_cancel_pages(u->worker);u->reading=0;controls(u);status(u,"Saving contact…");
    if (eflmail_contact_work_submit(u->worker,&q)) failed(u,"Save could not start. Your edits remain available.");
 }
@@ -146,7 +146,7 @@ static void delete_clicked(void *data,Evas_Object *obj,void *event)
 {
    (void)obj;(void)event;Eflmail_Contacts_UI *u=data;if (!u->busy) u->dirty=modified(u);if (u->busy || u->dirty || !*u->baseline.id) return;
    if (!u->confirm_delete) { u->confirm_delete=1;controls(u);status(u,"Delete this contact? Choose Confirm delete or Cancel.");return; }
-   Eflmail_Contact_Request q={.op=EFLMAIL_CONTACT_DELETE,.serial=++u->serial,.id=u->baseline.id};
+   Eflmail_Contact_Request q={.op=BEACON_CONTACT_DELETE,.serial=++u->serial,.id=u->baseline.id};
    u->operation_serial=q.serial;u->busy=1;eflmail_contact_work_cancel_pages(u->worker);u->reading=0;controls(u);status(u,"Deleting contact…");
    if (eflmail_contact_work_submit(u->worker,&q)) failed(u,"Delete could not start. The contact is retained.");
 }

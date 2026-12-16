@@ -6,7 +6,7 @@ for mode in ('uid','old','sequence','unknown','guards'):
     updated = False
     connected = threading.Event()
     lock = threading.Lock()
-    with tempfile.TemporaryDirectory(prefix='eflmail-external-ui-') as tmp, socket.socket() as listener, socket.socket(socket.AF_UNIX) as control:
+    with tempfile.TemporaryDirectory(prefix='beacon-external-ui-') as tmp, socket.socket() as listener, socket.socket(socket.AF_UNIX) as control:
         listener.bind(('127.0.0.1',0));listener.listen(1);listener.settimeout(12)
         control.bind(tmp+'/control');control.listen(2);control.settimeout(12)
         client = None
@@ -59,7 +59,7 @@ for mode in ('uid','old','sequence','unknown','guards'):
         server=threading.Thread(target=serve);notifier=threading.Thread(target=notify);server.start();notifier.start()
         cmd=[sys.argv[2],'-a',sys.executable,str(pathlib.Path(__file__).with_name('test_x11_ui.py')),sys.argv[3],sys.argv[1],str(listener.getsockname()[1]),mode,tmp]
         env=os.environ.copy()
-        for key in ('EFLMAIL_PASSWORD','EFLMAIL_GOOGLE_CLIENT_ID','EFLMAIL_CALENDAR_FILE'):env.pop(key,None)
+        for key in ('BEACON_PASSWORD','BEACON_GOOGLE_CLIENT_ID','BEACON_CALENDAR_FILE'):env.pop(key,None)
         result=subprocess.run(cmd,env=env,capture_output=True,text=True,timeout=25)
         server.join(13);notifier.join(13)
         assert not server.is_alive() and not notifier.is_alive() and not errors,(mode,errors,result.returncode,result.stdout,result.stderr,commands[-8:])

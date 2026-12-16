@@ -90,7 +90,7 @@ int main(int argc,char **argv)
    Evas_Object *box=elm_box_add(win);root_box=box;evas_event_callback_add(evas_object_evas_get(win),EVAS_CALLBACK_RENDER_POST,rendered,NULL);fill(box);elm_win_resize_object_add(win,box);
    Evas_Object *button=elm_button_add(box);elm_object_text_set(button,"Compose");CHECK(eflmail_action_icon_set(button,"mail-message-new"));Evas_Object *icon=elm_object_part_content_get(button,"icon");CHECK(icon);
    CHECK(eflmail_action_icon_set(button,"mail-message-new") && elm_object_part_content_get(button,"icon")==icon);
-   CHECK(!eflmail_action_icon_set(button,"eflmail-no-such-theme-icon") && elm_object_part_content_get(button,"icon")==icon && !strcmp(elm_object_text_get(button),"Compose"));elm_box_pack_end(box,button);evas_object_show(button);
+   CHECK(!eflmail_action_icon_set(button,"beacon-no-such-theme-icon") && elm_object_part_content_get(button,"icon")==icon && !strcmp(elm_object_text_get(button),"Compose"));elm_box_pack_end(box,button);evas_object_show(button);
    header=eflmail_mail_header_add(box);CHECK(header);elm_box_pack_end(box,header);
    list=elm_genlist_add(win);fill(list);elm_genlist_mode_set(list,ELM_LIST_COMPRESS);elm_genlist_homogeneous_set(list,EINA_TRUE);elm_genlist_select_mode_set(list,ELM_OBJECT_SELECT_MODE_ALWAYS);elm_box_pack_end(box,list);
    Elm_Genlist_Item_Class *klass=elm_genlist_item_class_new();klass->item_style="full";klass->func.content_get=content;

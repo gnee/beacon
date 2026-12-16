@@ -19,13 +19,13 @@ import traceback
 import urllib.parse
 
 if sys.argv[1] != 'child':
-    with tempfile.TemporaryDirectory(prefix='eflmail-multi-bus-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='beacon-multi-bus-') as tmp:
         env = dict(os.environ, GIO_USE_VFS='local', GSETTINGS_BACKEND='memory', GVFS_DISABLE_FUSE='1',
                    XDG_DATA_HOME=tmp+'/data', XDG_CONFIG_HOME=tmp+'/config', XDG_CACHE_HOME=tmp+'/cache',
                    XDG_RUNTIME_DIR=tmp+'/run')
         Path(env['XDG_RUNTIME_DIR']).mkdir(mode=0o700)
         for name in ('DBUS_SESSION_BUS_ADDRESS', 'GNOME_KEYRING_CONTROL', 'GNOME_KEYRING_PID',
-                     'EFLMAIL_PASSWORD', 'EFLMAIL_GOOGLE_CLIENT_ID', 'EFLMAIL_CALENDAR_FILE'):
+                     'BEACON_PASSWORD', 'BEACON_GOOGLE_CLIENT_ID', 'BEACON_CALENDAR_FILE'):
             env.pop(name, None)
         subprocess.run(['dbus-run-session', '--', sys.executable, __file__, 'child',
                         str(Path(sys.argv[1]).resolve()), *sys.argv[2:4]], env=env, check=True, timeout=145)
@@ -34,7 +34,7 @@ if sys.argv[1] != 'child':
 binary, xvfb, manager = sys.argv[2:5]
 subprocess.run(['gnome-keyring-daemon', '--unlock', '--components=secrets'], input='private-fixture',
                text=True, capture_output=True, check=True)
-with tempfile.TemporaryDirectory(prefix='eflmail-multi-ca-') as certdir:
+with tempfile.TemporaryDirectory(prefix='beacon-multi-ca-') as certdir:
     ca, key = Path(certdir)/'ca.pem', Path(certdir)/'key.pem'
     subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
                     '-keyout', str(key), '-out', str(ca), '-subj', '/CN=localhost',
@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory(prefix='eflmail-multi-ca-') as certdir:
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(ca, key)
     for mode in ('online', 'cold-retry', 'reconnect', 'missing-grant', 'changed-profile'):
-        with tempfile.TemporaryDirectory(prefix='eflmail-multi-online-') as directory, socket.socket() as imap, socket.socket() as smtp:
+        with tempfile.TemporaryDirectory(prefix='beacon-multi-online-') as directory, socket.socket() as imap, socket.socket() as smtp:
             imap.bind(('127.0.0.1', 0)); imap.listen(5); imap.settimeout(12)
             smtp.bind(('127.0.0.1', 0)); smtp.listen(1); smtp.settimeout(12)
             errors, commands, messages = [], [], []
@@ -152,7 +152,7 @@ with tempfile.TemporaryDirectory(prefix='eflmail-multi-ca-') as certdir:
                 try:
                     raw, _ = smtp.accept(); raw.settimeout(8)
                     with raw, context.wrap_socket(raw, server_side=True) as conn, conn.makefile('rb') as stream:
-                        conn.sendall(b'220 Private TLS sink\r\n'); assert stream.readline() == b'EHLO eflmail.local\r\n'
+                        conn.sendall(b'220 Private TLS sink\r\n'); assert stream.readline() == b'EHLO beacon.local\r\n'
                         conn.sendall(b'250-AUTH PLAIN LOGIN\r\n250 Done\r\n'); line = stream.readline()
                         if line.startswith(b'AUTH PLAIN '):
                             assert base64.b64decode(line.split()[2]) == b'\0generic@example.invalid\0generic-secret'

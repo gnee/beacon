@@ -41,20 +41,20 @@ static void work(void *data,Ecore_Thread *thread)
 {
    (void)thread;Contact_Job *j=data;
    Eflmail_Contact_Result *r=&j->result;
-   if (cancelled(j)) { r->status=EFLMAIL_CONTACT_BOOK_CANCELLED;return; }
+   if (cancelled(j)) { r->status=BEACON_CONTACT_BOOK_CANCELLED;return; }
    Eflmail_Contact_Book *book=NULL;
    r->status=eflmail_contact_book_open(j->directory,r->book_id,&book);
    if (r->status) return;
-   if (cancelled(j)) r->status=EFLMAIL_CONTACT_BOOK_CANCELLED;
+   if (cancelled(j)) r->status=BEACON_CONTACT_BOOK_CANCELLED;
    else switch (r->op) {
-      case EFLMAIL_CONTACT_PAGE:
+      case BEACON_CONTACT_PAGE:
          r->status=eflmail_contact_book_page(book,*j->after ? j->after : NULL,
             j->request.limit,j->query,cancelled,j,&r->page);break;
-      case EFLMAIL_CONTACT_LOAD:
+      case BEACON_CONTACT_LOAD:
          r->status=eflmail_contact_book_load(book,r->id,&r->contact);break;
-      case EFLMAIL_CONTACT_SAVE:
+      case BEACON_CONTACT_SAVE:
          r->status=eflmail_contact_book_save(book,&j->request.contact,cancelled,j);break;
-      case EFLMAIL_CONTACT_DELETE:
+      case BEACON_CONTACT_DELETE:
          r->status=eflmail_contact_book_delete(book,r->id,cancelled,j);break;
    }
    eflmail_contact_book_close(book);
@@ -86,7 +86,7 @@ static void launch(Eflmail_Contact_Work *w)
    Contact_Job *j=w->head;w->head=j->next;if (!w->head) w->tail=NULL;
    w->queued--;w->job=j;active++;
    j->thread=ecore_thread_run(work,complete,complete,j);
-   if (!j->thread) { j->result.status=EFLMAIL_CONTACT_BOOK_IO;complete(j,NULL); }
+   if (!j->thread) { j->result.status=BEACON_CONTACT_BOOK_IO;complete(j,NULL); }
 }
 Eflmail_Contact_Work *eflmail_contact_work_new(const char *directory,const char *book,
    void (*done)(void *,const Eflmail_Contact_Result *),void *data)
@@ -99,39 +99,39 @@ Eflmail_Contact_Work *eflmail_contact_work_new(const char *directory,const char 
 void eflmail_contact_work_cancel_pages(Eflmail_Contact_Work *w)
 {
    if (!w || w->closing) return;
-   if (w->job && w->job->result.op==EFLMAIL_CONTACT_PAGE) {
+   if (w->job && w->job->result.op==BEACON_CONTACT_PAGE) {
       w->job->suppressed=1;atomic_store(&w->job->cancel,1);
    }
    Contact_Job **link=&w->head;w->tail=NULL;
    while (*link) {
       Contact_Job *j=*link;
-      if (j->result.op==EFLMAIL_CONTACT_PAGE) { *link=j->next;w->queued--;job_free(j); }
+      if (j->result.op==BEACON_CONTACT_PAGE) { *link=j->next;w->queued--;job_free(j); }
       else { w->tail=j;link=&j->next; }
    }
 }
 int eflmail_contact_work_submit(Eflmail_Contact_Work *w,const Eflmail_Contact_Request *q)
 {
-   if (!w || w->closing || !q || q->op<EFLMAIL_CONTACT_PAGE || q->op>EFLMAIL_CONTACT_DELETE) return -1;
-   if ((q->op==EFLMAIL_CONTACT_PAGE && ((q->after && *q->after && !valid_id(q->after)) ||
-        !valid_text(q->query,EFLMAIL_CONTACT_BOOK_MAX_QUERY_BYTES) || !q->limit || q->limit>EFLMAIL_CONTACT_BOOK_PAGE_LIMIT_MAX)) ||
-       ((q->op==EFLMAIL_CONTACT_LOAD || q->op==EFLMAIL_CONTACT_DELETE) && !valid_id(q->id)) ||
-       (q->op==EFLMAIL_CONTACT_SAVE && (!valid_id(q->contact.id) || !q->contact.email ||
-        !valid_text(q->contact.display_name,EFLMAIL_CONTACT_BOOK_MAX_NAME_BYTES) ||
-        !valid_text(q->contact.email,EFLMAIL_CONTACT_BOOK_MAX_EMAIL_BYTES)))) return -1;
+   if (!w || w->closing || !q || q->op<BEACON_CONTACT_PAGE || q->op>BEACON_CONTACT_DELETE) return -1;
+   if ((q->op==BEACON_CONTACT_PAGE && ((q->after && *q->after && !valid_id(q->after)) ||
+        !valid_text(q->query,BEACON_CONTACT_BOOK_MAX_QUERY_BYTES) || !q->limit || q->limit>BEACON_CONTACT_BOOK_PAGE_LIMIT_MAX)) ||
+       ((q->op==BEACON_CONTACT_LOAD || q->op==BEACON_CONTACT_DELETE) && !valid_id(q->id)) ||
+       (q->op==BEACON_CONTACT_SAVE && (!valid_id(q->contact.id) || !q->contact.email ||
+        !valid_text(q->contact.display_name,BEACON_CONTACT_BOOK_MAX_NAME_BYTES) ||
+        !valid_text(q->contact.email,BEACON_CONTACT_BOOK_MAX_EMAIL_BYTES)))) return -1;
    unsigned retained=w->queued;
-   if (q->op==EFLMAIL_CONTACT_PAGE)
-      for (Contact_Job *j=w->head;j;j=j->next) if (j->result.op==EFLMAIL_CONTACT_PAGE) retained--;
+   if (q->op==BEACON_CONTACT_PAGE)
+      for (Contact_Job *j=w->head;j;j=j->next) if (j->result.op==BEACON_CONTACT_PAGE) retained--;
    if (retained>=8) return -1;
    Contact_Job *j=calloc(1,sizeof *j);if (!j) return -1;
    atomic_init(&j->cancel,0);j->owner=w;j->result.op=q->op;j->result.serial=q->serial;
    memcpy(j->result.book_id,w->book_id,33);j->directory=strdup(w->directory);
    if (!j->directory) { job_free(j);return -1; }
-   if (q->op==EFLMAIL_CONTACT_SAVE) {
+   if (q->op==BEACON_CONTACT_SAVE) {
       memcpy(j->request.contact.id,q->contact.id,33);memcpy(j->result.id,q->contact.id,33);
       j->request.contact.display_name=strdup(q->contact.display_name ? q->contact.display_name : "");
       j->request.contact.email=strdup(q->contact.email);
       if (!j->request.contact.display_name || !j->request.contact.email) { job_free(j);return -1; }
-   } else if (q->op!=EFLMAIL_CONTACT_PAGE) memcpy(j->result.id,q->id,33);
+   } else if (q->op!=BEACON_CONTACT_PAGE) memcpy(j->result.id,q->id,33);
    else {
       j->request.limit=q->limit;
       if (q->after && *q->after) memcpy(j->after,q->after,33);

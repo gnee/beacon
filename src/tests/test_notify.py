@@ -15,13 +15,13 @@ MOCK = os.path.join(HERE, "mock_notifications.py")
 def reexec_in_session():
     # Never touch the real desktop session: notifications would become visible
     # and another service already owns org.freedesktop.Notifications there.
-    if os.environ.get("EFLMAIL_NOTIFY_PRIVATE_BUS") == "1":
+    if os.environ.get("BEACON_NOTIFY_PRIVATE_BUS") == "1":
         return
     launcher = shutil.which("dbus-run-session")
     if not launcher:
         raise SystemExit("dbus-run-session is required for notify-dbus")
     environment = os.environ.copy()
-    environment["EFLMAIL_NOTIFY_PRIVATE_BUS"] = "1"
+    environment["BEACON_NOTIFY_PRIVATE_BUS"] = "1"
     os.execvpe(launcher, [launcher, "--", sys.executable, os.path.abspath(__file__),
                          *sys.argv[1:]], environment)
 
@@ -52,7 +52,7 @@ def check(record, output):
     hints = item.get("hints") or {}
     if hints.get("suppress-sound") is not True:
         failures.append(f"suppress-sound is {hints.get('suppress-sound')!r}")
-    if hints.get("desktop-entry") != "eflmail":
+    if hints.get("desktop-entry") != "beacon":
         failures.append(f"desktop-entry is {hints.get('desktop-entry')!r}")
     if item.get("timeout") != -1:
         failures.append(f"timeout is {item.get('timeout')!r}")
@@ -71,7 +71,7 @@ def main():
     if len(sys.argv) != 2:
         raise SystemExit("usage: test_notify.py NOTIFY_DBUS_BINARY")
     binary = os.path.abspath(sys.argv[1])
-    directory = tempfile.mkdtemp(prefix="eflmail-notify-dbus-")
+    directory = tempfile.mkdtemp(prefix="beacon-notify-dbus-")
     record_path = os.path.join(directory, "record.json")
     ready_path = os.path.join(directory, "ready")
     state_path = os.path.join(directory, "state")

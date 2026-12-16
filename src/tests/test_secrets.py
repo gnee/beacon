@@ -4,7 +4,7 @@ import pathlib
 import subprocess
 import sys
 import tempfile
-with tempfile.TemporaryDirectory(prefix='eflmail-keyring-') as directory:
+with tempfile.TemporaryDirectory(prefix='beacon-keyring-') as directory:
     env = dict(os.environ, GIO_USE_VFS='local', GSETTINGS_BACKEND='memory', GVFS_DISABLE_FUSE='1', HOME=directory, XDG_DATA_HOME=directory+'/data', XDG_CONFIG_HOME=directory+'/config', XDG_CACHE_HOME=directory+'/cache', XDG_RUNTIME_DIR=directory+'/run')
     pathlib.Path(env['XDG_RUNTIME_DIR']).mkdir(mode=0o700)
     env.pop('DBUS_SESSION_BUS_ADDRESS', None)

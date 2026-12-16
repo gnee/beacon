@@ -35,8 +35,8 @@ the settings menu. Registry failures mark the Saved accounts button
 and provide their explanation in its tooltip.
 
 View preferences contain only a version and the layout name in `ui.conf`, under
-an explicitly selected application data directory or `$XDG_DATA_HOME/eflmail`
-(default `~/.local/share/eflmail`). Reading and atomic saving run on a worker.
+an explicitly selected application data directory or `$XDG_DATA_HOME/beacon`
+(default `~/.local/share/beacon`). Reading and atomic saving run on a worker.
 Rapid changes coalesce to the latest choice; shutdown finishes pending saves.
 Missing settings use the stacked layout. Invalid or unsafe settings leave the
 view usable and mark **Layout (!)** with an explanatory tooltip. This file

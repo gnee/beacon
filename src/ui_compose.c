@@ -38,15 +38,15 @@ static const Eflmail_Signature *active_signature(Eflmail_Compose *);
 static void done(void *data, int ok, const char *text)
 {
    Eflmail_Compose *c = data;
-   c->result = ok ? 2 : eflmail_smtp_outcome(c->smtp) == EFLMAIL_SMTP_UNCERTAIN ? -2 : -1;
+   c->result = ok ? 2 : eflmail_smtp_outcome(c->smtp) == BEACON_SMTP_UNCERTAIN ? -2 : -1;
    show_status(c, text);
    if (c->send_committed) {
-      Eflmail_Delivery_State state=ok ? EFLMAIL_DELIVERY_ACCEPTED : c->result==-2 ? EFLMAIL_DELIVERY_UNCERTAIN : EFLMAIL_DELIVERY_REJECTED;
+      Eflmail_Delivery_State state=ok ? BEACON_DELIVERY_ACCEPTED : c->result==-2 ? BEACON_DELIVERY_UNCERTAIN : BEACON_DELIVERY_REJECTED;
       c->send_final_result=c->result;c->result=1;
       if (eflmail_drafts_send_finish(c->drafts,c->draft_id,c->attempt,state)<0) {
          c->result=-2;show_status(c,"Could not record delivery outcome; sending remains blocked. Check before retrying.");
       } else {
-         c->draft_busy=1;c->draft_operation=EFLMAIL_DRAFT_SEND_FINISH;
+         c->draft_busy=1;c->draft_operation=BEACON_DRAFT_SEND_FINISH;
          show_status(c,ok ? "SMTP accepted the message; recording the result…" : "Recording submission outcome…");
       }
    }
@@ -78,7 +78,7 @@ static void send_clicked(void *data, Evas_Object *obj, void *event)
    }
    char *error = NULL;
    Eflmail_Smtp_Cbs cbs = {.data = c, .status = show_status, .done = done};
-   char message_id[64];snprintf(message_id,sizeof message_id,"<%s@eflmail.local>",c->attempt);
+   char message_id[64];snprintf(message_id,sizeof message_id,"<%s@beacon.local>",c->attempt);
    Eflmail_Submission message={.from=from,.to=to,.cc=cc,.bcc=bcc,.subject=subject,.body=body,.html_body=html,.signature=active_signature(c),.in_reply_to=c->in_reply_to,.references=c->thread_references,.message_id=message_id,.attachments=c->attachments,.attachment_count=c->attachment_count};
    int identity_ok=1;
    if (c->google_enabled) {
@@ -106,7 +106,7 @@ static void send_prepared(Eflmail_Compose *c)
    if (draft_capture(c,&snapshot)) { c->result=0;show_status(c,"Could not copy attachments; submission not started.");draft_controls(c);return; }
    int rc=eflmail_drafts_send_begin(c->drafts,&snapshot,c->attempt);eflmail_draft_clear(&snapshot);
    if (rc<0) { c->result=0;show_status(c,"Could not record submission attempt. Nothing sent.");draft_controls(c);return; }
-   c->result=1;c->send_after_begin=1;c->draft_busy=1;c->draft_operation=EFLMAIL_DRAFT_SEND_BEGIN;
+   c->result=1;c->send_after_begin=1;c->draft_busy=1;c->draft_operation=BEACON_DRAFT_SEND_BEGIN;
    show_status(c,"Recording submission attempt before connecting…");draft_controls(c);
 }
 
@@ -126,9 +126,9 @@ static void submission_committed(Eflmail_Compose *c,const Eflmail_Draft_Result *
    c->send_committed=1;
    if (!permitted) {
       c->send_final_result=0;
-      if (eflmail_drafts_send_finish(c->drafts,c->draft_id,c->attempt,EFLMAIL_DELIVERY_REJECTED)<0) {
+      if (eflmail_drafts_send_finish(c->drafts,c->draft_id,c->attempt,BEACON_DELIVERY_REJECTED)<0) {
          c->result=-2;show_status(c,"Submission cancelled before connecting; could not clear the attempt lock.");
-      } else { c->draft_busy=1;c->draft_operation=EFLMAIL_DRAFT_SEND_FINISH;show_status(c,"Submission cancelled before connecting; recording cancellation…"); }
+      } else { c->draft_busy=1;c->draft_operation=BEACON_DRAFT_SEND_FINISH;show_status(c,"Submission cancelled before connecting; recording cancellation…"); }
       draft_controls(c);return;
    }
    c->result=1;draft_controls(c);eflmail_smtp_start(c->smtp,15,c->google_enabled ? c->google_options.oauth.ca_file : NULL);
@@ -222,7 +222,7 @@ int eflmail_compose_contacts_set(Eflmail_Compose *c,const char *directory,const 
    if (!c->completion && !*c->draft_account) {
       c->contacts_pending=elm_label_add(c->contacts_box);elm_object_text_set(c->contacts_pending,"Preparing contacts for the draft's original account…");elm_box_pack_end(c->contacts_box,c->contacts_pending);evas_object_show(c->contacts_pending);
       if (c->drafts && !eflmail_drafts_busy(c->drafts)) {
-         c->draft_busy=1;c->draft_operation=EFLMAIL_DRAFT_RESOLVE;draft_controls(c);
+         c->draft_busy=1;c->draft_operation=BEACON_DRAFT_RESOLVE;draft_controls(c);
          if (eflmail_drafts_resolve(c->drafts)) { c->draft_busy=0;draft_controls(c);return -1; }
       }
    }
@@ -254,7 +254,7 @@ static void attachment_refresh(Eflmail_Compose *c)
       evas_object_show(label);elm_box_pack_end(row,label);
       Evas_Object *remove=elm_button_add(row);
       elm_object_text_set(remove,"Remove");
-      evas_object_data_set(remove,"eflmail-attachment-index",(void *)(uintptr_t)(i+1));
+      evas_object_data_set(remove,"beacon-attachment-index",(void *)(uintptr_t)(i+1));
       evas_object_smart_callback_add(remove,"clicked",attachment_remove_clicked,c);
       evas_object_show(remove);elm_box_pack_end(row,remove);
       evas_object_show(row);elm_box_pack_end(c->attachments_box,row);
@@ -278,7 +278,7 @@ static void attachment_loaded(void *data,Eflmail_Attachment *a,const char *error
    size_t total=0;
    for (size_t i=0;i<c->attachment_count;i++) total+=c->attachments[i].length;
    if (error) show_status(c,error);
-   else if (a->length>EFLMAIL_ATTACHMENT_TOTAL_MAX-total)
+   else if (a->length>BEACON_ATTACHMENT_TOTAL_MAX-total)
       show_status(c,"Attachments exceed the 10 MiB total limit");
    else {
       Eflmail_Attachment *next=realloc(c->attachments,(c->attachment_count+1)*sizeof *next);
@@ -304,7 +304,7 @@ int eflmail_compose_attachment_add(Eflmail_Compose *c,const char *path,char **er
       show_status(c,"Attachments cannot be changed now.");
       return -1;
    }
-   if (c->attachment_count>=EFLMAIL_ATTACHMENT_MAX) {
+   if (c->attachment_count>=BEACON_ATTACHMENT_MAX) {
       if (error) *error=strdup("At most 10 attachments are allowed");
       show_status(c,"At most 10 attachments are allowed.");
       return -1;
@@ -336,7 +336,7 @@ int eflmail_compose_attachment_remove(Eflmail_Compose *c,size_t index)
 static void attachment_remove_clicked(void *data,Evas_Object *obj,void *event)
 {
    Eflmail_Compose *c=data;(void)event;
-   uintptr_t encoded=(uintptr_t)evas_object_data_get(obj,"eflmail-attachment-index");
+   uintptr_t encoded=(uintptr_t)evas_object_data_get(obj,"beacon-attachment-index");
    if (encoded) eflmail_compose_attachment_remove(c,encoded-1);
 }
 static int format_locked(Eflmail_Compose *c)
@@ -431,7 +431,7 @@ static void link_apply(void *data,Evas_Object *obj,void *event)
 {
    Eflmail_Compose *c=data;(void)obj;(void)event;
    if (!c->link_dialog) return;
-   Evas_Object *entry=evas_object_data_get(c->link_dialog,"eflmail-link-entry");
+   Evas_Object *entry=evas_object_data_get(c->link_dialog,"beacon-link-entry");
    char *url=elm_entry_markup_to_utf8(elm_entry_entry_get(entry));
    char *end=url ? url+strlen(url) : NULL;
    while (end && end>url && format_space(end[-1])) *--end=0;
@@ -456,10 +456,10 @@ static void link_clicked(void *data,Evas_Object *obj,void *event)
    elm_box_pack_end(box,label);evas_object_show(label);
    Evas_Object *entry=elm_entry_add(box);elm_entry_single_line_set(entry,EINA_TRUE);elm_entry_scrollable_set(entry,EINA_FALSE);
    evas_object_size_hint_weight_set(entry,EVAS_HINT_EXPAND,0);evas_object_size_hint_align_set(entry,EVAS_HINT_FILL,0.5);
-   evas_object_data_set(dialog,"eflmail-link-entry",entry);elm_box_pack_end(box,entry);evas_object_show(entry);
+   evas_object_data_set(dialog,"beacon-link-entry",entry);elm_box_pack_end(box,entry);evas_object_show(entry);
    Evas_Object *buttons=elm_box_add(box);elm_box_horizontal_set(buttons,EINA_TRUE);elm_box_pack_end(box,buttons);evas_object_show(buttons);
    Evas_Object *ok=elm_button_add(buttons);elm_object_text_set(ok,"Insert link");
-   evas_object_smart_callback_add(ok,"clicked",link_apply,c);evas_object_data_set(dialog,"eflmail-link-ok",ok);
+   evas_object_smart_callback_add(ok,"clicked",link_apply,c);evas_object_data_set(dialog,"beacon-link-ok",ok);
    elm_box_pack_end(buttons,ok);evas_object_show(ok);
    Evas_Object *cancel=elm_button_add(buttons);elm_object_text_set(cancel,"Cancel");
    evas_object_smart_callback_add(cancel,"clicked",link_cancel,c);elm_box_pack_end(buttons,cancel);evas_object_show(cancel);

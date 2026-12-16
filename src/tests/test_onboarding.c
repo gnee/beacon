@@ -50,7 +50,7 @@ static Eina_Bool exercise(void *data)
       CHECK(eina_list_count(elm_list_items_get(app.folder_list)) == 4);
       CHECK(strstr(elm_object_text_get(app.status_label),"DEMO"));
       CHECK(strstr(elm_entry_entry_get(app.reader),"Welcome to Beacon"));
-      if (getenv("EFLMAIL_UI_SCREENSHOTS")) {
+      if (getenv("BEACON_UI_SCREENSHOTS")) {
          int h; evas_object_geometry_get(app.messages,NULL,NULL,NULL,&h); CHECK(h > 500);
       }
       snapshot_window(app.win,"explicit-demo");

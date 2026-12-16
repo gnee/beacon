@@ -1,25 +1,25 @@
-project('eflmail', 'c',
+project('beacon', 'c',
   version: '0.1.0',
   meson_version: '>=1.4.0',
   default_options: ['c_std=gnu11', 'warning_level=2'])
 
 # Never inherit actual account credentials or calendar paths into fixtures.
 synthetic_env = environment()
-synthetic_env.unset('EFLMAIL_PASSWORD')
-synthetic_env.unset('EFLMAIL_GOOGLE_CLIENT_ID')
-synthetic_env.unset('EFLMAIL_CALENDAR_FILE')
-synthetic_env.set('EFLMAIL_RESTORE_ACCOUNTS','0')
-synthetic_env.set('EFLMAIL_CONCURRENT_ACCOUNTS','0')
-synthetic_env.set('EFLMAIL_CONTACTS','0')
-synthetic_env.set('EFLMAIL_SIGNATURES','0')
-synthetic_env.set('EFLMAIL_UI_PREFERENCES','0')
+synthetic_env.unset('BEACON_PASSWORD')
+synthetic_env.unset('BEACON_GOOGLE_CLIENT_ID')
+synthetic_env.unset('BEACON_CALENDAR_FILE')
+synthetic_env.set('BEACON_RESTORE_ACCOUNTS','0')
+synthetic_env.set('BEACON_CONCURRENT_ACCOUNTS','0')
+synthetic_env.set('BEACON_CONTACTS','0')
+synthetic_env.set('BEACON_SIGNATURES','0')
+synthetic_env.set('BEACON_UI_PREFERENCES','0')
 add_test_setup('synthetic', env: synthetic_env, is_default: true)
 
 dep_elementary = dependency('elementary', version: '>=1.22')
 dep_xembed = dependency('ecore-x', required: false)
 if dep_xembed.found()
   dep_elementary = declare_dependency(dependencies: [dep_elementary, dep_xembed],
-    compile_args: ['-DEFLMAIL_HAVE_X11_EMBED=1'])
+    compile_args: ['-DBEACON_HAVE_X11_EMBED=1'])
 endif
 dep_imap_tls = dependency('openssl', version: '>=1.1.1')
 dep_curl = dependency('libcurl', version: '>=7.85')
@@ -42,7 +42,7 @@ submission_sources=files('src/smtp.c','src/recipients.c','src/threading.c','src/
 tray_sources=files('src/tray.c')
 mail_ui_sources=files('src/ui_mail_table.c','src/ui_preferences.c')
 
-executable('eflmail',
+executable('beacon',
   'src/main.c',
   'src/single_instance.c', tray_sources, mail_ui_sources,
   'src/ui.c',
@@ -214,7 +214,7 @@ test_notify = executable('test_notify', 'src/tests/test_notify.c', notify_source
   dependencies: [dep_gio, dep_eldbus])
 test('notify', test_notify)
 test_notify_bounded = executable('test_notify_bounded', 'src/tests/test_notify_bounded.c',
-  notify_sources, c_args: ['-DEFLMAIL_NOTIFY_SEEN_MAX=4'],
+  notify_sources, c_args: ['-DBEACON_NOTIFY_SEEN_MAX=4'],
   dependencies: [dep_gio, dep_eldbus])
 test('notify-bounded', test_notify_bounded)
 test_notify_dbus = executable('test_notify_dbus', 'src/tests/test_notify_dbus.c',
@@ -253,19 +253,19 @@ html_test_dependencies = []
 dep_webkit = dependency('webkit2gtk-4.1', version: '>=2.42', required: false)
 dep_webkit_extension = dependency('webkit2gtk-web-extension-4.1', version: '>=2.42', required: false)
 if dep_webkit.found() and dep_webkit_extension.found()
-  html_filter = shared_module('eflmail-html-filter', 'src/html_request_filter.c',
+  html_filter = shared_module('beacon-html-filter', 'src/html_request_filter.c',
     dependencies: dep_webkit_extension, install: true,
     override_options: ['b_sanitize=none'],
-    install_dir: get_option('libdir') / 'eflmail')
+    install_dir: get_option('libdir') / 'beacon')
   test_html_filter = executable('test_html_filter', 'src/tests/test_html_filter.c', dependencies: dep_webkit_extension)
   test('html-filter', test_html_filter)
   test_html_surface = executable('test_html_surface', 'src/tests/test_html_surface.c', dependencies: [dep_webkit, dep_json])
   test('html-surface', test_html_surface)
   test_html = executable('test_html', 'src/tests/test_html.c', dependencies: [dep_webkit, dep_json, dependency('xtst'), dependency('x11')], link_depends: html_filter)
   test('html', python, args: [files('src/tests/test_html.py'), test_html, xvfb.full_path()], timeout: 170, is_parallel: false)
-  html_view = executable('eflmail-html-view', 'src/html_view.c',
+  html_view = executable('beacon-html-view', 'src/html_view.c',
     dependencies: [dep_webkit, dep_json], link_depends: html_filter,
-    c_args: ['-DEFLMAIL_HTML_FILTER_DIR="' + get_option('prefix') / get_option('libdir') / 'eflmail' + '"'], install: true)
+    c_args: ['-DBEACON_HTML_FILTER_DIR="' + get_option('prefix') / get_option('libdir') / 'beacon' + '"'], install: true)
 
   html_test_dependencies = [html_view, html_filter]
 endif
@@ -276,7 +276,7 @@ if dep_webkit.found() and dep_webkit_extension.found() and dep_xembed.found()
   'src/tests/test_embed_ui.c',
     'src/config.c', 'src/connection.c','src/sessions.c', 'src/imap.c', 'src/message.c', submission_sources,    compose_sources, 'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c',
     'src/google.c', 'src/oauth.c', 'src/secrets.c', 'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
-    c_args: ['-DEFLMAIL_HTML_HELPER_NAME="test_html"', '-DEFLMAIL_TEST_HTML_HOST=1'],
+    c_args: ['-DBEACON_HTML_HELPER_NAME="test_html"', '-DBEACON_TEST_HTML_HOST=1'],
     dependencies: [dep_eldbus, dep_elementary, dep_imap_tls, dep_curl, dep_xml,dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
   test('html-embedded', python,
     args: [files('src/tests/test_html.py'), test_embed_ui, xvfb.full_path(), headless_wm, '--embedded'],
@@ -317,7 +317,7 @@ test('attachment-handler', python,
 if dep_webkit.found() and dep_webkit_extension.found()
   test('attachment-after-idle', python,
     args: [files('src/tests/test_handlers.py'), test_mime_ui, xvfb.full_path(), headless_wm],
-    env: {'EFLMAIL_POST_IDLE_ATTACHMENTS': '1'},
+    env: {'BEACON_POST_IDLE_ATTACHMENTS': '1'},
     timeout: 40, is_parallel: false, depends: html_test_dependencies)
 endif
 
@@ -325,7 +325,7 @@ test_renderer_env = executable('test_renderer_env', tray_sources, mail_ui_source
   'src/tests/test_renderer_env.c',
   'src/config.c', 'src/connection.c','src/sessions.c', 'src/imap.c', 'src/message.c', submission_sources,  compose_sources, 'src/calendar.c', 'src/ui_calendar.c', 'src/feed.c',
   'src/google.c', 'src/oauth.c', 'src/secrets.c', 'src/store.c', 'src/history.c', 'src/search.c', 'src/offline.c',
-  c_args: ['-DEFLMAIL_TEST_PYTHON="' + python.full_path() + '"'],
+  c_args: ['-DBEACON_TEST_PYTHON="' + python.full_path() + '"'],
   dependencies: [dep_eldbus, dep_imap_tls, dep_elementary, dep_curl, dep_xml,dep_gio, dep_json, dep_secret, dep_sqlite, dep_threads, dependency('x11')])
 test('renderer-env', test_renderer_env)
 
@@ -545,5 +545,5 @@ test('mail-table-ui',xvfb,args: ['-a','-s','-screen 0 1280x1024x24',python,files
 test_ui_preferences=executable('test_ui_preferences','src/tests/test_ui_preferences.c','src/ui_preferences.c',dependencies:[dep_ecore,dependency('glib-2.0'),dep_threads])
 test('ui-preferences',test_ui_preferences)
 
-# Keep desktop identifiers compatible with existing installations.
-install_data('data/eflmail.desktop', install_dir: get_option('datadir') / 'applications')
+# The desktop entry uses the Beacon identity throughout.
+install_data('data/beacon.desktop', install_dir: get_option('datadir') / 'applications')

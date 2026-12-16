@@ -41,7 +41,7 @@ static void unchanged(Eflmail_Store *s,const unsigned char *before,sqlite3_int64
 }
 int main(void)
 {
-   char dir[]="/tmp/eflmail-label-atomic-XXXXXX",path[512],id[33],other[33];
+   char dir[]="/tmp/beacon-label-atomic-XXXXXX",path[512],id[33],other[33];
    assert(mkdtemp(dir));snprintf(path,sizeof path,"%s/account.sqlite",dir);
    Eflmail_Store *s=NULL;assert(!eflmail_store_open(path,&s));
    assert(!eflmail_store_google_account(s,"fixture@example.invalid","synthetic",id));
@@ -51,40 +51,40 @@ int main(void)
    assert(!eflmail_store_mailbox_observe(s,id,"Work",123,&work));
    assert(!eflmail_store_mailbox_observe(s,id,"All Mail",999,&dest));
    assert(!eflmail_store_mailbox_observe(s,other,"All Mail",999,&alien));
-   put(s,&in.scope,400,"123456",EFLMAIL_STORE_FLAG_DRAFT);put(s,&work.scope,400,"123456",EFLMAIL_STORE_FLAG_DRAFT);
+   put(s,&in.scope,400,"123456",BEACON_STORE_FLAG_DRAFT);put(s,&work.scope,400,"123456",BEACON_STORE_FLAG_DRAFT);
    put(s,&dest.scope,900,"789012",0);put(s,&alien.scope,900,"123456",0);
    const char *accounts[]={id,other};
    for (int i=0;i<2;i++) {
-      assert(!eflmail_store_local_put(s,accounts[i],draft_id,EFLMAIL_LOCAL_DRAFT,raw,sizeof raw-1,NULL));
-      assert(!eflmail_store_local_put(s,accounts[i],import_id,EFLMAIL_LOCAL_IMPORT,raw,sizeof raw-1,NULL));
+      assert(!eflmail_store_local_put(s,accounts[i],draft_id,BEACON_LOCAL_DRAFT,raw,sizeof raw-1,NULL));
+      assert(!eflmail_store_local_put(s,accounts[i],import_id,BEACON_LOCAL_IMPORT,raw,sizeof raw-1,NULL));
    }
    Eflmail_Label_Mirror base={.source=in.scope,.uid=400,.provider_id="123456",
       .removed_folder="INBOX",.destination="All Mail",.destination_validity=335,
-      .destination_uid=700,.flags=EFLMAIL_STORE_FLAG_SEEN};
+      .destination_uid=700,.flags=BEACON_STORE_FLAG_SEEN};
    for (int scenario=0;scenario<10;scenario++) {
       Eflmail_Label_Mirror q=base;atomic_bool cancel=0;const atomic_bool *flag=NULL;
       sqlite3 *reader=NULL;
-      int expected=EFLMAIL_STORE_CANCELLED;
+      int expected=BEACON_STORE_CANCELLED;
       if (scenario==0 || scenario==1) { atomic_store(&cancel,1);flag=&cancel; }
       if (scenario==1) q.destination="New destination";
-      if (scenario==2) { q.source.generation++;expected=EFLMAIL_STORE_STALE; }
-      if (scenario==3) { q.provider_id="987654";expected=EFLMAIL_STORE_STALE; }
+      if (scenario==2) { q.source.generation++;expected=BEACON_STORE_STALE; }
+      if (scenario==3) { q.provider_id="987654";expected=BEACON_STORE_STALE; }
       if (scenario==4) {
          flag=&cancel;sqlite3_update_hook(s->db,cancel_after_write,&cancel);
       }
       if (scenario==5) {
          assert(!execute(s,"CREATE TEMP TRIGGER fail_label BEFORE INSERT ON memberships "
             "WHEN NEW.uid=700 BEGIN SELECT RAISE(ABORT,'synthetic late failure'); END"));
-         expected=EFLMAIL_STORE_INVALID;
+         expected=BEACON_STORE_INVALID;
       }
-      if (scenario==6) { q.source=dest.scope;q.source.generation++;expected=EFLMAIL_STORE_STALE; }
+      if (scenario==6) { q.source=dest.scope;q.source.generation++;expected=BEACON_STORE_STALE; }
       if (scenario==7) {
          assert(sqlite3_open(path,&reader)==SQLITE_OK);
          assert(sqlite3_exec(reader,"BEGIN; SELECT * FROM mailboxes",NULL,NULL,NULL)==SQLITE_OK);
-         expected=EFLMAIL_STORE_BUSY; /* read lock allows writes, prevents COMMIT */
+         expected=BEACON_STORE_BUSY; /* read lock allows writes, prevents COMMIT */
       }
-      if (scenario==8) { q.destination_validity=999;q.destination_uid=900;expected=EFLMAIL_STORE_STALE; }
-      if (scenario==9) { q.provider_id=NULL;expected=EFLMAIL_STORE_INVALID; }
+      if (scenario==8) { q.destination_validity=999;q.destination_uid=900;expected=BEACON_STORE_STALE; }
+      if (scenario==9) { q.provider_id=NULL;expected=BEACON_STORE_INVALID; }
       sqlite3_int64 n=0;unsigned char *before=sqlite3_serialize(s->db,"main",&n,0);assert(before);
       int result=eflmail_store_label_apply(s,&q,flag);
       assert(result==expected);
@@ -99,7 +99,7 @@ int main(void)
     * zeros an unsuccessful output. Its contract must survive refactoring. */
    assert(!eflmail_store_batch_begin(s,&in.scope,NULL));
    Eflmail_Mailbox_State observed={0};
-   assert(eflmail_store_mailbox_observe(s,id,"INBOX",123,&observed)==EFLMAIL_STORE_INVALID);
+   assert(eflmail_store_mailbox_observe(s,id,"INBOX",123,&observed)==BEACON_STORE_INVALID);
    assert(!eflmail_store_batch_abort(s));
    assert(!eflmail_store_mailbox_observe(s,id,"INBOX",123,&observed));
    Eflmail_Cache_Stats prior={0},after={0};

@@ -39,12 +39,12 @@ static void reply_ready(void *data,const Eflmail_Draft *draft,unsigned warnings,
    else {
       on_compose_clicked(&app,NULL,NULL);
       if (!app.compose || eflmail_compose_prefill(app.compose,draft)<0) content_notice_set("Could not apply the prepared reply; original message is unchanged.");
-      else if (app.reply_mode==EFLMAIL_FORWARD) {
-         const char *notice=(warnings&EFLMAIL_REPLY_ATTACHMENTS) ? "Text forward prepared. Original attachments are not included." : "Text forward prepared. Original formatting and images are not included.";
+      else if (app.reply_mode==BEACON_FORWARD) {
+         const char *notice=(warnings&BEACON_REPLY_ATTACHMENTS) ? "Text forward prepared. Original attachments are not included." : "Text forward prepared. Original formatting and images are not included.";
          content_notice_set(notice);elm_object_text_set(app.compose->status,notice);
       }
-      else if (warnings&EFLMAIL_REPLY_NO_TARGET) content_notice_set("Draft prepared; choose recipients before sending.");
-      else if (warnings&(EFLMAIL_REPLY_BAD_THREAD|EFLMAIL_REPLY_TRIMMED_THREAD)) content_notice_set("Reply prepared; malformed or oversized conversation history was omitted.");
+      else if (warnings&BEACON_REPLY_NO_TARGET) content_notice_set("Draft prepared; choose recipients before sending.");
+      else if (warnings&(BEACON_REPLY_BAD_THREAD|BEACON_REPLY_TRIMMED_THREAD)) content_notice_set("Reply prepared; malformed or oversized conversation history was omitted.");
       else content_notice_set("Reply/forward prepared locally. Review account and recipients before sending.");
    }
    reply_controls();
@@ -69,7 +69,7 @@ static void reply_from_cancel(void *data,Evas_Object *obj,void *event)
 static void on_reply_clicked(void *data,Evas_Object *obj,void *event)
 {
    (void)obj;(void)event;reply_controls();if (!app.reply_button || elm_object_disabled_get(app.reply_button)) return;
-   app.reply_mode=data ? (Eflmail_Reply_Mode)(intptr_t)data : EFLMAIL_REPLY;
+   app.reply_mode=data ? (Eflmail_Reply_Mode)(intptr_t)data : BEACON_REPLY;
    app.reply_source=eflmail_content_ref(app.content);app.reply_account[0]=app.reply_profile[0]=0;
    if (*app.storage_id) memcpy(app.reply_account,app.storage_id,33);
    if (app.profile_key) memcpy(app.reply_profile,app.profile_key,65);

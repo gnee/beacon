@@ -36,10 +36,10 @@ static Eina_Bool exercise(void *data)
    CHECK(app.message_count==1 && app.selected_uid==400 && app.live_provider_ids[0]);
    seen_controls();CHECK(app.trash_button && !elm_object_disabled_get(app.trash_button));
    app.offline_mode=1;seen_controls();CHECK(elm_object_disabled_get(app.trash_button));
-   on_label_clicked((void *)(intptr_t)EFLMAIL_LABEL_TRASH,app.trash_button,NULL);CHECK(!app.label_pending);
-   app.offline_mode=0;uint32_t flags=app.live_flags[0];app.live_flags[0]|=EFLMAIL_STORE_FLAG_DRAFT;
+   on_label_clicked((void *)(intptr_t)BEACON_LABEL_TRASH,app.trash_button,NULL);CHECK(!app.label_pending);
+   app.offline_mode=0;uint32_t flags=app.live_flags[0];app.live_flags[0]|=BEACON_STORE_FLAG_DRAFT;
    seen_controls();CHECK(elm_object_disabled_get(app.trash_button));
-   on_label_clicked((void *)(intptr_t)EFLMAIL_LABEL_TRASH,app.trash_button,NULL);CHECK(!app.label_pending);
+   on_label_clicked((void *)(intptr_t)BEACON_LABEL_TRASH,app.trash_button,NULL);CHECK(!app.label_pending);
    app.live_flags[0]=flags;seen_controls();CHECK(!elm_object_disabled_get(app.trash_button));
    CHECK(!elm_object_disabled_get(app.archive_button));CHECK(elm_object_disabled_get(app.remove_label_button)==!!strcmp(scenario,"remove"));
    evas_object_smart_callback_call(app.reader_more,"clicked",NULL);evas_object_resize(app.win,800,600);phase=2;ticks=0;

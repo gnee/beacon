@@ -127,17 +127,17 @@ static Eina_Bool exercise_integrated(void *data)
 
 EAPI_MAIN int elm_main(int argc, char **argv)
 {
-   char compose_directory[]="/tmp/eflmail-feature-compose-XXXXXX",compose_path[512]={0};
+   char compose_directory[]="/tmp/beacon-feature-compose-XXXXXX",compose_path[512]={0};
    int integrated = argc == 4 && !strcmp(argv[1],"integrated");
    int feed = argc == 4 && !strcmp(argv[1],"feed");
    int calendar = argc == 3 && !strcmp(argv[1],"calendar");
    if (integrated) {
       expect_ok = 1; ecore_timer_add(0.3,exercise_integrated,NULL);
    } else if (feed) {
-      setenv("EFLMAIL_CALENDAR_FILE",argv[2],1); feed_url = argv[3];
+      setenv("BEACON_CALENDAR_FILE",argv[2],1); feed_url = argv[3];
       ecore_timer_add(0.3,exercise_feed,NULL);
    } else if (calendar) {
-      setenv("EFLMAIL_CALENDAR_FILE",argv[2],1);
+      setenv("BEACON_CALENDAR_FILE",argv[2],1);
       ecore_timer_add(0.3,exercise_calendar,NULL);
    } else {
       if (argc != 4 || strcmp(argv[1], "compose")) return 2;
@@ -147,7 +147,7 @@ EAPI_MAIN int elm_main(int argc, char **argv)
       if (!mkdtemp(compose_directory)) return 1;
       snprintf(compose_path,sizeof compose_path,"%s/accounts.sqlite",compose_directory);
       Eflmail_Store *store=NULL;if (eflmail_store_open(compose_path,&store)) return 1;
-      Eflmail_Stored_Account account={.label="Compose fixture",.provider=EFLMAIL_PROVIDER_IMAP,
+      Eflmail_Stored_Account account={.label="Compose fixture",.provider=BEACON_PROVIDER_IMAP,
          .username=app.account.username,.imap_host=app.account.imap_host,.imap_port=app.account.imap_port,.imap_tls=app.account.imap_tls,
          .smtp_host=app.account.smtp_host,.smtp_port=app.account.smtp_port,.smtp_tls=app.account.smtp_tls};
       if (eflmail_store_account_add(store,&account,app.storage_id) || eflmail_store_close(store)) return 1;

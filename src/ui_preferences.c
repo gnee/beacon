@@ -17,7 +17,7 @@ struct Eflmail_Ui_Preferences {
 };
 struct Job { Eflmail_Ui_Preferences *owner;char *directory;int saving;Eflmail_Layout layout;const char *error; };
 static const char *content(Eflmail_Layout layout)
-{ return layout==EFLMAIL_LAYOUT_COLUMNS ? "version=1\nlayout=columns\n" : "version=1\nlayout=stacked\n"; }
+{ return layout==BEACON_LAYOUT_COLUMNS ? "version=1\nlayout=columns\n" : "version=1\nlayout=stacked\n"; }
 static int safe(const struct stat *st,int directory)
 { return (directory ? S_ISDIR(st->st_mode) : S_ISREG(st->st_mode)) && st->st_uid==getuid() && !(st->st_mode&0077); }
 static void work(void *data,Ecore_Thread *thread)
@@ -37,8 +37,8 @@ static void work(void *data,Ecore_Thread *thread)
       if (n<0) j->error="Could not read the view settings.";
       else {
          text[n]=0;
-         if ((size_t)n==strlen(content(EFLMAIL_LAYOUT_COLUMNS)) && !memcmp(text,content(EFLMAIL_LAYOUT_COLUMNS),(size_t)n)) j->layout=EFLMAIL_LAYOUT_COLUMNS;
-         else if ((size_t)n!=strlen(content(EFLMAIL_LAYOUT_STACKED)) || memcmp(text,content(EFLMAIL_LAYOUT_STACKED),(size_t)n)) j->error="View settings are invalid; using the default layout.";
+         if ((size_t)n==strlen(content(BEACON_LAYOUT_COLUMNS)) && !memcmp(text,content(BEACON_LAYOUT_COLUMNS),(size_t)n)) j->layout=BEACON_LAYOUT_COLUMNS;
+         else if ((size_t)n!=strlen(content(BEACON_LAYOUT_STACKED)) || memcmp(text,content(BEACON_LAYOUT_STACKED),(size_t)n)) j->error="View settings are invalid; using the default layout.";
       }
    } else {
       char *path=g_build_filename(j->directory,".ui.conf.XXXXXX",NULL);
@@ -82,12 +82,12 @@ static int launch(Eflmail_Ui_Preferences *p,int saving,Eflmail_Layout layout)
 Eflmail_Ui_Preferences *eflmail_ui_preferences_new(const char *directory,Eflmail_Ui_Preferences_Done done,void *data)
 {
    Eflmail_Ui_Preferences *p=calloc(1,sizeof *p);if (!p) return NULL;
-   p->directory=directory ? g_strdup(directory) : g_build_filename(g_get_user_data_dir(),"eflmail",NULL);p->done=done;p->data=data;
-   if (launch(p,0,EFLMAIL_LAYOUT_STACKED)) { g_free(p->directory);free(p);return NULL; }return p;
+   p->directory=directory ? g_strdup(directory) : g_build_filename(g_get_user_data_dir(),"beacon",NULL);p->done=done;p->data=data;
+   if (launch(p,0,BEACON_LAYOUT_STACKED)) { g_free(p->directory);free(p);return NULL; }return p;
 }
 int eflmail_ui_preferences_save(Eflmail_Ui_Preferences *p,Eflmail_Layout layout)
 {
-   if (!p || (layout!=EFLMAIL_LAYOUT_STACKED && layout!=EFLMAIL_LAYOUT_COLUMNS)) return -1;
+   if (!p || (layout!=BEACON_LAYOUT_STACKED && layout!=BEACON_LAYOUT_COLUMNS)) return -1;
    if (p->job) { p->pending=1;p->wanted=layout;return 0; }
    return launch(p,1,layout);
 }

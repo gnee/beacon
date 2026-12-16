@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_TRAY_H
-#define EFLMAIL_TRAY_H
+#ifndef BEACON_TRAY_H
+#define BEACON_TRAY_H
 
 /* Notification-area icon with two transports, chosen automatically:
  * org.kde.StatusNotifierItem over the session bus when a StatusNotifier

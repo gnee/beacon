@@ -2,7 +2,7 @@
 #include <glib.h>
 #include <string.h>
 #include <stdlib.h>
-typedef struct { char *ids[EFLMAIL_THREAD_IDS];size_t count,bytes; } Ids;
+typedef struct { char *ids[BEACON_THREAD_IDS];size_t count,bytes; } Ids;
 static void clear(Ids *s)
 { for (size_t i=0;i<s->count;i++) g_free(s->ids[i]);memset(s,0,sizeof *s); }
 static int atom(const char *start,const char *end)
@@ -25,7 +25,7 @@ static int identifier(const char *s,size_t n)
 static int parse(const char *text,size_t max,Ids *out)
 {
    if (!text) text="";
-   if (!max || max>EFLMAIL_THREAD_IDS || strnlen(text,EFLMAIL_THREAD_MAX+1)>EFLMAIL_THREAD_MAX) return -1;
+   if (!max || max>BEACON_THREAD_IDS || strnlen(text,BEACON_THREAD_MAX+1)>BEACON_THREAD_MAX) return -1;
    const char *p=text;
    while (*p) {
       while (*p==' ') p++;
@@ -58,7 +58,7 @@ int eflmail_thread_reply(const char *parent,const char *references,const char *p
    if (!reply || !chain) return -1;
    Ids p={0},r={0};unsigned note=0;
    if (parse(parent,1,&p)) note|=1;
-   if (references && *references) { if (parse(references,EFLMAIL_THREAD_IDS,&r)) note|=1; }
+   if (references && *references) { if (parse(references,BEACON_THREAD_IDS,&r)) note|=1; }
    else if (parse(prior,1,&r)) note|=1;
    /* Keep unique opaque ids. Do not equate local/domain spelling or case. */
    for (size_t i=0;i<r.count;i++) for (size_t j=i+1;j<r.count;) {
@@ -67,7 +67,7 @@ int eflmail_thread_reply(const char *parent,const char *references,const char *p
    if (p.count) {
       for (size_t i=0;i<r.count;) { if (!strcmp(r.ids[i],p.ids[0])) remove_id(&r,i);else i++; }
       size_t n=strlen(p.ids[0]);
-      while (r.count && (r.count==EFLMAIL_THREAD_IDS || r.bytes+n+r.count>EFLMAIL_THREAD_MAX)) { remove_id(&r,r.count>1 ? 1 : 0);note|=2; }
+      while (r.count && (r.count==BEACON_THREAD_IDS || r.bytes+n+r.count>BEACON_THREAD_MAX)) { remove_id(&r,r.count>1 ? 1 : 0);note|=2; }
       r.ids[r.count++]=g_strdup(p.ids[0]);r.bytes+=n;
    }
    *reply=join(&p);*chain=join(&r);if (warnings) *warnings=note;clear(&p);clear(&r);return 0;

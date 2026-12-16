@@ -11,7 +11,7 @@ import threading
 
 binary, xvfb, manager = sys.argv[1:4]
 BODY = b'From: peer@example.invalid\r\nSubject: Wizard account\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nWizard account body\r\n'
-with tempfile.TemporaryDirectory(prefix='eflmail-wizard-ca-') as certdir:
+with tempfile.TemporaryDirectory(prefix='beacon-wizard-ca-') as certdir:
     ca, key = Path(certdir)/'ca.pem', Path(certdir)/'key.pem'
     subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
                     '-keyout', str(key), '-out', str(ca), '-subj', '/CN=localhost',
@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory(prefix='eflmail-wizard-ca-') as certdir:
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(ca, key)
     for case in ('add', 'retry', 'register-failure', 'cancel'):
-        with tempfile.TemporaryDirectory(prefix='eflmail-wizard-') as directory, socket.socket() as listener:
+        with tempfile.TemporaryDirectory(prefix='beacon-wizard-') as directory, socket.socket() as listener:
             listener.bind(('127.0.0.1', 0));listener.listen(2);listener.settimeout(35)
             tb = Path(directory)/'tb';profile = tb/'profile';profile.mkdir(parents=True)
             (tb/'profiles.ini').write_text('[Profile0]\nIsRelative=1\nPath=profile\nDefault=1\n')

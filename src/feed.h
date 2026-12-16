@@ -1,5 +1,5 @@
-#ifndef EFLMAIL_FEED_H
-#define EFLMAIL_FEED_H
+#ifndef BEACON_FEED_H
+#define BEACON_FEED_H
 #include "calendar.h"
 typedef struct Eflmail_Feed Eflmail_Feed;
 /* Starts a cancellable worker; the UI loop never performs network or ICS parsing.

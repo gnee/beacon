@@ -1,16 +1,16 @@
-#ifndef EFLMAIL_RECIPIENTS_H
-#define EFLMAIL_RECIPIENTS_H
+#ifndef BEACON_RECIPIENTS_H
+#define BEACON_RECIPIENTS_H
 #include <stddef.h>
-#define EFLMAIL_RECIPIENT_MAX 100
-#define EFLMAIL_ADDRESS_FIELD_MAX 16384
+#define BEACON_RECIPIENT_MAX 100
+#define BEACON_ADDRESS_FIELD_MAX 16384
 /* Owned UTF-8 display names, ASCII SMTP addresses. Local-part case is preserved;
  * domain case/IDN normalized. No heuristic dot/plus/alias collapsing. */
 typedef struct { char *name,*address; } Eflmail_Mailbox;
-typedef struct { Eflmail_Mailbox rows[EFLMAIL_RECIPIENT_MAX];size_t count; } Eflmail_Address_List;
+typedef struct { Eflmail_Mailbox rows[BEACON_RECIPIENT_MAX];size_t count; } Eflmail_Address_List;
 typedef struct {
    Eflmail_Mailbox from;
    Eflmail_Address_List to,cc,bcc;
-   char *envelope[EFLMAIL_RECIPIENT_MAX];size_t count;
+   char *envelope[BEACON_RECIPIENT_MAX];size_t count;
 } Eflmail_Recipients;
 /* Outputs zeroed, assigned only on success. Error strings owned, contain no input
  * data. Blank fields allowed; malformed/unsupported syntax fails as a whole.
