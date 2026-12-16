@@ -1,5 +1,13 @@
 # Progress and handoff
 
+## Main executable rebuild after OAuth client change — 2026-12-16
+
+`meson test` rebuilt only test targets, so a running `build/beacon` still used
+the pre-change binary (16:51) and kept showing "registered Google desktop client
+ID". `meson compile -C build -j4` was rerun: exit0, `build/beacon` relinked at
+18:17 (/tmp/opencode/beacon-clientid-main-build.log). The user must close the
+old process and relaunch `./build/beacon` to pick up the default client ID.
+
 ## Delivered — public Desktop OAuth client ID, 2026-12-16
 
 Users no longer need to create a Google Cloud project or paste a client ID.
