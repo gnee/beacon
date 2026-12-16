@@ -56,7 +56,7 @@ typedef struct
 #define FIXTURE_COUNT(a) ((int)(sizeof (a) / sizeof ((a)[0])))
 
 static const Eflmail_FixtureMessage fixture_inbox[] = {
-   { "Welcome to eflmail", "Mail Team <team@example.org>", "2026-12-10 09:15",
+   { "Welcome to Beacon", "Mail Team <team@example.org>", "2026-12-10 09:15",
      "This is fixture data: no account and no network are used yet.\n"
      "Select a folder, then a message, to try the offline UI.", 0 },
    { "Weekly report", "Reports <reports@example.org>", "2026-12-09 18:02",
@@ -160,7 +160,7 @@ typedef struct
    Html_Job *html_job;
    struct { unsigned socket,plug,protocol;Ecore_Event_Handler *events[7];int visible; } embed;
    Evas_Object *reader_box,*reader_panes,*attachment_list,*html_area,*content_notice; int attachments_visible;
-   Evas_Object *html_controls,*html_status,*html_remote,*html_trust,*html_link,*html_link_target,*html_actions;
+   Evas_Object *html_banner_text,*html_controls,*html_status,*html_remote,*html_trust,*html_link,*html_link_target,*html_actions;
    Evas_Object *reader_more,*reader_advanced;
    Evas_Object *content_bar,*attachment_button,*html_button,*large_button,*attachment_window,*save_selector;
    size_t attachment_index; int attachment_open;
@@ -834,7 +834,7 @@ static void window_deleted(void *data, Evas *evas, Evas_Object *obj, void *event
    a->reply_button=a->reply_all_button=a->forward_button=NULL;reply_cancel();free(a->reply_identity);a->reply_identity=NULL;
    if (a->compose) evas_object_del(a->compose->win);
    if (a->calendar) evas_object_del(a->calendar->win);
-   history_clear(); a->html_controls=a->html_status=a->html_remote=a->html_trust=a->html_link=a->html_link_target=a->html_actions=NULL; a->reader_more=a->reader_advanced=NULL; a->pending_message_selection=NULL; a->attachment_list=a->reader_box=a->reader_panes=a->html_area=a->content_notice=NULL; a->reader=NULL; a->archive_button=a->remove_label_button=a->trash_button=NULL; free(a->label_feedback); a->label_feedback=NULL; a->attachment_button=a->html_button=a->large_button=a->seen_button=a->unread_label=NULL;
+   history_clear(); a->html_banner_text=a->html_controls=a->html_status=a->html_remote=a->html_trust=a->html_link=a->html_link_target=a->html_actions=NULL; a->reader_more=a->reader_advanced=NULL; a->pending_message_selection=NULL; a->attachment_list=a->reader_box=a->reader_panes=a->html_area=a->content_notice=NULL; a->reader=NULL; a->archive_button=a->remove_label_button=a->trash_button=NULL; free(a->label_feedback); a->label_feedback=NULL; a->attachment_button=a->html_button=a->large_button=a->seen_button=a->unread_label=NULL;
    eflmail_google_free(a->google); a->google=NULL;
    eflmail_connection_free(a->conn); a->conn = NULL;
 }
@@ -1448,7 +1448,7 @@ eflmail_ui_run(int argc, char **argv)
    ecore_con_init(); /* Ecore_Con needs its own init (also inits Ecore) */
 
    ui_common_callbacks=1;
-   win = elm_win_util_standard_add("eflmail", "Eflmail");
+   win = elm_win_util_standard_add("eflmail", "Beacon");
    elm_win_autodel_set(win, EINA_FALSE);
    evas_object_smart_callback_add(win,"delete,request",main_close_requested,&app);
    app.win = win;
@@ -1508,7 +1508,7 @@ eflmail_ui_run(int argc, char **argv)
    elm_box_align_set(app.welcome,0.5,0.5);
    elm_box_padding_set(app.welcome,0,18);
    Evas_Object *intro = elm_label_add(win);
-   elm_object_text_set(intro,"<b>Bienvenue dans eflmail</b><br/>Ajoutez un compte pour afficher vos messages.");
+   elm_object_text_set(intro,"<b>Bienvenue dans Beacon</b><br/>Ajoutez un compte pour afficher vos messages.");
    evas_object_show(intro); elm_box_pack_end(app.welcome,intro);
    app.add_account = elm_button_add(win);
    elm_object_text_set(app.add_account,"Ajouter un compte");eflmail_action_icon_set(app.add_account,"contact-new");

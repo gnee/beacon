@@ -39,7 +39,7 @@ def check(mode, record, output):
             failures.append(f"registered name: {record.get('register_calls')!r}")
         props = record.get("getall") or {}
         expected = {"Id": "eflmail", "Category": "Communications",
-                    "Title": "eflmail", "Status": "Active",
+                    "Title": "Beacon", "Status": "Active",
                     "IconName": "mail-unread", "Menu": "/StatusNotifierItem/menu"}
         for key, want in expected.items():
             if props.get(key) != want:

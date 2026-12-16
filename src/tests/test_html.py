@@ -79,7 +79,7 @@ with tempfile.TemporaryDirectory(prefix='eflmail-html-') as tmp,http.server.Thre
         before=len(requests)
         capture=str(pathlib.Path(capture_dir,'html-default.png')) if capture_dir and scenario in ('once','capture') else '-'
         if embedded:
-            cmd=[sys.argv[2],'-a','-s','-screen 0 1600x1100x24',sys.executable,
+            cmd=[sys.argv[2],'-a','-s','-screen 0 1600x1300x24',sys.executable,
                  str(pathlib.Path(__file__).with_name('test_x11_ui.py')),sys.argv[3],
                  sys.argv[1],str(path),str(prefs)]
         else:cmd=([sys.argv[2],'-a'] if len(sys.argv)>2 else [])+[sys.argv[1],str(path),str(prefs),scenario,capture]

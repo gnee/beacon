@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Beacon
+GenericName=Mail and Calendar
+Comment=Read mail and manage your calendar
+Exec=eflmail
+Icon=mail-unread
+Terminal=false
+StartupNotify=true
+StartupWMClass=eflmail
+Categories=Network;Email;Office;

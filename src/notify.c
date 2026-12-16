@@ -303,7 +303,7 @@ static int default_deliver(void *data,const Eflmail_Notify_Message *message,unsi
    if (!msg) { g_free(summary); g_free(subject); g_free(account); g_free(body); return -1; }
    Eldbus_Message_Iter *iter=eldbus_message_iter_get(msg);
    int bad=!iter ||
-      !eldbus_message_iter_basic_append(iter,'s',"eflmail") ||
+      !eldbus_message_iter_basic_append(iter,'s',"Beacon") ||
       !eldbus_message_iter_basic_append(iter,'u',0u) ||
       !eldbus_message_iter_basic_append(iter,'s',"mail-unread") ||
       !eldbus_message_iter_basic_append(iter,'s',summary ? summary : "New message") ||

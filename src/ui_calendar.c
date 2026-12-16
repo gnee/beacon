@@ -189,7 +189,7 @@ Eflmail_Calendar_Ui *eflmail_calendar_open(Evas_Object *parent, const char *path
 {
    Eflmail_Calendar_Ui *c = calloc(1,sizeof *c); if (!c) return NULL;
    c->closed = closed; c->data = data;
-   c->win = elm_win_add(parent,"calendar",ELM_WIN_BASIC); elm_win_title_set(c->win,"Calendar — Eflmail");
+   c->win = elm_win_add(parent,"calendar",ELM_WIN_BASIC); elm_win_title_set(c->win,"Calendar — Beacon");
    elm_win_autodel_set(c->win,EINA_TRUE); evas_object_event_callback_add(c->win,EVAS_CALLBACK_DEL,destroyed,c);
    Evas_Object *box = elm_box_add(c->win); evas_object_size_hint_weight_set(box,EVAS_HINT_EXPAND,EVAS_HINT_EXPAND);
    elm_win_resize_object_add(c->win,box); evas_object_show(box);

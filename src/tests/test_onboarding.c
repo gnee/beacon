@@ -8,7 +8,7 @@ static const char *scenario, *configuration;
 static void no_demo_rows(void)
 {
    CHECK(app.mode == UI_ACCOUNT);
-   CHECK(!strstr(elm_entry_entry_get(app.reader),"Welcome to eflmail"));
+   CHECK(!strstr(elm_entry_entry_get(app.reader),"Welcome to Beacon"));
    CHECK(!strstr(elm_entry_entry_get(app.reader),"Unfinished draft body"));
    CHECK(!strstr(elm_object_text_get(app.status_label),"DEMO"));
 }
@@ -49,7 +49,7 @@ static Eina_Bool exercise(void *data)
       CHECK(app.mode == UI_DEMO && !app.live && !app.account_ready && !app.conn);
       CHECK(eina_list_count(elm_list_items_get(app.folder_list)) == 4);
       CHECK(strstr(elm_object_text_get(app.status_label),"DEMO"));
-      CHECK(strstr(elm_entry_entry_get(app.reader),"Welcome to eflmail"));
+      CHECK(strstr(elm_entry_entry_get(app.reader),"Welcome to Beacon"));
       if (getenv("EFLMAIL_UI_SCREENSHOTS")) {
          int h; evas_object_geometry_get(app.messages,NULL,NULL,NULL,&h); CHECK(h > 500);
       }

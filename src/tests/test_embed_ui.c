@@ -31,8 +31,14 @@ static Eina_Bool exercise(void *data)
       elm_genlist_item_class_free(klass);
       content_set(99,fixture); eflmail_content_unref(fixture); fixture=NULL;
       render_message(&app.live_messages[0],"Synthetic embedded reader fixture");
-      evas_object_resize(app.win,1600,1000);
+      /* Keep the fixture's link at CSS y=250 visible below native chrome. */
+      evas_object_resize(app.win,1600,1200);
       on_html(NULL,NULL,NULL); CHECK(app.html_job && app.html_job->socket_id);
+      CHECK(app.html_banner_text && evas_object_visible_get(app.html_banner_text));
+      CHECK(strstr(elm_object_text_get(app.html_banner_text),"Beacon blocks remote images"));
+      Eina_List *chrome=elm_box_children_get(app.reader_box);
+      CHECK(eina_list_data_get(eina_list_prev(eina_list_data_find_list(chrome,app.reader_panes)))==app.html_controls);
+      eina_list_free(chrome);
       phase=1; ticks=0;
    } else if (lifecycle && phase==1 && ticks>20 && html_embed.plug && !elm_object_disabled_get(app.html_remote)) {
       on_account_clicked(&app,NULL,NULL);
@@ -51,6 +57,11 @@ static Eina_Bool exercise(void *data)
    } else if (!lifecycle && phase==1) {
       if (ticks==30 && html_embed.plug) {
          CHECK(ecore_x_window_parent_get(html_embed.plug)==html_embed.socket);
+         int banner_y,banner_h,html_y;
+         evas_object_geometry_get(app.html_banner_text,NULL,&banner_y,NULL,&banner_h);
+         evas_object_geometry_get(app.reader_panes,NULL,&html_y,NULL,NULL);
+         CHECK(banner_h>0 && banner_y+banner_h<=html_y);
+         CHECK(evas_object_visible_get(app.html_remote));
          snapshot_window(app.win,"html-embedded");
       }
       if (!app.html_job && !html_workers) {

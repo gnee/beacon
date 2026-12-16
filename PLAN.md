@@ -651,3 +651,8 @@ claiming the daily-use delivery ready; they are not search dependencies.
   keyboard-accessible saved-account actions. Baseline12 errors becomes0 without
   suppressing logs. Final full108/108 and strict ASan/UBSan2/2 pass, exit0;
   startup/restart/reconnect reject focus errors and native row focus is checked.
+
+- [x] Use Beacon for the visible product name while preserving existing accounts,
+  cached data, credential grants and compatible executable/desktop identifiers.
+  Add a native remote-image privacy banner with Load images directly above the
+  protected HTML view, including offline and already-authorized states.

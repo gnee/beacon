@@ -1,5 +1,51 @@
 # Progress and handoff
 
+## Final gates completed — Beacon branding and protected HTML banner, 2026-12-16
+
+The interrupted full gate was re-run on the exact frozen source (314-path
+manifest /tmp/opencode/beacon-brand-source-manifest.txt, byte-identical before
+and after the run): `meson test -C build --print-errorlogs` 108/108, exit0, in
+/tmp/opencode/beacon-brand-final-full.log. Targeted `html-embedded` 1/1 exit0
+(/tmp/opencode/beacon-html-targeted-final.log) and strict ASan/UBSan
+`html-embed-lifecycle` 1/1 exit0 (/tmp/opencode/beacon-asan-final.log), with
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1:abort_on_error=1 and
+UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1, retaining the known EFL leak
+exclusion. No failure was hidden, retried away or excluded. Only PLAN.md and
+this handoff text changed after the gates; runtime source is exactly the
+verified tree. No live account, GUI or draft data was operated; no push.
+
+## Stopped at user request — Beacon branding and protected HTML banner, 2026-12-16
+
+Latest user request is implemented independently on feature/beacon-brand-banner
+in /home/gnee/sources/beacon-brand-codex, based on 6a4e7cb. Visible main, compose,
+calendar and search titles, welcome text, tray title, notifications and desktop
+launcher now use Beacon. Keep the executable, window IDs, application bus IDs,
+storage directories and credential grants under their existing eflmail names.
+README explains this compatibility choice. No actual accounts or GUI operated.
+
+The native privacy banner is last in HTML controls, immediately above the
+protected HTML view, and contains the existing Load images action. Its text
+reflects default blocking, offline blocking and per-message remote-image consent.
+Engine policy and explicit consent behavior are unchanged. Embedded fixtures
+check banner ordering, geometry, visibility, state text and existing safety cases.
+
+Other requested reader/table/offline-read changes remain unfinished and preserved
+in /home/gnee/sources/eflmail-ui-codex, feature/codex-reader-actions-table;
+BODYSTRUCTURE prototype remains in /home/gnee/sources/eflmail-metadata-codex.
+They are not part of this independently deliverable change. Read-intents store
+foundation targeted read-intents + folder-directory2/2 passes after correcting
+wire_name SQL; it is not wired into the application or delivered to original.
+Do not overwrite these clones or mistake their partial source for release code.
+
+Compilation passed (exit0), /tmp/beacon-brand-build.log. First full gate was
+interrupted intentionally after46 passes to correct the embedded fixture viewport:
+the new banner pushed its fixed CSS y=250 link below the old visible region.
+Increase the synthetic window/display height, keep all pointer/security checks,
+and use the native compact frame style. Visual capture initially passed once and
+blocked-again, then exposed this optin fixture failure. No failure hidden/retried.
+ASan/UBSan lifecycle1/1 passed before the compact-style adjustment. Re-run the
+HTML cases, lifecycle sanitizer and complete suite on final source before delivery.
+
 ## Delivered — startup node_get focus errors, 2026-12-16
 
 Investigating user-reported startup focus-manager errors in isolated UI clone
@@ -5522,3 +5568,10 @@ and complete108-test suite pass, exit0. Targeted strict ASan/UBSan tray-sni and
 multi-ui pass2/2 on the exact combined tree. All UI feature files are unchanged
 from its prior strict8 gate. Frozen source manifest verified after tests. Logs
 and original-repo fast-forward rendezvous are in the integration handoff above.
+
+User requested "arrete toi là" on 2026-12-16. Work stopped immediately.
+Modifications are retained uncommitted in /home/gnee/sources/beacon-brand-codex;
+original /home/gnee/sources/eflmail has not been merged or rebuilt for this change.
+Latest targeted results: /tmp/beacon-brand-html-targeted2.log and
+/tmp/beacon-brand-asan2.log. Final complete suite remains required before commit.
+No test process remains active. Resume only on user instruction.

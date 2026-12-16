@@ -45,7 +45,7 @@ static void html_controls_show(void)
       evas_object_size_hint_align_set(app.html_actions,EVAS_HINT_FILL,0.5);
       Evas_Object *actions[]={app.html_remote,app.html_trust,app.html_link};
       for (size_t i=0;i<3;i++) elm_box_unpack(app.html_controls,actions[i]);
-      elm_box_pack_end(app.html_actions,app.html_remote); elm_box_pack_end(app.html_actions,app.html_trust);
+      elm_box_pack_end(app.html_actions,app.html_trust);
       elm_box_pack_end(app.html_controls,app.html_actions); evas_object_show(app.html_actions);
       app.html_link_target=elm_label_add(app.win); elm_label_line_wrap_set(app.html_link_target,ELM_WRAP_MIXED);
       evas_object_size_hint_weight_set(app.html_link_target,EVAS_HINT_EXPAND,0);
@@ -54,12 +54,25 @@ static void html_controls_show(void)
       evas_object_size_hint_weight_set(app.html_status,EVAS_HINT_EXPAND,0);
       evas_object_size_hint_align_set(app.html_status,EVAS_HINT_FILL,0.5);
       elm_box_pack_end(app.html_controls,app.html_status); evas_object_show(app.html_status);
+      Evas_Object *banner=elm_frame_add(app.html_controls);
+      elm_object_style_set(banner,"pad_small");
+      evas_object_size_hint_weight_set(banner,EVAS_HINT_EXPAND,0);
+      evas_object_size_hint_align_set(banner,EVAS_HINT_FILL,.5);
+      Evas_Object *line=elm_box_add(banner);elm_box_horizontal_set(line,EINA_TRUE);elm_box_padding_set(line,8,0);
+      elm_object_content_set(banner,line);evas_object_show(line);
+      app.html_banner_text=elm_label_add(line);elm_label_line_wrap_set(app.html_banner_text,ELM_WRAP_WORD);
+      evas_object_size_hint_weight_set(app.html_banner_text,EVAS_HINT_EXPAND,0);
+      evas_object_size_hint_align_set(app.html_banner_text,EVAS_HINT_FILL,.5);
+      elm_box_pack_end(line,app.html_banner_text);evas_object_show(app.html_banner_text);
+      elm_box_pack_end(line,app.html_remote);
+      elm_box_pack_end(app.html_controls,banner);evas_object_show(banner);
    }
    elm_box_unpack(app.html_actions,app.html_link); evas_object_hide(app.html_link);
    elm_box_unpack(app.html_controls,app.html_link_target); evas_object_hide(app.html_link_target);
    elm_check_state_set(app.html_trust,EINA_FALSE);
    elm_object_disabled_set(app.html_remote,EINA_TRUE); elm_object_disabled_set(app.html_trust,EINA_TRUE); elm_object_disabled_set(app.html_link,EINA_TRUE);
    elm_object_text_set(app.html_status,"Preparing protected HTML reader…");
+   elm_object_text_set(app.html_banner_text,"Beacon blocks remote images for your security and privacy.");
    elm_box_pack_before(app.reader_box,app.html_controls,app.reader_panes); evas_object_show(app.html_controls);
 }
 static void html_feedback(void *data,Ecore_Thread *thread,void *message)
@@ -111,6 +124,13 @@ static void html_feedback(void *data,Ecore_Thread *thread,void *message)
       elm_box_unpack(app.html_controls,app.html_link_target); evas_object_hide(app.html_link_target);
       elm_box_unpack(app.html_actions,app.html_link); evas_object_hide(app.html_link);
    }
+   elm_object_text_set(app.html_banner_text,flags[2] ? "Beacon blocks remote images while offline." : flags[1] ?
+      "Remote images are allowed for this message. Other remote content remains blocked." :
+      "Beacon blocks remote images for your security and privacy.");
+#ifdef EFLMAIL_HTML_TEST_CHECK
+   EFLMAIL_HTML_TEST_CHECK(strstr(elm_object_text_get(app.html_banner_text),
+      flags[2] ? "while offline" : flags[1] ? "allowed for this message" : "Beacon blocks remote images"));
+#endif
    elm_object_disabled_set(app.html_remote,!flags[0] || flags[1] || flags[2]);
    elm_object_disabled_set(app.html_trust,!flags[0] || !flags[4]);
    elm_check_state_set(app.html_trust,flags[3]);

@@ -1,4 +1,4 @@
-# eflmail
+# Beacon
 
 A C/Elementary mail and calendar client: independent accounts, Google OAuth or
 generic IMAP, complete paged history, persistent/offline bodies, MIME attachments
@@ -15,6 +15,10 @@ and single-instance relaunch. D2a records comparative measurements and budgets.
 The first daily-use delivery follows the approved order in [PLAN.md](PLAN.md).
 Its [workflow acceptance checklist](docs/daily-use-acceptance.md) distinguishes
 delivered foundations from remaining sending, account and desktop work.
+
+The application is now named **Beacon**. Existing data directories, protected
+account grants and the `eflmail` executable/internal identifiers are retained for
+compatibility, so the rename keeps configured accounts and cached messages.
 
 ## Build and run
 

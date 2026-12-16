@@ -60,6 +60,7 @@ static void tray_menu_show(int x_root, int y_root)
    tray_menu_close();
    Evas_Object *win = elm_win_add(NULL, "Eflmail", ELM_WIN_UTILITY);
    if (!win) return;
+   elm_win_title_set(win,"Beacon");
    elm_win_override_set(win, EINA_TRUE);
    elm_win_borderless_set(win, EINA_TRUE);
    elm_win_autodel_set(win, EINA_FALSE);

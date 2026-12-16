@@ -447,7 +447,7 @@ static void link_clicked(void *data,Evas_Object *obj,void *event)
    if (c->link_dialog) { elm_win_raise(c->link_dialog);return; }
    Evas_Object *dialog=elm_win_add(c->win,"compose-link",ELM_WIN_DIALOG_BASIC);
    if (!dialog) { show_status(c,"Could not open the link dialog.");return; }
-   elm_win_title_set(dialog,"Insert link — Eflmail");elm_win_autodel_set(dialog,EINA_TRUE);
+   elm_win_title_set(dialog,"Insert link — Beacon");elm_win_autodel_set(dialog,EINA_TRUE);
    c->link_dialog=dialog;
    evas_object_event_callback_add(dialog,EVAS_CALLBACK_DEL,link_dialog_deleted,c);
    Evas_Object *box=elm_box_add(dialog);evas_object_size_hint_weight_set(box,EVAS_HINT_EXPAND,EVAS_HINT_EXPAND);
@@ -494,7 +494,7 @@ Eflmail_Compose *eflmail_compose_open(Evas_Object *parent, const Eflmail_Account
    }
    c->closed = closed; c->data = data;c->send_allowed=a && a->smtp_host;
    c->win = elm_win_add(parent, "compose", ELM_WIN_BASIC);
-   elm_win_title_set(c->win, "Compose — Eflmail"); elm_win_autodel_set(c->win, EINA_FALSE);
+   elm_win_title_set(c->win, "Compose — Beacon"); elm_win_autodel_set(c->win, EINA_FALSE);
    evas_object_smart_callback_add(c->win,"delete,request",close_clicked,c);
    evas_object_event_callback_add(c->win, EVAS_CALLBACK_DEL, destroyed, c);
    Evas_Object *box = elm_box_add(c->win);

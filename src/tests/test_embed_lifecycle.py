@@ -12,7 +12,7 @@ with tempfile.TemporaryDirectory(prefix='eflmail-embed-lifecycle-') as tmp:
     bundle=root/'bundle.json'
     bundle.write_text(json.dumps({'html':'<p>Synthetic lifecycle</p><!-- embedded-test-case:once -->',
         'images':[],'account':'a'*32,'sender':'fixture@example.invalid','offline':False}))
-    command=[sys.argv[2],'-a','-s','-screen 0 1600x1100x24',sys.executable,
+    command=[sys.argv[2],'-a','-s','-screen 0 1600x1300x24',sys.executable,
         str(pathlib.Path(__file__).with_name('test_x11_ui.py')),sys.argv[3],
         sys.argv[1],str(bundle),str(prefs),'--lifecycle']
     code,stdout,stderr,metrics=run_monitored(command,env)

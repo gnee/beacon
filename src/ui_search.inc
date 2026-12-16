@@ -94,7 +94,7 @@ static void on_search_clicked(void *data,Evas_Object *obj,void *event)
    (void)data; (void)obj; (void)event;
    if (app.search_window) { evas_object_show(app.search_window); elm_win_activate(app.search_window); return; }
    if (!app.history_state.scope.generation) { content_notice_set("Open a stored account folder before searching local history."); return; }
-   Evas_Object *win=elm_win_util_standard_add("eflmail-search","Eflmail — local folder search"); app.search_window=win;
+   Evas_Object *win=elm_win_util_standard_add("eflmail-search","Beacon — local folder search"); app.search_window=win;
    elm_win_autodel_set(win,EINA_TRUE); evas_object_event_callback_add(win,EVAS_CALLBACK_DEL,search_window_deleted,NULL);
    Evas_Object *box=elm_box_add(win); fill(box); elm_win_resize_object_add(win,box);
    Evas_Object *scope=elm_label_add(win); elm_label_line_wrap_set(scope,ELM_WRAP_MIXED);

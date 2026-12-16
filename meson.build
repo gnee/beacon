@@ -544,3 +544,6 @@ test('mail-table-ui',xvfb,args: ['-a','-s','-screen 0 1280x1024x24',python,files
 
 test_ui_preferences=executable('test_ui_preferences','src/tests/test_ui_preferences.c','src/ui_preferences.c',dependencies:[dep_ecore,dependency('glib-2.0'),dep_threads])
 test('ui-preferences',test_ui_preferences)
+
+# Keep desktop identifiers compatible with existing installations.
+install_data('data/eflmail.desktop', install_dir: get_option('datadir') / 'applications')

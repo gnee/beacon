@@ -233,7 +233,7 @@ static Eina_Bool sni_property_get(const Eldbus_Service_Interface *iface,
    (void)iface; (void)request; (void)error;
    if (!strcmp(name,"Id")) return eldbus_message_iter_basic_append(iter,'s',"eflmail");
    if (!strcmp(name,"Category")) return eldbus_message_iter_basic_append(iter,'s',"Communications");
-   if (!strcmp(name,"Title")) return eldbus_message_iter_basic_append(iter,'s',"eflmail");
+   if (!strcmp(name,"Title")) return eldbus_message_iter_basic_append(iter,'s',"Beacon");
    if (!strcmp(name,"Status")) return eldbus_message_iter_basic_append(iter,'s',"Active");
    if (!strcmp(name,"WindowId")) return eldbus_message_iter_basic_append(iter,'i',0);
    if (!strcmp(name,"Menu")) return eldbus_message_iter_basic_append(iter,'o',SNI_MENU_PATH);

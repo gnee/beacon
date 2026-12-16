@@ -35,7 +35,7 @@ def check(record, output):
         failures.append(f"only {len(notifications)} notifications were delivered")
         return failures
     item = notifications[0]
-    if item.get("app_name") != "eflmail":
+    if item.get("app_name") != "Beacon":
         failures.append(f"app_name is {item.get('app_name')!r}")
     if item.get("summary") != "Alice &lt;alice@example.invalid&gt;":
         failures.append(f"summary is not markup-escaped: {item.get('summary')!r}")
