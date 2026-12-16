@@ -38,7 +38,7 @@ static void multi_update(Eflmail_App *a)
 static char *multi_row_text(void *data,Evas_Object *obj,const char *part)
 {
    (void)obj;Account_Row *row=data;Eflmail_App *a=row->owner;
-   if (row->folder>=0) return !strcmp(part,"elm.text") ? escape_markup(row->folder<a->live_count ? a->live_folders[row->folder] : "Folder unavailable") : NULL;
+   if (row->folder>=0) return !strcmp(part,"elm.text") ? folder_label(row->folder<a->live_count ? a->live_folders[row->folder] : "Folder unavailable") : NULL;
    char *line;
    if (!strcmp(part,"elm.text")) line=g_strdup_printf("%s (%llu)",a->account.name ? a->account.name : a->account.username,(unsigned long long)a->cache_stats.account_unread);
    else if (!strcmp(part,"elm.text.sub")) line=g_strdup_printf("Cached, partial%s — %s",a->offline_mode || a->unread_stale ? ", stale" : "",*a->connection_error ? a->connection_error : a->connection_status);

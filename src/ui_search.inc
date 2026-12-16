@@ -100,7 +100,7 @@ static void on_search_clicked(void *data,Evas_Object *obj,void *event)
    Evas_Object *scope=elm_label_add(win); elm_label_line_wrap_set(scope,ELM_WRAP_MIXED);
    evas_object_size_hint_align_set(scope,EVAS_HINT_FILL,0.5);
    const char *folder=app.current_folder>=0 && app.current_folder<app.live_count ? app.live_folders[app.current_folder] : "Current folder";
-   char *safe=escape_markup(folder); elm_object_text_set(scope,safe ? safe : "Current folder"); free(safe);
+   char *safe=folder_label(folder); elm_object_text_set(scope,safe ? safe : "Current folder"); free(safe);
    elm_box_pack_end(box,scope); evas_object_show(scope);
    app.search_entry=elm_entry_add(win); elm_entry_single_line_set(app.search_entry,EINA_TRUE); elm_entry_scrollable_set(app.search_entry,EINA_TRUE);
    elm_object_part_text_set(app.search_entry,"guide","Subject or sender in local history");

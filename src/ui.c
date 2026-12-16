@@ -21,6 +21,7 @@ typedef struct Html_Job Html_Job;
 #include "ui_contacts.h"
 #include "reply_work.h"
 #include "recipients.h"
+#include "imap.h"
 #include "ui_calendar.h"
 #include "tray.h"
 #include <Ecore_File.h>
@@ -288,6 +289,13 @@ escape_markup(const char *s)
    }
    *d = '\0';
    return out;
+}
+
+/* Decode only at the UI boundary, then escape Elementary markup. */
+static char *folder_label(const char *name)
+{
+   char *decoded=eflmail_imap_mailbox_label(name);
+   char *safe=escape_markup(decoded ? decoded : name);free(decoded);return safe;
 }
 
 /* ---- Callbacks ---- */
@@ -868,7 +876,7 @@ conn_on_folders(void *data, const char **names, int count)
    elm_list_clear(a->folder_list);
    for (i = 0; i < a->live_count; i++)
    {
-      char *name = escape_markup(a->live_folders[i]);
+      char *name = folder_label(a->live_folders[i]);
       elm_list_item_append(a->folder_list, name ? name : "(folder)", NULL, NULL,
                            on_folder_selected, (void *)(intptr_t)i);
       free(name);

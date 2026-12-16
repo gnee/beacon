@@ -2,6 +2,7 @@
 
 #include <Eina.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int failures = 0;
@@ -256,11 +257,35 @@ test_literal_edges_and_limits(void)
    }
 }
 
+static void test_mailbox_labels(void)
+{
+   const char *cases[][2]={
+      {"Messages envoy&AOk-s","Messages envoyés"},
+      {"Corbeille","Corbeille"},{"Drafts &- notes + stuff","Drafts & notes + stuff"},
+      {"~peter/mail/&U,BTFw-/&ZeVnLIqe-","~peter/mail/台北/日本語"},
+      {"Emoji &2D3eAA-","Emoji 😀"},{"Déjà UTF-8","Déjà UTF-8"},
+      {"&AOk-/&APY-","é/ö"},{"", ""},
+   };
+   for (size_t i=0;i<sizeof cases/sizeof cases[0];i++) {
+      char *label=eflmail_imap_mailbox_label(cases[i][0]);
+      CHECK(label && !strcmp(label,cases[i][1]),"mailbox label case %zu",i);free(label);
+   }
+   const char *bad[]={"A & B","&AOk","&A-","&AA-","&AAA-","&AAo-","&AOl-","&2AA-","&3AA-","&2AAAAA-","&AOk=-","&//8-"};
+   for (size_t i=0;i<sizeof bad/sizeof bad[0];i++) {
+      char *label=eflmail_imap_mailbox_label(bad[i]);
+      CHECK(label && !strcmp(label,bad[i]),"invalid mailbox stays unchanged %zu",i);free(label);
+   }
+   char *long_label=eflmail_imap_mailbox_label("&U,BTF1PwUxdT8FMXU,BTF1PwUxdT8FMXU,BTF1PwUxdT8FMXU,BTF1PwUxdT8FMXU,BTF1PwUxdT8FMXU,BTF1PwUxdT8FMXU,BTF1PwUxc-");
+   CHECK(long_label && !strcmp(long_label,"台北台北台北台北台北台北台北台北台北台北台北台北台北台北台北台北台北台北台北台北"),"UTF-8 expansion can exceed encoded length");free(long_label);
+   CHECK(!eflmail_imap_mailbox_label(NULL),"NULL mailbox label");
+}
+
 int
 main(void)
 {
    eina_init();
 
+   test_mailbox_labels();
    test_literal_edges_and_limits();
    test_tagged_ok();
    test_untagged_numbered();

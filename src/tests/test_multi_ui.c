@@ -39,7 +39,7 @@ static void seed(void)
    char *key=g_compute_checksum_for_string(G_CHECKSUM_SHA256,profile,-1);CHECK(!eflmail_store_imap_account(store,key,&account,ids[2]));free(key);
    CHECK(!eflmail_store_account_profile(store,ids[2],profile,NULL));
    for (unsigned i=0;i<3;i++) {
-      seed_box(store,ids[i],i);const char *names[]={"INBOX","Unvisited <notes>"};
+      seed_box(store,ids[i],i);const char *names[]={"INBOX","Messages envoy&AOk-s <notes>"};
       CHECK(!eflmail_store_folder_directory_set(store,ids[i],names,2,NULL));
    }
    if (network_mode()) {
@@ -153,6 +153,12 @@ static Eina_Bool exercise(void *data)
       CHECK(a->account_node!=b->account_node && a->body_cache!=b->body_cache && a->folder_list!=b->folder_list);
       CHECK(a->history_state.scope.uidvalidity!=b->history_state.scope.uidvalidity);
       CHECK(elm_genlist_item_expanded_get(a->account_node) && elm_genlist_item_subitems_count(a->account_node)==2);
+      CHECK(!strcmp(a->live_folders[1],"Messages envoy&AOk-s <notes>"));
+      const Eina_List *folder_items=elm_list_items_get(a->folder_list);
+      CHECK(strstr(elm_object_item_text_get(eina_list_nth(folder_items,1)),"Messages envoyés"));
+      Account_Row *sent_row=elm_object_item_data_get(eina_list_nth(elm_genlist_item_subitems_get(a->account_node),1));
+      char *sent_label=multi_row_text(sent_row,multi.tree,"elm.text");
+      CHECK(sent_label && !strcmp(sent_label,"Messages envoyés &lt;notes&gt;"));free(sent_label);
       int tw=0,th=0,mw=0,mh=0;evas_object_geometry_get(multi.tree,NULL,NULL,&tw,&th);evas_object_geometry_get(app.messages,NULL,NULL,&mw,&mh);
       CHECK(tw>150 && th>200 && mw>150 && mh>100);snapshot();
       select_view(0);phase=1;

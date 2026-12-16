@@ -5058,3 +5058,18 @@ for a hidden account's editor; window_deleted sets root state and frees the
 tray menu once. sessions.c joined every fixture that compiles ui.c and
 tray_sources joined the new UI fixtures. Full merged suite 104/104 before the
 merge commit. No push; combined C1/C4 desktop acceptance remains open.
+
+## Folder labels — 2026-12-16
+
+Display-only modified UTF-7 decoding now fixes encoded Sent names in the folder
+list, concurrent account sidebar and search scope. Raw server names/cache keys
+remain unchanged. Tests cover accented/CJK/emoji names, ampersands, malformed
+encoding, expansion and label escaping after restart. Combined final working
+source (also containing the Google setup fix) compiled and passed 105/105 normal
+tests and 7/7 strict targeted ASan/UBSan tests, exit0. Logs:
+/tmp/eflmail-sent-google-ready-{tests,asan-tests}.log; source manifest
+/tmp/eflmail-sent-google-ready-source.json matches all267 source/build files.
+Memory checks exclude known EFL leak reporting. No live mail was accessed.
+Next: commit the independently tested Google setup change and finish native
+message columns/action icons in the separate UI clone.
+

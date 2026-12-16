@@ -54,3 +54,8 @@ Schema 9 adds a transactional folder inventory to schema 8's account preferences
 and selected-account reference. Migration preserves cached messages, drafts and
 submission guards. See [sessions.md](sessions.md) for transport ownership and
 local validation. Physical-desktop and live-account acceptance remain separate.
+
+Mailbox labels are decoded from IMAP modified UTF-7 for display, including Sent
+names such as `envoy&AOk-s`. The exact server name remains the protocol and cache
+key. Malformed names are displayed unchanged and markup is escaped. See
+[RFC 3501 section 5.1.3](https://www.rfc-editor.org/rfc/rfc3501.html#section-5.1.3).
