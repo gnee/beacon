@@ -84,6 +84,7 @@ static void tray_menu_show(int x_root, int y_root)
    evas_object_move(win, x_root, y_root);
    evas_object_show(win);
    elm_win_activate(win);
+   fprintf(stderr,"tray: menu window shown at %d,%d\n",x_root,y_root);
    primary_app.tray_menu = win;
 }
 

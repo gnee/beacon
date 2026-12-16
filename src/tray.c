@@ -260,20 +260,14 @@ static Eina_Bool sni_property_get(const Eldbus_Service_Interface *iface,
    return EINA_FALSE;
 }
 
-static Eldbus_Message *sni_dispatch_toggle(const Eldbus_Service_Interface *iface,
-   const Eldbus_Message *message)
-{
-   Eflmail_Tray *tray=eldbus_service_object_data_get(iface,"tray");
-   if (tray&&tray->toggle) tray->toggle(tray->data);
-   return eldbus_message_method_return_new(message);
-}
-
 static Eldbus_Message *sni_dispatch_menu(const Eldbus_Service_Interface *iface,
    const Eldbus_Message *message)
 {
    Eflmail_Tray *tray=eldbus_service_object_data_get(iface,"tray");
    int x=0,y=0;
    if (!eldbus_message_arguments_get(message,"ii",&x,&y)) x=y=-1;
+   fprintf(stderr,"tray: %s x=%d y=%d\n",
+      eldbus_message_member_get(message) ? eldbus_message_member_get(message) : "menu",x,y);
    if (tray&&tray->activate) tray->activate(tray->data,x,y);
    return eldbus_message_method_return_new(message);
 }

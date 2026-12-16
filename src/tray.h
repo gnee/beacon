@@ -11,7 +11,8 @@ typedef struct _Eflmail_Tray Eflmail_Tray;
 
 /* Right click / ContextMenu: open the icon menu at the given coordinates. */
 typedef void (*Eflmail_Tray_Activate)(void *data,int x_root,int y_root);
-/* Left click / Activate: show or hide the application window. */
+/* Left click on the XEmbed icon: show or hide the application window. The
+ * StatusNotifierItem transport opens the menu instead and never calls this. */
 typedef void (*Eflmail_Tray_Toggle)(void *data);
 /* The manager or watcher went away after having shown the icon. */
 typedef void (*Eflmail_Tray_Closed)(void *data);
