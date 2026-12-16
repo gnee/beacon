@@ -39,4 +39,8 @@ int eflmail_imap_parser_next(Eflmail_Imap_Parser *p,
                              Eflmail_Imap_Response *out);
 void eflmail_imap_response_free(Eflmail_Imap_Response *r);
 
+/* Owned display label: decode IMAP modified UTF-7 to UTF-8. Invalid encodings
+ * remain unchanged. Never use the label as a protocol name or storage key. */
+char *eflmail_imap_mailbox_label(const char *name);
+
 #endif

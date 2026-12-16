@@ -20,9 +20,19 @@ rejected. The discovery worker performs no IMAP login or SMTP submission. After
 saving and registering the profile, the normal account session connects over
 verified TLS. Closing setup cancels discovery without registering a new account.
 
-Google addresses use **Sign in with Google** and the existing protected grant.
-A Google password is never persisted as a generic IMAP password. Google client
-configuration and existing grant controls remain in Advanced settings.
+Gmail/googlemail addresses show **Continue with Google** instead of a password
+field. The primary action opens browser sign-in, including when retrying a saved
+account; Google Workspace discovery follows the same flow. Progress and errors
+remain visible in the dialog. Saved-account connection controls remain in Advanced.
+A Google password is never persisted as a generic IMAP password.
+
+When another Google account is already configured, setup can reuse its protected
+OAuth application registration (client ID and client secret). This lookup runs on
+a worker and validates its saved identity. The existing account's refresh token
+is never copied or refreshed for the new account: each account receives its own
+browser consent and grant. Explicit client configuration in Advanced takes
+priority. The first Google account still requires an application registration.
+Retrying an existing account preserves its account ID and cached mail.
 
 The supported generic setup uses implicit SSL/TLS for both IMAP and SMTP,
 password authentication, and the same complete email address as both usernames

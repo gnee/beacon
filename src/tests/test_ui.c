@@ -54,7 +54,7 @@ exercise(void *data)
       {
          int w, h;
          evas_object_geometry_get(app.messages, NULL, NULL, &w, &h);
-         if (getenv("EFLMAIL_UI_SCREENSHOTS")) CHECK(w > 200 && h > 300);
+         if (getenv("EFLMAIL_UI_SCREENSHOTS")) CHECK(w > 200 && h > 150);
          fprintf(stderr, "Message area: %d x %d\n", w, h);
          CHECK(strstr(elm_entry_entry_get(app.reader), "Welcome to eflmail"));
          snapshot("offline-inbox");

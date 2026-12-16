@@ -20,7 +20,7 @@ static Eina_Bool exercise(void *data)
       app.mode=UI_ACCOUNT; app.live=app.account_ready=1; app.offline_mode=offline;
       memcpy(app.storage_id,account,33); app.selected_uid=99; app.message_count=1;
       app.live_messages[0]=(Eflmail_FixtureMessage){.uid=99,.subject=strdup("Synthetic embedded HTML"),.from=strdup(sender),.date=strdup("")};
-      Elm_Genlist_Item_Class *klass=elm_genlist_item_class_new(); klass->item_style="default"; klass->func.text_get=row_text;
+      Elm_Genlist_Item_Class *klass=elm_genlist_item_class_new(); klass->item_style="full"; klass->func.content_get=row_content;
       app.pending_message_selection=elm_genlist_item_append(app.messages,klass,&app.live_messages[0],NULL,ELM_GENLIST_ITEM_NONE,on_message_selected,&app.live_messages[0]);
       elm_genlist_item_class_free(klass);
       content_set(99,fixture); eflmail_content_unref(fixture); fixture=NULL;

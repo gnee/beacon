@@ -38,18 +38,28 @@ static void multi_update(Eflmail_App *a)
 static char *multi_row_text(void *data,Evas_Object *obj,const char *part)
 {
    (void)obj;Account_Row *row=data;Eflmail_App *a=row->owner;
-   if (row->folder>=0) return !strcmp(part,"elm.text") ? escape_markup(row->folder<a->live_count ? a->live_folders[row->folder] : "Folder unavailable") : NULL;
+   if (row->folder>=0) return !strcmp(part,"elm.text") ? folder_label(row->folder<a->live_count ? a->live_folders[row->folder] : "Folder unavailable") : NULL;
    char *line;
    if (!strcmp(part,"elm.text")) line=g_strdup_printf("%s (%llu)",a->account.name ? a->account.name : a->account.username,(unsigned long long)a->cache_stats.account_unread);
    else if (!strcmp(part,"elm.text.sub")) line=g_strdup_printf("Cached, partial%s — %s",a->offline_mode || a->unread_stale ? ", stale" : "",*a->connection_error ? a->connection_error : a->connection_status);
    else return NULL;
    char *safe=escape_markup(line);g_free(line);return safe;
 }
+static Evas_Object *multi_row_icon(void *data,Evas_Object *obj,const char *part)
+{
+   if (strcmp(part,"elm.swallow.icon")) return NULL;
+   Account_Row *row=data;
+   const char *name=row->folder<0 ? "mail-send-receive" : "folder";
+   if (row->folder>=0 && row->folder<row->owner->live_count &&
+       !strcasecmp(row->owner->live_folders[row->folder],"INBOX")) name="mail-inbox";
+   Evas_Object *icon=eflmail_ui_icon_add(obj,name);
+   return icon ? icon : eflmail_ui_icon_add(obj,row->folder<0 ? "network-server" : "folder");
+}
 static void multi_row_free(void *data,Evas_Object *obj) { (void)obj;free(data); }
 static Elm_Genlist_Item_Class *multi_row_class(int account)
 {
    Elm_Genlist_Item_Class *klass=elm_genlist_item_class_new();if (!klass) return NULL;
-   klass->item_style=account ? "double_label" : "default";klass->func.text_get=multi_row_text;klass->func.del=multi_row_free;return klass;
+   klass->item_style=account ? "double_label" : "default";klass->func.text_get=multi_row_text;klass->func.content_get=multi_row_icon;klass->func.del=multi_row_free;return klass;
 }
 static void multi_focus(Eflmail_App *a)
 {
@@ -377,7 +387,16 @@ static void multi_setup_done(void *data,const Eflmail_Google_Result *r,const cha
 static void multi_setup_begin(Eflmail_Google_Action action,const char *email,const char *client,const char *secret)
 {
    eflmail_google_free(multi.setup_google);multi.setup_google=NULL;multi.setup_owner=current_app;
-   Eflmail_Google_Options options=app.google_options;options.oauth.login_hint=email;options.oauth.client_id=client;options.oauth.client_secret=secret;
+   Eflmail_Google_Options options=app.google_options;options.oauth.login_hint=email;
+   if (client && *client) { options.oauth.client_id=client;options.oauth.client_secret=secret; }
+   else if (secret && *secret) options.oauth.client_secret=secret;
+   if (action==EFLMAIL_GOOGLE_AUTHORIZE && (!options.oauth.client_id || !*options.oauth.client_id)) {
+      if (app.google_email && strcasecmp(app.google_email,email)) options.client_source_id=app.storage_id;
+      else {
+         for (size_t i=0;i<multi.count;i++) if (multi.views[i]->google_email && strcasecmp(multi.views[i]->google_email,email)) { options.client_source_id=multi.views[i]->storage_id;break; }
+         if (!options.client_source_id && app.google_email) options.client_source_id=app.storage_id;
+      }
+   }
    char *error=NULL;google_busy(1);
    multi.setup_google=eflmail_google_start(&options,action,multi_setup_done,current_app,&error);
    if (!multi.setup_google) { google_busy(0);conn_on_status(current_app,error ? error : "Could not start Google setup.");wizard_status(current_app,error ? error : "Could not start Google setup.");free(error); }

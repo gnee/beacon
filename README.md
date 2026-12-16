@@ -233,3 +233,8 @@ Storage tests use actual temporary databases with synthetic records, including
 process interruption, restart, migration, cancellation and account isolation.
 
 MIME reading, retrieval bounds and attachment actions: [docs/mime.md](docs/mime.md).
+
+The message list uses five columns: attachment indicator, subject, read/unread,
+correspondent and local date. It sits above the resizable reading pane. Principal
+actions use icons from the current Elementary theme while keeping their labels;
+full row values and download availability remain available in tooltips.

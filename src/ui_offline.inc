@@ -28,11 +28,11 @@ static void cache_status(const char *error)
       (unsigned long long)app.cache_stats.pending,(unsigned long long)app.cache_stats.blocked,app.cache_paused ? " — paused" : app.cache_failed ? " — retry needed" : "");
    size_t used=strlen(line);
    if (app.cache_stats.account_wanted && used<sizeof line)
-      snprintf(line+used,sizeof line-used,"\nAccount offline selection: %llu/%llu ready; %llu pending, %llu unavailable",
+      snprintf(line+used,sizeof line-used," — Account offline selection: %llu/%llu ready; %llu pending, %llu unavailable",
          (unsigned long long)app.cache_stats.account_available,(unsigned long long)app.cache_stats.account_wanted,
          (unsigned long long)app.cache_stats.account_pending,(unsigned long long)app.cache_stats.account_blocked);
    char *safe=escape_markup(line);
-   if (app.cache_label) elm_object_text_set(app.cache_label,safe ? safe : "Cache unavailable");
+   if (app.cache_label) { elm_object_text_set(app.cache_label,safe ? safe : "Cache unavailable");elm_object_tooltip_text_set(app.cache_label,safe ? safe : "Cache unavailable"); }
    if (app.cache_popup_status) elm_object_text_set(app.cache_popup_status,safe ? safe : "Cache unavailable");
    free(safe);
    if (app.cache_spaces) {

@@ -153,6 +153,14 @@ static Eina_Bool exercise(void *data)
    } else if (phase==140 && rendered_frames>=required_frame) {
       int w=0,h=0,iw=0,ih=0;evas_object_geometry_get(c->completion->list,NULL,NULL,&w,&h);
       Evas_Object *row=elm_list_item_object_get(elm_list_first_item_get(c->completion->list));evas_object_geometry_get(row,NULL,NULL,&iw,&ih);
+      /* A render already queued before the worker reply may complete first.
+       * Wait for the newly packed suggestions to receive native geometry. The
+       * fixture's existing deadline still detects a permanently missing list. */
+      if (w<=0 || h<=0 || iw<=0 || ih<=0) {
+         required_frame=rendered_frames+1;
+         evas_damage_rectangle_add(evas_object_evas_get(c->to),0,0,1,1);
+         return ECORE_CALLBACK_RENEW;
+      }
       fprintf(stderr,"Suggestion geometry list=%dx%d first-row=%dx%d visible=%d\n",w,h,iw,ih,evas_object_visible_get(row));
       CHECK(w>0 && h>=2*ih && h<=168 && iw>0 && ih>0 && evas_object_visible_get(row));
       int window_width=0;evas_object_geometry_get(c->win,NULL,NULL,&window_width,NULL);CHECK(window_width<=1280 && w<=window_width);

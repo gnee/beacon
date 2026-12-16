@@ -341,3 +341,52 @@ eflmail_imap_parser_free(Eflmail_Imap_Parser *p)
    eina_list_free(p->queue);
    free(p);
 }
+/* Display only: keep the original name for protocol commands and cache keys. */
+static int mailbox_digit(unsigned char c)
+{
+   if (c>='A' && c<='Z') return c-'A';
+   if (c>='a' && c<='z') return c-'a'+26;
+   if (c>='0' && c<='9') return c-'0'+52;
+   return c=='+' ? 62 : c==',' ? 63 : -1;
+}
+static void mailbox_utf8(char *out,size_t *used,uint32_t cp)
+{
+   if (cp<0x80) out[(*used)++]=(char)cp;
+   else if (cp<0x800) { out[(*used)++]=(char)(0xc0|(cp>>6));out[(*used)++]=(char)(0x80|(cp&63)); }
+   else if (cp<0x10000) { out[(*used)++]=(char)(0xe0|(cp>>12));out[(*used)++]=(char)(0x80|((cp>>6)&63));out[(*used)++]=(char)(0x80|(cp&63)); }
+   else { out[(*used)++]=(char)(0xf0|(cp>>18));out[(*used)++]=(char)(0x80|((cp>>12)&63));out[(*used)++]=(char)(0x80|((cp>>6)&63));out[(*used)++]=(char)(0x80|(cp&63)); }
+}
+char *eflmail_imap_mailbox_label(const char *name)
+{
+   if (!name) return NULL;
+   size_t length=strlen(name),used=0;
+   if (length>(SIZE_MAX-1)/2) return NULL;
+   char *out=malloc(length*2+1);if (!out) return NULL;
+   for (size_t i=0;i<length;) {
+      if (name[i]!='&') { out[used++]=name[i++];continue; }
+      i++;
+      if (name[i]=='-') { out[used++]='&';i++;continue; }
+      unsigned acc=0,bits=0;int first=-1;uint32_t high=0;size_t start=i;
+      for (;i<length && name[i]!='-';i++) {
+         int digit=mailbox_digit((unsigned char)name[i]);if (digit<0) goto invalid;
+         acc=(acc<<6)|(unsigned)digit;bits+=6;
+         if (bits<8) continue;
+         bits-=8;unsigned byte=(acc>>bits)&255;acc&=(1u<<bits)-1;
+         if (first<0) { first=(int)byte;continue; }
+         uint32_t cp=((unsigned)first<<8)|byte;first=-1;
+         if (high) {
+            if (cp<0xdc00 || cp>0xdfff) goto invalid;
+            cp=0x10000+((high-0xd800)<<10)+(cp-0xdc00);high=0;
+         } else if (cp>=0xd800 && cp<=0xdbff) { high=cp;continue; }
+         else if (cp>=0xdc00 && cp<=0xdfff) goto invalid;
+         /* No embedded NUL, line controls, or encoded printable ASCII. */
+         if (cp<0x80) goto invalid;
+         mailbox_utf8(out,&used,cp);
+      }
+      if (i==length || i==start || first>=0 || high || bits>=6 || acc) goto invalid;
+      i++;
+   }
+   out[used]=0;return out;
+invalid:
+   free(out);return strdup(name);
+}

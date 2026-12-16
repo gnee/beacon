@@ -40,7 +40,7 @@ static void cleanup(Work *w)
 #define DROP(field) g_free((char *)c->field)
    DROP(client_id); DROP(client_secret); DROP(login_hint); DROP(authorize_url); DROP(token_url); DROP(userinfo_url); DROP(revoke_url); DROP(ca_file);
 #undef DROP
-   g_free(w->directory); g_free(w->error); g_object_unref(w->cancel); free(w);
+   g_free((char *)w->options.client_source_id); g_free(w->directory); g_free(w->error); g_object_unref(w->cancel); free(w);
 }
 static void deliver(Work *w)
 {
@@ -71,6 +71,26 @@ static void worker(void *data,Ecore_Thread *thread)
    char *path=g_build_filename(w->directory,"accounts.sqlite",NULL); Eflmail_Store *store=NULL;
    int rc=eflmail_store_open(path,&store); g_free(path);
    if (rc) { fail(w,eflmail_store_result_string(rc)); return; }
+   if (w->stage==3) {
+      Eflmail_Stored_Account source={0};Eflmail_Secret registration={0};char checked[33];
+      rc=eflmail_store_account_get(store,w->options.client_source_id,&source);
+      if (rc || source.provider!=EFLMAIL_PROVIDER_GMAIL) fail(w,"Choose an existing Google account or enter the desktop client ID in Advanced settings");
+      else if (!eflmail_secret_get(source.id,&registration,w->cancel,&w->error)) {
+         if (!registration.email || !registration.subject || !registration.client_id || !*registration.client_id ||
+             g_ascii_strcasecmp(source.username,registration.email) ||
+             eflmail_store_google_account(store,source.username,registration.subject,checked) || strcmp(checked,source.id))
+            fail(w,"Protected Google application registration does not match the saved account");
+         else {
+            g_free((char *)w->options.oauth.client_id);
+            if (w->options.oauth.client_secret) explicit_bzero((char *)w->options.oauth.client_secret,strlen(w->options.oauth.client_secret));
+            g_free((char *)w->options.oauth.client_secret);
+            w->options.oauth.client_id=g_strdup(registration.client_id);
+            w->options.oauth.client_secret=g_strdup(registration.client_secret);
+         }
+      }
+      eflmail_secret_clear(&registration);eflmail_stored_account_clear(&source);
+      eflmail_store_close(store);return;
+   }
    const char *email=w->stage==1 ? w->secret.email : w->options.oauth.login_hint;
    char found[33]="";
    rc=eflmail_store_google_account(store,email,w->stage==1 ? w->secret.subject : NULL,found);
@@ -121,6 +141,13 @@ static void oauth_done(void *data,const Eflmail_OAuth_Result *r,const char *erro
 static void worker_done(void *data,Ecore_Thread *thread)
 {
    Work *w=data; (void)thread; w->thread=NULL;
+   if (w->stage==3) {
+      if (w->error || stopped(w) || !w->owner) { deliver(w);return; }
+      w->stage=0;
+      w->flow=eflmail_oauth_authorize(&w->options.oauth,w->options.open_browser,oauth_done,w,&w->error);
+      if (!w->flow) deliver(w);
+      return;
+   }
    if (w->stage!=0 || w->error || stopped(w) || !w->owner) { deliver(w); return; }
    Eflmail_OAuth_Config config=w->options.oauth;
    config.client_id=w->secret.client_id; config.client_secret=w->secret.client_secret;
@@ -134,13 +161,16 @@ Eflmail_Google *eflmail_google_start(const Eflmail_Google_Options *options,Eflma
 {
    *error=NULL;
    const char *email=options ? options->oauth.login_hint : NULL;
-   if (!options || action<EFLMAIL_GOOGLE_AUTHORIZE || action>EFLMAIL_GOOGLE_REVOKE || !email || !strchr(email,'@') || strlen(email)>254 || strpbrk(email," \r\n\t") ||
-       (action==EFLMAIL_GOOGLE_AUTHORIZE && (!options->oauth.client_id || !*options->oauth.client_id))) {
+   const char *source=options ? options->client_source_id : NULL;
+   int source_valid=source && strlen(source)==32 && strspn(source,"0123456789abcdef")==32;
+   if (!options || (source && !source_valid) || action<EFLMAIL_GOOGLE_AUTHORIZE || action>EFLMAIL_GOOGLE_REVOKE || !email || !strchr(email,'@') || strlen(email)>254 || strpbrk(email," \r\n\t") ||
+       (action==EFLMAIL_GOOGLE_AUTHORIZE && (!options->oauth.client_id || !*options->oauth.client_id) && !source_valid)) {
       *error=g_strdup("Enter the account email and a registered Google desktop client ID for browser sign-in"); return NULL;
    }
    Work *w=calloc(1,sizeof *w); Eflmail_Google *g=calloc(1,sizeof *g);
    if (!w || !g) { free(w); free(g); *error=g_strdup("Could not allocate account operation"); return NULL; }
    w->owner=g; g->work=w; g->done=done; g->data=data; w->action=action; w->options=*options;
+   w->options.client_source_id=g_strdup(source);
    w->directory=options->directory ? g_strdup(options->directory) : g_build_filename(g_get_user_data_dir(),"eflmail",NULL);
    w->cancel=g_cancellable_new(); atomic_init(&w->cancelled,0);
    Eflmail_OAuth_Config *c=&w->options.oauth;
@@ -158,7 +188,9 @@ Eflmail_Google *eflmail_google_start(const Eflmail_Google_Options *options,Eflma
       }
    }
    g_free(requested);operations=g_list_prepend(operations,w);
-   if (action==EFLMAIL_GOOGLE_AUTHORIZE) {
+   if (action==EFLMAIL_GOOGLE_AUTHORIZE && (!c->client_id || !*c->client_id)) {
+      w->stage=3;launch_worker(w);
+   } else if (action==EFLMAIL_GOOGLE_AUTHORIZE) {
       w->flow=eflmail_oauth_authorize(c,options->open_browser,oauth_done,w,&w->error);
       if (!w->flow) { *error=g_strdup(w->error); cleanup(w); free(g); return NULL; }
    } else launch_worker(w);
