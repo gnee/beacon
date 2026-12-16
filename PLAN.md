@@ -624,3 +624,9 @@ claiming the daily-use delivery ready; they are not search dependencies.
   unknown is distinct from absent. Backend ownership is coordinated with OpenCode;
   a bounded standalone BODYSTRUCTURE parser is prepared separately. Actual
   Enlightenment usability review remains part of D2a, not automated acceptance.
+
+- [x] Configurable three-column or stacked-right layout, saved across restarts;
+  account status in the left tree with green/red indicator and explicit tooltip.
+  Full108/108, targeted normal6/6 and strict ASan/UBSan8/8 pass, exit0. Native
+  restart/retained-content/HTML-switch checks and both synthetic layouts reviewed.
+  See docs/layout.md; physical desktop review remains part of D2a.

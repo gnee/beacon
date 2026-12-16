@@ -5,7 +5,7 @@ static int failures;
 #define EFLMAIL_HTML_TEST_CHECK(x) do { if (!(x)) { failures++; fprintf(stderr,"CONTROL_FAIL %d: %s\n",__LINE__,#x); } } while (0)
 #include "../ui.c"
 #include <unistd.h>
-static int phase,ticks,completed,lifecycle;
+static int phase,ticks,completed,lifecycle,layout_moves;
 static Eflmail_Content *fixture; static char *sender; static int offline; static char account[33];
 #define CHECK(x) do { if (!(x)) { failures++; fprintf(stderr,"FAIL %d: %s\n",__LINE__,#x); } } while (0)
 #include "ui_capture.h"
@@ -15,6 +15,12 @@ static Eina_Bool exercise(void *data)
 {
    (void)data;
    if (++ticks>350 || failures) { CHECK(ticks<=350); return finish(); }
+   if (!lifecycle && phase==1 && app.html_job && html_embed.plug && layout_moves<3 &&
+       app.content && app.content->html && strstr(app.content->html,"embedded-test-case:once") && ticks>10+10*layout_moves) {
+      Html_Job *job=app.html_job;unsigned socket=html_embed.socket;Eflmail_Content *content=app.content;
+      layout_set(layout_moves==1 ? EFLMAIL_LAYOUT_STACKED : EFLMAIL_LAYOUT_COLUMNS,0);layout_moves++;
+      CHECK(app.html_job==job && html_embed.socket==socket && app.content==content && app.selected_uid==99);
+   }
    if (!phase) {
       message_list_clear(); clear_live_messages(&app);
       app.mode=UI_ACCOUNT; app.live=app.account_ready=1; app.offline_mode=offline;

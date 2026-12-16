@@ -245,6 +245,7 @@ static void
 cb_login(void *data, int ok, const char *error)
 {
    Result *r = data;
+   CHECK(eflmail_connection_online(r->conn)==!!ok,"transport authentication state disagrees with login");
    r->login_calls++;
    r->login_ok = ok;
    r->login_error = error ? strdup(error) : NULL;
@@ -406,6 +407,7 @@ run_scenario(Mock_Mode mode, Result *res)
    conn = eflmail_connection_new("127.0.0.1", port, 0, "test user", "s\"e\\cret", &cbs);
    CHECK(conn != NULL, "connection_new failed");
    res->conn = conn;
+   CHECK(!eflmail_connection_online(conn),"new transport must be offline before authentication");
 
    h1 = ecore_event_handler_add(ECORE_CON_EVENT_CLIENT_ADD, on_mock_event, &mock);
    h2 = ecore_event_handler_add(ECORE_CON_EVENT_CLIENT_DATA, on_mock_event, &mock);
@@ -574,6 +576,7 @@ test_tls(const char *host, int port, const char *ca, int expect_ok)
                                                     "test", "synthetic", &cbs);
    CHECK(conn != NULL, "TLS connection allocation");
    if (!conn) return;
+   res.conn=conn;CHECK(!eflmail_connection_online(conn),"TLS transport is offline before authentication");
    CHECK(eflmail_connection_options_set(conn, 1.0, strcmp(ca,"-") ? ca : NULL) == 0, "TLS options");
    eflmail_connection_start(conn);
    Ecore_Timer *poll = ecore_timer_add(0.001, poll_result, &res);

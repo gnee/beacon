@@ -1,0 +1,39 @@
+# Layout and account status
+
+Use **Layout** in the main toolbar to choose:
+
+- **Three columns**: accounts/folders, message list, reading pane.
+- **List above reader**: accounts/folders on the left, message list above the
+  reading pane on the right.
+
+The choice applies to every account, including accounts opened later. Changing
+layout retains the selected message, its content and an active HTML reader.
+Native dividers remain draggable; each account remembers its divider proportions
+for each layout during the current run. The layout choice itself is restored
+at startup. Reader and pagination buttons use compact native tables, with two
+rows in the three-column layout so the panes remain usable at ordinary widths.
+
+Account rows show the account name and cached unread count. A small green dot
+means an authenticated, connected account; a red dot means offline or not yet
+connected. Hover the account row for the identity, IMAP server, exact connection
+status/error, partial/stale unread count and download availability. Transport
+state supplies the dot; a running session alone is not proof of connectivity.
+Account information no longer repeats below the main toolbar or above the list.
+Saved-account access is in the toolbar too; registry failures mark that button
+and provide their explanation in its tooltip.
+
+View preferences contain only a version and the layout name in `ui.conf`, under
+an explicitly selected application data directory or `$XDG_DATA_HOME/eflmail`
+(default `~/.local/share/eflmail`). Reading and atomic saving run on a worker.
+Rapid changes coalesce to the latest choice; shutdown finishes pending saves.
+Missing settings use the stacked layout. Invalid or unsafe settings leave the
+view usable and mark **Layout (!)** with an explanatory tooltip. This file
+contains no account credentials and does not change the user's EFL theme.
+
+Native regression exercises both orientations across three independent accounts,
+retained selection/content, the stored choice after process restart and red/green
+status against private authenticated/reconnecting/failing transports. The actual
+protected HTML fixture switches layout while rendering and asserts the same job,
+content and embed socket. Persistence tests cover missing/invalid settings,
+coalesced writes, private permissions, symlink rejection and early cancellation.
+Physical desktop review is separate from isolated Xvfb fixture acceptance.

@@ -24,6 +24,7 @@ typedef struct Html_Job Html_Job;
 #include "imap.h"
 #include "ui_calendar.h"
 #include "ui_mail_table.h"
+#include "ui_preferences.h"
 #include "tray.h"
 #include <Ecore_File.h>
 
@@ -103,7 +104,7 @@ typedef struct
    Eflmail_Accounts *registry;
    Eflmail_Contacts_UI *contacts;
    int close_after_contacts;
-   Evas_Object *saved_popup,*saved_list,*saved_status,*saved_connect,*saved_offline,*saved_startup,*saved_more,*saved_bar;
+   Evas_Object *saved_control,*saved_popup,*saved_list,*saved_status,*saved_connect,*saved_offline,*saved_startup,*saved_more,*saved_bar;
    Eflmail_Stored_Account saved_rows[32];Eflmail_Account_Preferences saved_preferences[32];size_t saved_count;
    char saved_selected[33],saved_after[33],registry_connect_id[33];
    uint64_t registry_serial;int registry_auto;
@@ -151,7 +152,8 @@ typedef struct
    Eflmail_Search *search_job;
    Evas_Object *search_button,*search_window,*search_entry,*search_list,*search_status,*search_submit,*search_next,*search_cancel;
    char *search_query; uint32_t search_cursor; uint64_t search_revision; int search_has_more;
-   Evas_Object *messages;
+   Evas_Object *messages,*message_panes,*reader_actions,*history_actions,*history_reload;
+   double stacked_split,columns_split;
    Elm_Object_Item *pending_message_selection; int realizing_message_selection;
    Evas_Object *reader;
    Eflmail_Content *content;
@@ -197,6 +199,12 @@ static void multi_offline(Eflmail_App *);
 static void multi_free(void);
 static int multi_google_result(const Eflmail_Google_Result *);
 static void multi_token_result(const char *);
+static Eflmail_Layout layout_mode=EFLMAIL_LAYOUT_STACKED;
+static Eflmail_Ui_Preferences *layout_preferences;
+static Evas_Object *layout_selector;
+static int layout_closing;
+static void layout_apply_view(Eflmail_App *);
+static void layout_preference_done(void *,Eflmail_Layout,int,const char *);
 static void multi_show_workspace(int);
 static int multi_open_loaded(const Eflmail_Account *,const char *,int);
 static void account_wizard_open(Eflmail_App *);
@@ -812,7 +820,7 @@ static void window_deleted(void *data, Evas *evas, Evas_Object *obj, void *event
    (void)evas; (void)obj; (void)event;
    /* Nothing may show or raise the primary window after this point: quitting
     * and tray state live on primary_app only, whichever view is closing. */
-   primary_app.quitting=1;
+   primary_app.quitting=1;layout_closing=1;layout_selector=NULL;
    tray_menu_close();
    if (concurrent_enabled && !concurrent_closing) { multi_shutdown_views();return; }
    a->close_after_compose=0;
@@ -1286,10 +1294,8 @@ static void mail_view_create(Evas_Object *win,int demo)
    elm_list_go(folders);
    elm_object_part_content_set(panes, "left", folders);
 
-   inner = elm_panes_add(win);
-   fill(inner);
-   elm_panes_horizontal_set(inner,EINA_TRUE);
-   elm_panes_content_left_size_set(inner, 0.45);
+   inner = elm_panes_add(win);app.message_panes=inner;
+   fill(inner);layout_apply_view(current_app);
    elm_object_part_content_set(panes, "right", inner);
 
    app.messages = elm_genlist_add(win);evas_object_data_set(app.messages,"eflmail-context",current_app);
@@ -1300,7 +1306,8 @@ static void mail_view_create(Evas_Object *win,int demo)
    app.history_box=elm_box_add(win); fill(app.history_box);
    if (app.managed) {
       app.status_label=elm_label_add(app.history_box);elm_label_line_wrap_set(app.status_label,ELM_WRAP_WORD);
-      evas_object_size_hint_align_set(app.status_label,EVAS_HINT_FILL,.5);evas_object_show(app.status_label);elm_box_pack_end(app.history_box,app.status_label);
+      evas_object_size_hint_align_set(app.status_label,EVAS_HINT_FILL,.5);
+      /* Status lives in the account tree; keep this label for controllers. */
    }
    Evas_Object *table_header=eflmail_mail_header_add(app.history_box);
    if (table_header) elm_box_pack_end(app.history_box,table_header);
@@ -1321,16 +1328,16 @@ static void mail_view_create(Evas_Object *win,int demo)
    app.cache_label=elm_label_add(win); elm_label_ellipsis_set(app.cache_label,EINA_TRUE);
    evas_object_size_hint_weight_set(app.cache_label,EVAS_HINT_EXPAND,0); evas_object_size_hint_align_set(app.cache_label,EVAS_HINT_FILL,EVAS_HINT_FILL);
    evas_object_show(app.cache_label); elm_box_pack_end(details,app.cache_label);
-   Evas_Object *page_buttons=elm_box_add(win); elm_box_horizontal_set(page_buttons,EINA_TRUE); evas_object_show(page_buttons);
+   Evas_Object *page_buttons=elm_table_add(win);app.history_actions=page_buttons;elm_table_padding_set(page_buttons,4,2);evas_object_show(page_buttons);
    const char *names[]={"Newest","Newer","Older"}; Evas_Object **targets[]={&app.history_newest,&app.history_newer,&app.history_older};
    const int directions[]={0,1,-1};
    for (int page=0;page<3;page++) {
       Evas_Object *button=elm_button_add(win); *targets[page]=button; elm_object_text_set(button,names[page]);
       evas_object_smart_callback_add(button,"clicked",on_history_page,(void *)(intptr_t)directions[page]);
-      evas_object_show(button); elm_box_pack_end(page_buttons,button);
+      evas_object_show(button); elm_table_pack(page_buttons,button,page,0,1,1);
    }
-   Evas_Object *reload=elm_button_add(win); elm_object_text_set(reload,"Reload");eflmail_action_icon_set(reload,"view-refresh");
-   evas_object_smart_callback_add(reload,"clicked",on_history_reload,NULL); evas_object_show(reload); elm_box_pack_end(page_buttons,reload);
+   Evas_Object *reload=elm_button_add(win);app.history_reload=reload; elm_object_text_set(reload,"Reload");eflmail_action_icon_set(reload,"view-refresh");
+   evas_object_smart_callback_add(reload,"clicked",on_history_reload,NULL); evas_object_show(reload); elm_table_pack(page_buttons,reload,3,0,1,1);
    elm_box_pack_end(app.history_bar,page_buttons);
    elm_object_part_content_set(inner, "left", app.history_box);
 
@@ -1350,14 +1357,14 @@ static void mail_view_create(Evas_Object *win,int demo)
    app.reader_more=content_button("More…",on_reader_more);
    app.seen_button=content_button("Read",on_seen_clicked);
    app.reply_button=content_button("Reply",on_reply_clicked);
-   Evas_Object *primary_actions=elm_box_add(win); elm_box_horizontal_set(primary_actions,EINA_TRUE);
+   Evas_Object *primary_actions=elm_table_add(win);app.reader_actions=primary_actions;elm_table_padding_set(primary_actions,4,2);
    evas_object_size_hint_align_set(primary_actions,EVAS_HINT_FILL,0.5);
    elm_box_unpack(app.content_bar,app.attachment_button); elm_box_unpack(app.content_bar,app.html_button);
    elm_box_unpack(app.content_bar,app.reader_more);
    elm_box_unpack(app.content_bar,app.seen_button);elm_box_unpack(app.content_bar,app.reply_button);
-   elm_box_pack_end(primary_actions,app.attachment_button); elm_box_pack_end(primary_actions,app.html_button);
-   elm_box_pack_end(primary_actions,app.reader_more);
-   elm_box_pack_end(primary_actions,app.seen_button);elm_box_pack_end(primary_actions,app.reply_button);
+   elm_table_pack(primary_actions,app.attachment_button,0,0,1,1); elm_table_pack(primary_actions,app.html_button,1,0,1,1);
+   elm_table_pack(primary_actions,app.reader_more,2,0,1,1);
+   elm_table_pack(primary_actions,app.seen_button,3,0,1,1);elm_table_pack(primary_actions,app.reply_button,4,0,1,1);
    app.reader_advanced=elm_box_add(win);
    evas_object_size_hint_align_set(app.reader_advanced,EVAS_HINT_FILL,0.5);
    elm_box_unpack(app.content_bar,app.large_button); elm_box_pack_end(app.reader_advanced,app.large_button);
@@ -1397,10 +1404,12 @@ static void mail_view_create(Evas_Object *win,int demo)
    elm_object_part_content_set(inner, "right", reader_box);
    content_set(0,NULL);
 
+   layout_apply_view(current_app);
    ui_common_callbacks=common;
 }
 
 #include "ui_multi.inc"
+#include "ui_layout.inc"
 #include "ui_accounts.inc"
 #include "ui_account_wizard.inc"
 
@@ -1487,7 +1496,8 @@ eflmail_ui_run(int argc, char **argv)
    elm_win_resize_object_add(win, root);
    elm_box_pack_end(root, topbar);
    elm_box_pack_end(root, status);
-   if (saved_accounts) registry_widgets(root);
+   layout_widgets(topbar);
+   if (saved_accounts) registry_widgets(topbar);
 
    app.welcome = elm_box_add(win);
    fill(app.welcome);
@@ -1503,6 +1513,7 @@ eflmail_ui_run(int argc, char **argv)
 
    mail_view_create(win,demo);ui_common_callbacks=0;
    multi_init(root,status);
+   layout_start();
    if (saved_accounts) registry_start(argc==1 && !app.account_ready);
    if (demo) {
       show_workspace(1);
@@ -1530,7 +1541,8 @@ eflmail_ui_run(int argc, char **argv)
    eflmail_tray_free(primary_app.tray); primary_app.tray=NULL;
    tray_menu_close();
    /* Finish cancelled renderer workers while Ecore still owns child events. */
-   while (html_workers || eflmail_search_active() || eflmail_drafts_active() || eflmail_reply_work_active() || eflmail_google_active() || eflmail_accounts_active() || eflmail_attachment_load_active() || eflmail_contact_work_active() || eflmail_signature_work_active() || eflmail_sessions_pending() || attachment_saves || eflmail_autoconfig_active()) ecore_main_loop_iterate_may_block(EINA_TRUE);
+   while (html_workers || eflmail_search_active() || eflmail_drafts_active() || eflmail_reply_work_active() || eflmail_google_active() || eflmail_accounts_active() || eflmail_attachment_load_active() || eflmail_contact_work_active() || eflmail_signature_work_active() || eflmail_sessions_pending() || attachment_saves || eflmail_autoconfig_active() || eflmail_ui_preferences_active()) ecore_main_loop_iterate_may_block(EINA_TRUE);
+   eflmail_ui_preferences_free(layout_preferences);layout_preferences=NULL;
    if (concurrent_enabled) { multi_cleanup();ecore_con_shutdown();return 0; }
    eflmail_content_unref(app.content); app.content=NULL;
    eflmail_history_free(app.history); app.history=NULL;

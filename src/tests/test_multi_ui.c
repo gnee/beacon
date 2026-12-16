@@ -9,6 +9,7 @@
 static const char *directory,*scenario;static char ids[3][33];
 static int phase,ticks,finished,layout_render_pending,layout_rendered;
 static Eflmail_Calendar_Ui *shared_calendar;
+static Eflmail_Content *layout_content;static unsigned layout_uid;
 static void layout_render_done(void *data,Evas *canvas,void *event)
 { (void)data;(void)canvas;(void)event;layout_rendered=1; }
 static int network_imap=993,network_smtp=465;static Eflmail_Connection *original_connections[3];
@@ -50,6 +51,23 @@ static void seed(void)
       CHECK(!fclose(file) && !chmod(profile,0600));
    } else if (!strcmp(scenario,"first")) CHECK(!eflmail_store_account_choose(store,ids[1],0,NULL));
    CHECK(!eflmail_store_close(store));
+}
+static void choose_layout(Eflmail_Layout mode)
+{
+   const Eina_List *items=elm_hoversel_items_get(layout_selector);CHECK(eina_list_count(items)==2);
+   const Eina_List *node;Elm_Object_Item *item;
+   EINA_LIST_FOREACH(items,node,item) if ((Eflmail_Layout)(intptr_t)elm_object_item_data_get(item)==mode) {
+      CHECK(strstr(elm_object_item_text_get(item),mode==EFLMAIL_LAYOUT_COLUMNS ? "Three columns" : "List above reader"));
+      layout_chosen(elm_object_item_data_get(item),layout_selector,NULL);return;
+   }
+   CHECK(0);
+}
+static int layout_geometry(Eflmail_App *a,Eflmail_Layout mode)
+{
+   int hx,hy,hw,hh,rx,ry,rw,rh;evas_object_geometry_get(a->history_box,&hx,&hy,&hw,&hh);evas_object_geometry_get(a->reader_box,&rx,&ry,&rw,&rh);
+   if ((phase==10 || phase==11) && ticks%200==0) fprintf(stderr,"Layout mode%d horizontal%d history%d,%d %dx%d reader%d,%d %dx%d ratio%.3f parts%p/%p\n",layout_mode,elm_panes_horizontal_get(a->message_panes),hx,hy,hw,hh,rx,ry,rw,rh,elm_panes_content_left_size_get(a->message_panes),elm_object_part_content_get(a->message_panes,"left"),elm_object_part_content_get(a->message_panes,"right"));
+   if (hw<80 || hh<80 || rw<80 || rh<80) return 0;
+   return mode==EFLMAIL_LAYOUT_COLUMNS ? hx+hw<=rx && abs(hy-ry)<=1 : hy+hh<=ry && abs(hx-rx)<=1;
 }
 static void snapshot(void)
 {
@@ -94,7 +112,12 @@ static Eina_Bool exercise_network(void *data)
    if (!phase && multi.count==3 && !multi.loading && online_ready(a) && (strcmp(scenario,"reconnect") || a->successful_logins>=2) &&
        (failed==1 ? ready(b) && *b->connection_error : online_ready(b)) &&
        (failed==2 ? ready(generic) && *generic->connection_error : online_ready(generic))) {
-      for (unsigned i=0;i<3;i++) original_connections[i]=account_view(i)->conn;
+      for (unsigned i=0;i<3;i++) {
+         Eflmail_App *v=account_view(i);original_connections[i]=v->conn;
+         CHECK(multi_online(v)==((int)i!=failed));
+         Evas_Object *dot=multi_row_icon(&(Account_Row){.owner=v,.folder=-1},multi.tree,"elm.swallow.icon");
+         CHECK(dot && strstr(elm_object_text_get(dot),(int)i==failed ? "#e15b64" : "#38b65c"));evas_object_del(dot);
+      }
       CHECK(a->conn!=b->conn && a->conn!=generic->conn && (!b->conn || b->conn!=generic->conn));
       if (failed>=0) { select_view((unsigned)failed);phase=20; }
       else { select_view(0);phase=1; }
@@ -118,7 +141,7 @@ static Eina_Bool exercise_network(void *data)
       CHECK(a->compose->send_allowed);evas_object_smart_callback_call(generic->compose->send,"clicked",NULL);phase=4;
    } else if (phase==4 && generic->compose && !generic->compose->draft_busy && generic->compose->result==2) {
       CHECK(focused_app==b && !strcmp(a->compose->draft_account,ids[0]));
-      multi_offline(generic);CHECK(!generic->conn && a->conn==original_connections[0] && b->conn==original_connections[1]);phase=5;
+      multi_offline(generic);CHECK(!generic->conn && a->conn==original_connections[0] && b->conn==original_connections[1]);CHECK(!multi_online(generic) && multi_online(a) && multi_online(b));phase=5;
    } else if (phase==5 && b->history_state.headers_complete && b->message_count==2 && ready(generic)) {
       CHECK(a->compose && a->compose->send_allowed && !strcmp(a->compose->draft_account,ids[0]));
       CHECK(strstr(b->live_messages[1].subject,"beta") && focused_app==b);
@@ -141,7 +164,7 @@ static Eina_Bool exercise(void *data)
 {
    (void)data;CHECK(++ticks<1400);
    Eflmail_App *a=account_view(0),*b=account_view(1),*generic=account_view(2);
-   if (!phase && multi.count==3 && !multi.loading && ready(a) && ready(b) && ready(generic) && focused_app->content) {
+   if (!phase && multi.count==3 && !multi.loading && ready(a) && ready(b) && ready(generic) && focused_app->content && !eflmail_ui_preferences_busy(layout_preferences)) {
       if (!layout_render_pending) {
          Evas *canvas=evas_object_evas_get(app.win);evas_event_callback_add(canvas,EVAS_CALLBACK_RENDER_POST,layout_render_done,NULL);
          layout_render_pending=1;evas_damage_rectangle_add(canvas,0,0,1,1);return ECORE_CALLBACK_RENEW;
@@ -150,6 +173,14 @@ static Eina_Bool exercise(void *data)
       CHECK(!a->conn && !b->conn && !generic->conn && !eflmail_google_active());
       CHECK(focused_app==(!strcmp(scenario,"restart") ? generic : b));
       CHECK(current_app==focused_app && app.view_visible);
+      CHECK(layout_mode==(!strcmp(scenario,"restart") ? EFLMAIL_LAYOUT_COLUMNS : EFLMAIL_LAYOUT_STACKED));
+      CHECK(!evas_object_visible_get(multi.banner) && !evas_object_visible_get(app.status_label));
+      Eina_List *packed=elm_box_children_get(multi.banner_box);CHECK(!eina_list_data_find(packed,multi.banner));eina_list_free(packed);
+      for (unsigned i=0;i<3;i++) {
+         Eflmail_App *v=account_view(i);CHECK(!multi_online(v));
+         Evas_Object *dot=elm_object_item_part_content_get(v->account_node,"elm.swallow.icon");CHECK(dot && strstr(elm_object_text_get(dot),"#e15b64"));
+         CHECK(elm_panes_horizontal_get(v->message_panes)==(layout_mode==EFLMAIL_LAYOUT_STACKED));
+      }
       CHECK(app.live_attachment_state[0]==1);
       Evas_Object *table_row=elm_object_item_part_content_get(elm_genlist_first_item_get(app.messages),"elm.swallow.content");CHECK(table_row);
       Eina_List *cells=elm_grid_children_get(table_row);CHECK(eina_list_count(cells)==5);eina_list_free(cells);
@@ -165,7 +196,19 @@ static Eina_Bool exercise(void *data)
       int tw=0,th=0,mw=0,mh=0;evas_object_geometry_get(multi.tree,NULL,NULL,&tw,&th);evas_object_geometry_get(app.messages,NULL,NULL,&mw,&mh);
       if (!(tw>150 && th>200 && mw>150 && mh>100)) fprintf(stderr,"Layout tree%dx%d messages%dx%d\n",tw,th,mw,mh);
       CHECK(tw>150 && th>200 && mw>150 && mh>100);snapshot();
-      select_view(0);phase=1;
+      layout_content=b->content;layout_uid=(unsigned)b->selected_uid;
+      if (!strcmp(scenario,"first")) { choose_layout(EFLMAIL_LAYOUT_COLUMNS);phase=10; }
+      else { select_view(0);phase=1; }
+   } else if (phase==10 && layout_geometry(b,EFLMAIL_LAYOUT_COLUMNS)) {
+      CHECK(b->content==layout_content && b->selected_uid==layout_uid && current_app==b);
+      for (unsigned i=0;i<3;i++) CHECK(!elm_panes_horizontal_get(account_view(i)->message_panes));
+      snapshot();choose_layout(EFLMAIL_LAYOUT_STACKED);phase=11;
+   } else if (phase==11 && layout_geometry(b,EFLMAIL_LAYOUT_STACKED)) {
+      CHECK(b->content==layout_content && b->selected_uid==layout_uid && current_app==b);
+      for (unsigned i=0;i<3;i++) CHECK(elm_panes_horizontal_get(account_view(i)->message_panes));
+      choose_layout(EFLMAIL_LAYOUT_COLUMNS);phase=12;
+   } else if (phase==12 && layout_geometry(b,EFLMAIL_LAYOUT_COLUMNS) && !eflmail_ui_preferences_busy(layout_preferences)) {
+      CHECK(b->content==layout_content && b->selected_uid==layout_uid);select_view(0);phase=1;
    } else if (phase==1 && focused_app==a && a->content) {
       CHECK(strstr(a->content->text,"Private cached body 0"));CHECK(!b->content || !strstr(b->content->text,"Private cached body 0"));
       on_calendar_clicked(a,NULL,NULL);shared_calendar=primary_app.calendar;CHECK(shared_calendar);
@@ -223,6 +266,7 @@ int main(int argc,char **argv)
    seed();
    setenv("EFLMAIL_RESTORE_ACCOUNTS","1",1);setenv("EFLMAIL_CONCURRENT_ACCOUNTS","1",1);
    app.history_directory=directory;
+   if (!network_mode()) setenv("EFLMAIL_UI_PREFERENCES","1",1);
    if (argc==7) {
       eflmail_oauth_google_config(&app.google_options.oauth);app.google_options.directory=directory;app.google_options.oauth.token_url=argv[5];
       google_imap_host="localhost";google_imap_port=network_imap;google_imap_tls=1;multi_test_ca=argv[6];
@@ -230,5 +274,5 @@ int main(int argc,char **argv)
    }
    elm_init(1,argv);ecore_timer_add(.01,network_mode() ? exercise_network : exercise,NULL);
    char *args[]={argv[0],NULL};int result=eflmail_ui_run(1,args);
-   CHECK(finished && !eflmail_accounts_active() && !eflmail_sessions_pending());elm_shutdown();return result;
+   CHECK(finished && !eflmail_accounts_active() && !eflmail_sessions_pending() && !eflmail_ui_preferences_active());elm_shutdown();return result;
 }

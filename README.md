@@ -238,3 +238,8 @@ The message list uses five columns: attachment indicator, subject, read/unread,
 correspondent and local date. It sits above the resizable reading pane. Principal
 actions use icons from the current Elementary theme while keeping their labels;
 full row values and download availability remain available in tooltips.
+
+The **Layout** toolbar menu selects three columns or a list above the reader;
+the choice is saved for the next startup. Account rows carry green/red connection
+indicators with detailed tooltips instead of repeated status banners. See
+[layout settings](docs/layout.md).

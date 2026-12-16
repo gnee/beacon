@@ -4,7 +4,7 @@ static struct {
    Eflmail_Sessions *sessions;
    Eflmail_App extra[EFLMAIL_SESSIONS_MAX-1];
    Eflmail_App *views[EFLMAIL_SESSIONS_MAX];size_t count;
-   Evas_Object *layout,*tree,*host,*banner,*shown;
+   Evas_Object *layout,*tree,*host,*banner,*banner_box,*shown;
    uint64_t next_load,list_serial,register_serial;
    Eflmail_Account pending_profile;char *pending_path;int pending_online;
    Eflmail_Google *setup_google;Eflmail_App *setup_owner;
@@ -22,18 +22,26 @@ static Eflmail_App *multi_find(const char *id)
    for (size_t i=0;i<multi.count;i++) if (!strcmp(multi.views[i]->storage_id,id)) return multi.views[i];
    return NULL;
 }
+static int multi_online(const Eflmail_App *a)
+{ return !a->offline_mode && eflmail_connection_online(a->conn); }
 static void multi_update(Eflmail_App *a)
 {
    if (!concurrent_enabled || concurrent_closing) return;
    if (a->account_node) {
       elm_genlist_item_update(a->account_node);
-      char *line=g_strdup_printf("Cached unread count covers stored folders only; it is partial%s.\n%s",a->offline_mode || a->unread_stale ? " and stale" : "",*a->connection_error ? a->connection_error : a->connection_status);
-      char *safe=escape_markup(line);elm_object_item_tooltip_text_set(a->account_node,safe);free(safe);g_free(line);
+      char *line=g_strdup_printf("%s\n%s\nIMAP: %s:%d\n%s — %s\nCached unread: %llu (partial%s); downloaded: %llu/%llu; pending: %llu; unavailable: %llu%s%s",
+         a->account.name ? a->account.name : "Account",a->account.username ? a->account.username : "",
+         a->account.imap_host ? a->account.imap_host : "",a->account.imap_port,
+         multi_online(a) ? "Online" : "Offline / not connected",
+         *a->connection_error ? a->connection_error : a->connection_status,
+         (unsigned long long)a->cache_stats.account_unread,a->offline_mode || a->unread_stale ? ", stale" : "",
+         (unsigned long long)a->cache_stats.available,(unsigned long long)a->cache_stats.total,
+         (unsigned long long)a->cache_stats.pending,(unsigned long long)a->cache_stats.blocked,
+         a->label_feedback ? "\nLast action: " : "",a->label_feedback ? a->label_feedback : "");
+      char *safe=escape_markup(line);elm_object_item_tooltip_text_set(a->account_node,safe ? safe : "");free(safe);g_free(line);
    }
-   if (a==focused_app && multi.banner) {
-      char *line=g_strdup_printf("%s — %s",a->account.name ? a->account.name : "Account",a->connection_status);
-      char *safe=escape_markup(line);elm_object_text_set(multi.banner,safe);free(safe);g_free(line);
-   }
+   /* The focused account's details are already beside its name in the tree. */
+   if (multi.count && multi.banner) { elm_box_unpack(multi.banner_box,multi.banner);evas_object_hide(multi.banner); }
 }
 static char *multi_row_text(void *data,Evas_Object *obj,const char *part)
 {
@@ -41,7 +49,6 @@ static char *multi_row_text(void *data,Evas_Object *obj,const char *part)
    if (row->folder>=0) return !strcmp(part,"elm.text") ? folder_label(row->folder<a->live_count ? a->live_folders[row->folder] : "Folder unavailable") : NULL;
    char *line;
    if (!strcmp(part,"elm.text")) line=g_strdup_printf("%s (%llu)",a->account.name ? a->account.name : a->account.username,(unsigned long long)a->cache_stats.account_unread);
-   else if (!strcmp(part,"elm.text.sub")) line=g_strdup_printf("Cached, partial%s — %s",a->offline_mode || a->unread_stale ? ", stale" : "",*a->connection_error ? a->connection_error : a->connection_status);
    else return NULL;
    char *safe=escape_markup(line);g_free(line);return safe;
 }
@@ -49,7 +56,12 @@ static Evas_Object *multi_row_icon(void *data,Evas_Object *obj,const char *part)
 {
    if (strcmp(part,"elm.swallow.icon")) return NULL;
    Account_Row *row=data;
-   const char *name=row->folder<0 ? "mail-send-receive" : "folder";
+   if (row->folder<0) {
+      Evas_Object *state=elm_label_add(obj);
+      elm_object_text_set(state,multi_online(row->owner) ? "<color=#38b65c>●</color>" : "<color=#e15b64>●</color>");
+      evas_object_size_hint_align_set(state,.5,.5);evas_object_show(state);return state;
+   }
+   const char *name="folder";
    if (row->folder>=0 && row->folder<row->owner->live_count &&
        !strcasecmp(row->owner->live_folders[row->folder],"INBOX")) name="mail-inbox";
    Evas_Object *icon=eflmail_ui_icon_add(obj,name);
@@ -59,7 +71,7 @@ static void multi_row_free(void *data,Evas_Object *obj) { (void)obj;free(data); 
 static Elm_Genlist_Item_Class *multi_row_class(int account)
 {
    Elm_Genlist_Item_Class *klass=elm_genlist_item_class_new();if (!klass) return NULL;
-   klass->item_style=account ? "double_label" : "default";klass->func.text_get=multi_row_text;klass->func.content_get=multi_row_icon;klass->func.del=multi_row_free;return klass;
+   (void)account;klass->item_style="default";klass->func.text_get=multi_row_text;klass->func.content_get=multi_row_icon;klass->func.del=multi_row_free;return klass;
 }
 static void multi_focus(Eflmail_App *a)
 {
@@ -271,7 +283,7 @@ static void multi_init(Evas_Object *root,Evas_Object *banner)
    if (!concurrent_enabled) return;
    multi.sessions=eflmail_sessions_new(multi_event,NULL);
    if (!multi.sessions) { concurrent_enabled=0;app.managed=0;return; }
-   multi.banner=banner;
+   multi.banner=banner;multi.banner_box=root;
    multi.layout=elm_panes_add(root);fill(multi.layout);elm_panes_content_left_size_set(multi.layout,.24);
    multi.tree=elm_genlist_add(multi.layout);fill(multi.tree);elm_genlist_select_mode_set(multi.tree,ELM_OBJECT_SELECT_MODE_ALWAYS);
    multi.host=elm_box_add(multi.layout);fill(multi.host);

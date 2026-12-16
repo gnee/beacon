@@ -2,9 +2,9 @@
 static void registry_list(const char *);
 static void registry_popup(void *,Evas_Object *,void *);
 static void registry_text(const char *text)
-{ if (primary_app.saved_bar) { char *safe=escape_markup(text);elm_object_text_set(primary_app.saved_bar,safe);free(safe); } }
+{ if (primary_app.saved_bar) { char *safe=escape_markup(text);elm_object_text_set(primary_app.saved_bar,safe);if (primary_app.saved_control) { elm_object_text_set(primary_app.saved_control,"Saved accounts…");elm_object_tooltip_text_set(primary_app.saved_control,safe ? safe : ""); }free(safe); } }
 static void registry_failure(const char *text)
-{ registry_text(text); }
+{ registry_text(text);if (primary_app.saved_control) elm_object_text_set(primary_app.saved_control,"Saved accounts (!)"); }
 static void registry_manual(void)
 {
    multi_manual();
@@ -201,9 +201,9 @@ static void registry_widgets(Evas_Object *root)
 {
    Evas_Object *box=elm_box_add(app.win);elm_box_horizontal_set(box,EINA_TRUE);evas_object_size_hint_align_set(box,EVAS_HINT_FILL,.5);
    evas_object_show(box);elm_box_pack_end(root,box);
-   Evas_Object *button=elm_button_add(box);elm_object_text_set(button,"Saved accounts…");
+   Evas_Object *button=elm_button_add(box);primary_app.saved_control=button;elm_object_text_set(button,"Saved accounts…");eflmail_action_icon_set(button,"mail-send-receive");
    evas_object_smart_callback_add(button,"clicked",registry_popup,NULL);evas_object_show(button);elm_box_pack_end(box,button);
-   primary_app.saved_bar=elm_label_add(box);elm_label_line_wrap_set(primary_app.saved_bar,ELM_WRAP_WORD);evas_object_show(primary_app.saved_bar);elm_box_pack_end(box,primary_app.saved_bar);
+   primary_app.saved_bar=elm_label_add(box);elm_label_line_wrap_set(primary_app.saved_bar,ELM_WRAP_WORD);if (!concurrent_enabled) { evas_object_show(primary_app.saved_bar);elm_box_pack_end(box,primary_app.saved_bar); }
    registry_text("Loading saved accounts…");
 }
 static void registry_start(int automatic)

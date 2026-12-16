@@ -125,6 +125,8 @@ int eflmail_connection_fetch_raw_body(Eflmail_Connection *,uint64_t serial,unsig
 int eflmail_connection_fetch_scoped_body(Eflmail_Connection *,uint64_t serial,unsigned long uid);
 int eflmail_connection_set_seen(Eflmail_Connection *,uint64_t serial,uint32_t uidvalidity,uint32_t uid,int seen);
 int eflmail_connection_seen_busy(const Eflmail_Connection *);
+/* Authenticated transport, including fetch/IDLE work; false while reconnecting. */
+int eflmail_connection_online(const Eflmail_Connection *);
 int eflmail_connection_seen_ready(const Eflmail_Connection *);
 void eflmail_connection_actions_resume(Eflmail_Connection *);
 unsigned eflmail_connection_folder_role(const Eflmail_Connection *,const char *name);

@@ -1300,3 +1300,8 @@ int eflmail_connection_fetch_large(Eflmail_Connection *c,uint64_t serial,unsigne
    if (!c || (serial && serial!=c->history_serial)) return -1;
    c->large_uid=uid; return fetch_body(c,uid,2);
 }
+
+int eflmail_connection_online(const Eflmail_Connection *conn)
+{
+   return conn && conn->svr && conn->login_reported && conn->state!=ST_FAILED;
+}

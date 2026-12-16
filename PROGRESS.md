@@ -1,5 +1,46 @@
 # Progress and handoff
 
+## Current handoff — configurable layout/status tree, 2026-12-16
+
+Work in /home/gnee/sources/eflmail-ui-codex on feature/codex-layout-settings,
+base80bde1b. Original repo/build still OpenCode-owned; its later9ade1f7 SNI menu
+fix is separate. Owner notified/acknowledged UI ownership and the new read-only
+connection_online getter. No metadata driver/store or tray module edited.
+
+Implemented global native Layout chooser (three columns or list above reader),
+asynchronous ui.conf load/atomic persistence with coalescing, all-account view
+updates and per-orientation divider proportions retained during the run. Pane
+contents/selected message/HTML embed are preserved. Native button tables avoid
+minimum-width overlaps in columns (3 reader-action columns,2 pagination columns).
+A flow-layout attempt inflated initial heights and was replaced, not accepted.
+Account tree now has a green/red dot from authenticated transport state, count
+beside name and full escaped tooltip. Repeated account banners are removed from
+packing; saved-account access is in toolbar with explicit error badge/tooltip.
+Private setting tests reject invalid/symlink/nonprivate inputs and cover early
+free/coalescing. No credential/global-theme changes or live-provider access.
+
+Targeted normal6/6 passes: connection,TLS,HTML embedded,multi-ui,multi-network,
+ui-preferences. Strict ASan/UBSan8/8 passes same final source plus contacts and
+compose guards; log /tmp/eflmail-layout-asan-tests.log. Known EFL leak exclusion
+unchanged. Three-column synthetic screenshot inspected at
+/tmp/eflmail-layout-columns.png. Core getter tests assert no online state before
+login and authenticated state agrees with callback; multi-network checks real
+fixture red/green, failure isolation and explicit offline behavior. Native
+three-account fixture verifies both geometries, retained content and startup
+preference restoration. Protected HTML switches three times with job/socket/UID
+unchanged and keeps all consent/link/script-blocking scenarios.
+
+Final full108/108 PASSED, exit0: /tmp/eflmail-layout-full.log. Strict targeted
+ASan/UBSan8/8 passed, exit0: /tmp/eflmail-layout-asan-tests.log. Source manifest
+/tmp/eflmail-layout-source.json (278 paths) verified unchanged after final gate.
+Ready for a coherent feature commit and original-repo integration with peer
+9ade1f7, followed by its combined full gate. No push. Final visuals inspected:
+/tmp/eflmail-layout-columns.png and /tmp/eflmail-layout-visual/stacked.png, both
+synthetic Xvfb data; physical desktop review is not claimed. Source feature is
+complete, original working copy remains peer-owned until explicit integration.
+
+## Previous handoff
+
 ## Current handoff — native message table/icons, 2026-12-16
 
 Bug fixes are committed: dfd9687 folder decoding, 53a0b8c Google/wizard, base
@@ -5223,3 +5264,34 @@ reliable attachment presence before bodies are opened, bounded protocol framing
 and persistent cache migration. Current unknown attachment state is explicit;
 correspondent currently uses From. The standalone parser clone is preparatory,
 not integrated acceptance. Do not mark this backend item complete.
+
+## Configurable native layout and account state — 2026-12-16
+
+Added ui_layout.inc and asynchronous ui_preferences.c/.h. Layout menu selects
+three columns or account tree plus a stacked list/reader. All current/future
+account views follow the choice; per-layout divider proportions remain during
+the run, and ui.conf preserves layout across restart. Native contents, selected
+UID and active HTML job/socket survive mode changes. Native action/pagination
+tables keep ordinary widths usable. Account rows carry green/red dots from the
+new authenticated-transport getter, plus cached unread count and full escaped
+identity/server/status/error/cache tooltip. Duplicate account banners are no
+longer packed; Saved accounts is in the toolbar with failure badge/tooltip.
+No account-store schema, metadata fetch, TLS policy or theme setting changed.
+
+Persistence runs entirely on a worker, validates private owned files/directories,
+rejects symlinks, bounds parsing, coalesces rapid changes and commits via private
+temporary file plus rename/fsync. Shutdown drains saves before freeing context.
+Unit fixtures cover missing/invalid/future settings, bad modes/permissions,
+symlinks, startup/change race and cancellation. Native multi-account tests check
+both geometries, retained selection/body, persistence after process restart,
+authenticated/failing/reconnecting transports and offline isolation. Protected
+HTML switches three times with identical job/socket/UID and retains consent,
+link dispatch and script-blocking coverage.
+
+Final commands: meson compile -C build -j4; meson test -C build --print-errorlogs
+(full108/108); strict targeted build-asan connection tls html-embedded
+compose-guards contacts-ui multi-ui multi-network ui-preferences (8/8).
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 and UBSAN_OPTIONS=halt_on_error=1;
+known EFL leak exclusion retained. All final gates exit0 on the verified manifest.
+Original OpenCode repo/build and its later9ade1f7 tray change are untouched.
+Next: transmit commit, integrate with9ade1f7 and verify combined full suite.

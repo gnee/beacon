@@ -12,6 +12,7 @@ synthetic_env.set('EFLMAIL_RESTORE_ACCOUNTS','0')
 synthetic_env.set('EFLMAIL_CONCURRENT_ACCOUNTS','0')
 synthetic_env.set('EFLMAIL_CONTACTS','0')
 synthetic_env.set('EFLMAIL_SIGNATURES','0')
+synthetic_env.set('EFLMAIL_UI_PREFERENCES','0')
 add_test_setup('synthetic', env: synthetic_env, is_default: true)
 
 dep_elementary = dependency('elementary', version: '>=1.22')
@@ -39,7 +40,7 @@ contact_sources=files('src/contact_work.c','src/contact_book.c','src/contacts.c'
 compose_sources=files('src/attachment_work.c','src/attachment_preview.c','src/ui_compose.c','src/draft.c','src/draft_work.c','src/reply.c','src/reply_work.c','src/accounts.c') + contact_sources + signature_io_sources + autoconfig_sources
 submission_sources=files('src/smtp.c','src/recipients.c','src/threading.c','src/encoding.c','src/attachment.c') + signature_sources
 tray_sources=files('src/tray.c')
-mail_ui_sources=files('src/ui_mail_table.c')
+mail_ui_sources=files('src/ui_mail_table.c','src/ui_preferences.c')
 
 executable('eflmail',
   'src/main.c',
@@ -540,3 +541,6 @@ test('google-add-ui',python,args:[files('src/tests/test_google_add_ui.py'),test_
 test_mail_table_ui=executable('test_mail_table_ui','src/tests/test_mail_table_ui.c','src/ui_mail_table.c',
   dependencies: [dep_elementary,dep_curl,dependency('x11')])
 test('mail-table-ui',xvfb,args: ['-a','-s','-screen 0 1280x1024x24',python,files('src/tests/test_x11_ui.py'),headless_wm,test_mail_table_ui],timeout:30)
+
+test_ui_preferences=executable('test_ui_preferences','src/tests/test_ui_preferences.c','src/ui_preferences.c',dependencies:[dep_ecore,dependency('glib-2.0'),dep_threads])
+test('ui-preferences',test_ui_preferences)
