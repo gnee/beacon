@@ -543,6 +543,9 @@ static void google_begin(Eflmail_Google_Action action,const char *email,const ch
    eflmail_google_free(app.google); app.google=NULL;
    Eflmail_Google_Options options=app.google_options;
    options.oauth.login_hint=email; options.oauth.client_id=client; options.oauth.client_secret=secret;
+   /* First-time sign-in needs no user-supplied ID: the registered public
+    * Desktop client is used when no saved registration was selected. */
+   if (action==BEACON_GOOGLE_AUTHORIZE && (!client || !*client)) options.oauth.client_id=eflmail_google_client_id();
    app.google_refreshing=refresh;
    char *error=NULL; google_busy(1);
    conn_on_status(&app,action==BEACON_GOOGLE_AUTHORIZE ? "Complete authorization in your browser. Close cancels." : "Accessing protected Google authorization…");

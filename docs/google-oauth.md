@@ -7,14 +7,19 @@ has **Reconnect selected account at startup** enabled; see [saved accounts](acco
 
 ## External setup
 
-You need your own Google Cloud OAuth application, consent-screen configuration
-and an OAuth **Desktop app** client. No client registration or distribution
-approval is included in this repository. Enter the client ID in the account
-window (or prefill the public ID through `BEACON_GOOGLE_CLIENT_ID`) and the
-client secret if issued. Never put tokens or client secrets in a tracked file.
-Desktop client secrets are not a substitute for PKCE or a confidential backend.
-Use your provider's allowed test users while the application is in testing;
-Workspace administrators may restrict access independently.
+Beacon ships the public client ID of its registered OAuth **Desktop app** client
+(`BEACON_GOOGLE_CLIENT_ID_DEFAULT` in `src/oauth.h`). Users do not need to create
+a Google Cloud project or enter an ID: the account window is prefilled and
+browser sign-in uses PKCE with a loopback redirect, so no client secret is
+required. Self-hosted or private deployments can override the ID with
+`BEACON_GOOGLE_CLIENT_ID` or the advanced account field. Never put tokens or
+client secrets in a tracked file.
+
+The consent screen uses the Beacon homepage and privacy page, with `gnee.github.io`
+as the authorized domain and the 120×120 logo at
+`https://gnee.github.io/logo-120.png`. Use Google's test users while the app is in Testing;
+the requested restricted scope requires verification before general
+availability. Workspace administrators may restrict access independently.
 
 The app requests `openid email https://mail.google.com/`. IMAP needs the full
 mail scope; Google applies its restricted-scope/verification requirements to

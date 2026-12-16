@@ -1,6 +1,20 @@
 #ifndef BEACON_OAUTH_H
 #define BEACON_OAUTH_H
+#include <stdlib.h>
 #include <time.h>
+
+/* Public Desktop OAuth client registered for Beacon. The client ID is not a
+ * secret: native apps use PKCE and no client secret is required. Override it
+ * with BEACON_GOOGLE_CLIENT_ID or the advanced account field. */
+#define BEACON_GOOGLE_CLIENT_ID_DEFAULT \
+   "517860163235-eepa0pn19ce9cd59odi70iro5cjsfuhv.apps.googleusercontent.com"
+
+static inline const char *eflmail_google_client_id(void)
+{
+   const char *value=getenv("BEACON_GOOGLE_CLIENT_ID");
+   return (value && *value) ? value : BEACON_GOOGLE_CLIENT_ID_DEFAULT;
+}
+
 typedef struct Eflmail_OAuth Eflmail_OAuth;
 typedef struct {
    const char *client_id, *client_secret, *login_hint;

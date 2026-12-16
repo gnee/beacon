@@ -1,8 +1,31 @@
 # Progress and handoff
 
+## Delivered — public Desktop OAuth client ID, 2026-12-16
+
+Users no longer need to create a Google Cloud project or paste a client ID.
+`BEACON_GOOGLE_CLIENT_ID_DEFAULT` in src/oauth.h holds the registered public
+Desktop client ID; `BEACON_GOOGLE_CLIENT_ID` and the advanced account field
+remain as overrides. The client secret is deliberately not stored: the native
+PKCE flow works without it. The fallback is used only when no saved Google
+registration supplies a client ID (ui.c single-account and ui_multi.inc
+multi-account paths), so existing grants keep their own registration.
+
+Google consent-screen assets live in gnee/gnee.github.io: homepage, privacy
+page and `logo-120.png` (120x120 PNG). The user configured the authorized host
+`gnee.github.io`, uploaded the logo and created the Desktop OAuth client; no
+Google account or browser session was operated by the agent.
+
+Gates on this tree: targeted OAuth/Google UI 6/6
+(/tmp/opencode/beacon-clientid-targeted3.log), full `meson test -C build`
+108/108 exit0 (/tmp/opencode/beacon-clientid-full.log), strict ASan/UBSan
+Google/OAuth 6/6 exit0 (/tmp/opencode/beacon-clientid-asan.log). The user
+deleted the old untracked eflmail/ directory; the source repository is intact
+and the new untracked logo/ directory was left untouched.
+
 ## Delivered — full runtime rename, 2026-12-16
 
-integration/daily-use fast-forwarded d9e4d99 -> 73f577a; no push. Codex's
+integration/daily-use fast-forwarded d9e4d99 -> 73f577a, later pushed to
+gnee/beacon main. Codex's
 branding commit is confirmed in the ancestry: 6a4e7cb -> e4fb02e -> d9e4d99 ->
 73f577a. Original `meson compile -C build -j4` PASSED, exit0, in
 /tmp/opencode/beacon-renamed-main-build.log after the fast-forward. Tracked tree
