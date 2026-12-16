@@ -1,34 +1,30 @@
 #ifndef EFLMAIL_TRAY_H
 #define EFLMAIL_TRAY_H
 
-/* Persistent system-tray icon using the freedesktop.org XEmbed tray protocol.
- *
- * The module claims nothing globally: it asks the running tray manager (for
- * example Enlightenment's systray) to dock one small icon window. It draws a
- * simple envelope locally, needs no theme or icon file, performs no network
- * access and installs its event handler in the Ecore main loop.
- *
- * A missing manager is reported by returning NULL with an error; the caller
- * keeps its no-tray fallback. Callbacks run on the Ecore main loop.
- */
+/* Notification-area icon with two transports, chosen automatically:
+ * org.kde.StatusNotifierItem over the session bus when a StatusNotifier
+ * watcher with a registered host exists (Enlightenment, GNOME, KDE), and the
+ * freedesktop.org XEmbed system tray protocol otherwise. No theme lookup,
+ * icon file or network access is involved. */
 
 typedef struct _Eflmail_Tray Eflmail_Tray;
 
-/* Left click on the icon; coordinates are relative to the root window. */
-typedef void (*Eflmail_Tray_Activate)(void *data, int x_root, int y_root);
-
-/* The tray manager disappeared or destroyed the icon window. */
+/* Right click / ContextMenu: open the icon menu at the given coordinates. */
+typedef void (*Eflmail_Tray_Activate)(void *data,int x_root,int y_root);
+/* Left click / Activate: show or hide the application window. */
+typedef void (*Eflmail_Tray_Toggle)(void *data);
+/* The manager or watcher went away after having shown the icon. */
 typedef void (*Eflmail_Tray_Closed)(void *data);
 
-/* Returns NULL when no tray manager owns the current screen session, when X11
- * is unavailable or when the icon cannot be created. error, when returned, is
- * a malloc'd string owned by the caller. */
+/* Start showing the icon. With a session bus the StatusNotifier registration
+ * completes asynchronously from the Ecore main loop: embedded() turns 1 when
+ * the watcher confirms, and a later refusal falls back to XEmbed or reports
+ * closed. Without a bus the XEmbed manager must answer immediately, or NULL
+ * is returned with a malloc'd error owned by the caller. */
 Eflmail_Tray *eflmail_tray_new(Eflmail_Tray_Activate activate,
-   Eflmail_Tray_Closed closed, void *data, char **error);
-
-/* 1 once the manager has reparented the icon into its tray, 0 before that. */
+   Eflmail_Tray_Toggle toggle,Eflmail_Tray_Closed closed,void *data,char **error);
+/* 1 once a manager or watcher shows the icon. */
 int eflmail_tray_embedded(const Eflmail_Tray *tray);
-
 void eflmail_tray_free(Eflmail_Tray *tray);
 
 #endif

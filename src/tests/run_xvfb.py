@@ -27,4 +27,10 @@ else:
         sys.exit('Unsafe native-test display lock')
     fcntl.flock(lock, fcntl.LOCK_EX)
     os.set_inheritable(lock, True)
-os.execv(backend, [backend, *args])
+# UI tests exercise the XEmbed transport with fake tray managers; the flag
+# also keeps tray creation away from any StatusNotifier host. Never touch
+# DBUS_SESSION_BUS_ADDRESS here: secrets/OAuth fixtures run this wrapper
+# inside their own private dbus-run-session.
+environment = os.environ.copy()
+environment['EFLMAIL_TRAY_XEMBED'] = '1'
+os.execve(backend, [backend, *args], environment)
